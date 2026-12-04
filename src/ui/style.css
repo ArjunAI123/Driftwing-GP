@@ -55,7 +55,9 @@ button { font: inherit; color: inherit; }
   animation: fadein .9s ease both;
 }
 .title-logo svg { width: calc(560 * var(--u)); height: auto; filter: drop-shadow(0 8px 30px rgba(0, 0, 0, .35)); }
-.title-tag { font-family: var(--cond); font-weight: 600; font-size: calc(22 * var(--u)); letter-spacing: 0.22em; text-transform: uppercase; color: var(--paper-dim); margin: calc(6 * var(--u)) 0 0 calc(8 * var(--u)); }
+.title-tag { font-family: var(--cond); font-weight: 600; font-size: calc(22 * var(--u)); letter-spacing: 0.22em; text-transform: uppercase; color: var(--paper-dim); margin: calc(6 * var(--u)) 0 0 calc(8 * var(--u));
+  /* the line crosses trees and hills in the live title scene: a soft shadow keeps it readable */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6), 0 0 calc(16 * var(--u)) rgba(0, 0, 0, .5); }
 .title-main { align-self: end; display: flex; flex-direction: column; align-items: flex-start; gap: calc(18 * var(--u)); }
 .btn-drive { font-size: calc(44 * var(--u)); padding: calc(14 * var(--u)) calc(64 * var(--u)); }
 .title-event { font-family: var(--cond); font-size: calc(19 * var(--u)); letter-spacing: 0.08em; color: var(--paper-dim); text-transform: uppercase; }
