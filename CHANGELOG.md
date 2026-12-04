@@ -4,6 +4,11 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### The first minute
+- **Title shot:** the title camera used to circle your car on the grid, so the rival parked beside you kept filling the screen, and the gantry's sign ended up behind the logo. Now it holds a slow sweep across your car's front quarter, from its open side, with the grid in the background.
+- **Drive:** the camera swings round your car into the chase view, rising a little as it goes, instead of sliding in a straight line that could pass through the car.
+- **HUD:** long tips and radio lines wrap to fit between the side panels, so they no longer cover the position panel, the Driftwing meter or the mini-map on any screen shape. The mini-map's backing is a little darker, so the route stays readable over trees.
+
 ### Start lights and harbour quays
 - **Start/finish gantry:** a steel gantry now spans the start line of every route, signed "Driftwing GP" and the route's name, with amber light strips on its legs. Sprints get a second one at the finish line.
 - **Start lights:** three pods hang under the start gantry. One more turns red on each beat of 3-2-1, all go green on GO, and they go dark two seconds into the race. Replays play them back with the race. The countdown number moved down the screen so it doesn't cover them.

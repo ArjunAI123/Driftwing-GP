@@ -79,7 +79,7 @@ kbd { font-family: var(--cond); font-weight: 700; font-size: 0.95em; padding: 0.
 .hud-split.behind { background: rgba(255, 75, 62, .9); color: #2a0503; }
 .hud-split.neutral { background: rgba(244, 241, 234, .9); color: var(--ink); }
 
-.hud-map { top: calc(24 * var(--u)); right: calc(28 * var(--u)); width: calc(200 * var(--u)); height: calc(200 * var(--u)); border-radius: 50%; overflow: hidden; }
+.hud .hud-map { top: calc(24 * var(--u)); right: calc(28 * var(--u)); width: calc(200 * var(--u)); height: calc(200 * var(--u)); overflow: hidden; background: rgba(14, 17, 22, 0.7); }
 .hud-map canvas { width: 100%; height: 100%; display: block; }
 .hud-clock { position: absolute; top: calc(232 * var(--u)); right: calc(28 * var(--u)); width: calc(200 * var(--u)); text-align: center; font-weight: 700; font-style: italic; font-size: calc(22 * var(--u)); color: var(--paper); text-shadow: 0 1px 6px rgba(0,0,0,.6); }
 .hud-clock .sun { display: inline-block; width: 0.62em; height: 0.62em; border-radius: 50%; background: var(--amber); margin-right: 0.35em; box-shadow: 0 0 10px var(--amber); vertical-align: 0.05em; }
@@ -121,12 +121,14 @@ kbd { font-family: var(--cond); font-weight: 700; font-size: 0.95em; padding: 0.
 .toast { font-weight: 700; font-style: italic; font-size: calc(20 * var(--u)); padding: calc(4 * var(--u)) calc(12 * var(--u)); background: var(--glass); border-left: 3px solid var(--amber); animation: slidein .25s ease both; }
 .toast em { font-style: normal; color: var(--amber); margin-left: .4em; }
 .toast.cyan { border-color: var(--cyan); } .toast.cyan em { color: var(--cyan); }
-.hud-radio { position: absolute; left: 50%; bottom: calc(40 * var(--u)); transform: translateX(-50%); max-width: 60vw; text-align: center; font-family: var(--body); font-size: calc(18 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)); background: rgba(10,12,18,.7); border-radius: 3px; }
+/* between the Driftwing meter and the speedometer on any screen shape */
+.hud-radio { position: absolute; left: 50%; bottom: calc(40 * var(--u)); transform: translateX(-50%); box-sizing: border-box; max-width: min(60vw, calc(100vw - 752 * var(--u))); text-align: center; font-family: var(--body); font-size: calc(18 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)); background: rgba(10,12,18,.7); border-radius: 3px; }
 .hud-radio b { font-family: var(--cond); color: var(--amber); letter-spacing: 0.06em; margin-right: .5em; text-transform: uppercase; }
 .hud-radio.with-face { display: flex; align-items: center; gap: calc(10 * var(--u)); text-align: left; padding-left: calc(6 * var(--u)); }
 .hud-radio.with-face.hidden { display: none; }
 .radio-face { width: calc(52 * var(--u)); height: calc(52 * var(--u)); border-radius: 3px; object-fit: cover; border: 1px solid var(--glass-edge); flex: none; }
-.hud-tip { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); font-family: var(--body); font-size: calc(18 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); background: rgba(10,12,18,.72); border: 1px solid var(--glass-edge); border-radius: 4px; text-align: center; }
+/* narrow enough to sit between the position panel and the mini-map on any screen shape */
+.hud-tip { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); box-sizing: border-box; max-width: calc(100vw - 800 * var(--u)); font-family: var(--body); font-size: calc(18 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); background: rgba(10,12,18,.72); border: 1px solid var(--glass-edge); border-radius: 4px; text-align: center; }
 .hud-tip kbd { font-size: 0.9em; }
 .hud.off > :not(.hud-countdown):not(.hud-radio) { display: none; }
 

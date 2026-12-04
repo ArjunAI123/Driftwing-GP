@@ -171,4 +171,39 @@ export class CameraRig {
     if (cam.fov !== 42) { cam.fov = 42; cam.updateProjectionMatrix(); }
     this.applyShift();
   }
+
+  /** The title shot: a slow sweep across the car's front quarter, starting 34° off the nose
+   *  on its open side (side +1 or -1: away from the car beside it on the grid), easing to 20°
+   *  past the nose and back each minute. It never goes behind the car, where the start
+   *  gantry would sit behind the logo, and stays inside the walls. */
+  hero(t: number, focus: THREE.Vector3, track: Track, index: number, side: number) {
+    const a = side * (0.125 + 0.475 * Math.cos(t * 0.105));
+    aroundCar(track, index, focus, a, 7.8, this.pos);
+    this.pos.y = Math.max(focus.y + 1.25 + Math.sin(t * 0.21) * 0.2, track.terrainHeight(this.pos.x, this.pos.z, index) + 0.7);
+    const cam = this.camera;
+    cam.position.copy(this.pos);
+    cam.lookAt(focus.x, focus.y + HERO_LOOK_UP, focus.z);
+    this.fovNow = 42;
+    if (cam.fov !== 42) { cam.fov = 42; cam.updateProjectionMatrix(); }
+    this.applyShift();
+  }
+}
+
+/** How far above the car's root the title camera aims (and the Drive swing, to match). */
+export const HERO_LOOK_UP = 0.7;
+
+/**
+ * A camera spot around a car on the road: angle a from dead ahead (positive to the road's
+ * right), up to d metres out, pulled in so it stays at least half a metre inside the wall on
+ * that side. Writes x and z into out.
+ */
+export function aroundCar(track: Track, index: number, focus: THREE.Vector3, a: number, d: number, out: THREE.Vector3) {
+  const i = track.idx(index);
+  const s = Math.sin(a), c = Math.cos(a);
+  const carLat = (focus.x - track.x[i]) * track.rx[i] + (focus.z - track.z[i]) * track.rz[i];
+  const room = Math.max(1.5, track.wallOffset(i) - 0.5 - carLat * Math.sign(s));
+  const r = Math.abs(s) > 1e-3 ? Math.min(d, room / Math.abs(s)) : d;
+  out.x = focus.x + (track.tx[i] * c + track.rx[i] * s) * r;
+  out.z = focus.z + (track.tz[i] * c + track.rz[i] * s) * r;
+  return out;
 }

@@ -11,7 +11,7 @@ import { ROUTES } from './world/routes';
 import { World } from './game/world';
 import { PostFX } from './render/post';
 import { PRESETS, guessFromGpu, pickFromBenchmark, DynamicResolution, type QualityPreset } from './render/quality';
-import { CameraRig, CAMERA_NAMES } from './game/camera';
+import { CameraRig, CAMERA_NAMES, HERO_LOOK_UP, aroundCar } from './game/camera';
 import { CarView } from './game/carView';
 import { GhostCar, packGhost, unpackGhost, type GhostData } from './game/ghost';
 import { Radio, RADIO } from './game/radio';
@@ -165,8 +165,8 @@ class Game {
   private blendPos = new THREE.Vector3();
   private camPos = new THREE.Vector3();
   private camLook = new THREE.Vector3();
-  private blendQuat = new THREE.Quaternion();
   private blendFov = 42;
+  private swingQ = new THREE.Quaternion();
   private focus = new THREE.Vector3();
   private forceBake = true;
   private autopilot = params.get('autopilot') === '1';
@@ -473,7 +473,6 @@ class Game {
     if (fromTitle) {
       // ease from the title orbit into the chase camera
       this.blendPos.copy(this.rig.camera.position);
-      this.blendQuat.copy(this.rig.camera.quaternion);
       this.blendFov = this.rig.camera.fov;
       this.blendT = 0;
     } else this.blendT = 1;
@@ -1288,21 +1287,46 @@ class Game {
       this.camLook.set(p.x, p.y + 0.6, p.z);
       this.rig.place(this.camPos, this.camLook, 40);
     } else if (this.mode === 'title') {
-      this.rig.orbit(this.clock, root.position, 7.6, 1.4, 0.06, this.track, car.index);
+      this.rig.hero(this.clock, root.position, this.track, car.index, this.heroSide());
     } else if (this.mode === 'results') {
       this.rig.orbit(this.clock, root.position, 8.5, 1.8, 0.09, this.track, car.index);
     } else if (this.mode === 'race') {
       this.rig.follow(dt, car, root, this.track);
       if (this.blendT < 1) {
         this.blendT = Math.min(1, this.blendT + dt / 1.2);
-        const e = easeInOutSine(this.blendT);
-        cam.position.lerpVectors(this.blendPos, cam.position, e);
-        cam.quaternion.slerpQuaternions(this.blendQuat, cam.quaternion, e);
-        cam.fov = lerp(this.blendFov, cam.fov, e);
-        cam.updateProjectionMatrix();
+        this.swingFromTitle(easeInOutSine(this.blendT), root.position);
       }
     }
     cam.updateMatrixWorld();
+  }
+
+  /** The side of the player's car that's open on the grid: away from the car beside it. */
+  private heroSide() {
+    const t = this.track, i = t.idx(this.race.player.car.index), p = this.playerView.root.position;
+    return (p.x - t.x[i]) * t.rx[i] + (p.z - t.z[i]) * t.rz[i] < -0.3 ? -1 : 1;
+  }
+
+  /** Drive: swing from the title shot round the car's open side into the chase camera (which
+   *  follow() has just placed), so the camera never passes through the car. e runs 0 → 1. */
+  private swingFromTitle(e: number, c: THREE.Vector3) {
+    const cam = this.rig.camera, t = this.track, i = this.race.player.car.index, k = t.idx(i);
+    // each end as an angle round the car (0 ahead, positive to the road's right) and a distance
+    const angle = (p: THREE.Vector3) => Math.atan2((p.x - c.x) * t.rx[k] + (p.z - c.z) * t.rz[k], (p.x - c.x) * t.tx[k] + (p.z - c.z) * t.tz[k]);
+    const a0 = angle(this.blendPos), a1 = angle(cam.position);
+    const d0 = Math.hypot(this.blendPos.x - c.x, this.blendPos.z - c.z), d1 = Math.hypot(cam.position.x - c.x, cam.position.z - c.z);
+    // turn the open side's way round, whichever way is shorter
+    const turn = Math.PI * 2, side = this.heroSide();
+    const span = side > 0 ? (((a1 - a0) % turn) + turn) % turn : -((((a0 - a1) % turn) + turn) % turn);
+    aroundCar(t, i, c, a0 + span * e, lerp(d0, d1, e), this.camPos);
+    // rising a little mid-swing, clear of the rails
+    this.camPos.y = Math.max(lerp(this.blendPos.y, cam.position.y, e) + Math.sin(Math.PI * e) * 1.1, t.terrainHeight(this.camPos.x, this.camPos.z, i) + 0.7);
+    // aim at the car, then hand over to the chase camera's own aim
+    this.swingQ.copy(cam.quaternion);
+    cam.position.copy(this.camPos);
+    cam.lookAt(c.x, c.y + HERO_LOOK_UP, c.z);
+    cam.quaternion.slerp(this.swingQ, smoothstep(0.45, 1, e));
+    cam.fov = lerp(this.blendFov, cam.fov, e);
+    cam.updateProjectionMatrix();
   }
 
   private updateEffects() {
@@ -1585,7 +1609,7 @@ class Game {
     const t0 = performance.now();
     for (let k = 0; k < 16 && performance.now() - t0 < 1500; k++) {
       const a = performance.now();
-      this.rig.orbit(this.clock + k * 0.04, this.playerView.root.position, 7.6, 1.4, 0.06, this.track, this.race.player.car.index);
+      this.rig.hero(this.clock + k * 0.04, this.playerView.root.position, this.track, this.race.player.car.index, this.heroSide());
       this.rig.camera.updateMatrixWorld();
       this.world.update(this.clock, this.rig.camera, this.focus);
       this.post.render(1 / 60);
@@ -1606,7 +1630,7 @@ class Game {
     const race = this.race;
     this.world.setTime(this.hourOverride ?? race.hour, race.weather, race.def.sweep);
     for (const v of this.views) v.sync(1, this.world.atm.lights);
-    this.rig.orbit(0, this.playerView.root.position, 7.6, 1.4, 0.06, this.track, race.player.car.index);
+    this.rig.hero(0, this.playerView.root.position, this.track, race.player.car.index, this.heroSide());
     this.focus.copy(this.playerView.root.position);
     this.world.update(0, this.rig.camera, this.focus, true);
     this.post.update(this.world.atm);
