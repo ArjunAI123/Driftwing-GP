@@ -82,6 +82,11 @@ export class Input {
     return null;
   }
 
+  /** A raw key, whatever it is bound to (photo mode's camera keys). */
+  isDown(code: string) {
+    return this.down.has(code);
+  }
+
   held(a: Action) {
     for (const c of this.keys[a]) if (this.down.has(c)) return true;
     return false;
@@ -99,6 +104,10 @@ export class Input {
     this.down.clear();
   }
 
+  gamepad(): Gamepad | null {
+    return this.pad();
+  }
+
   private pad(): Gamepad | null {
     if (!navigator.getGamepads) return null;
     for (const p of navigator.getGamepads()) if (p && p.connected) return p;
@@ -109,7 +118,7 @@ export class Input {
     const p = this.pad();
     if (!p) return;
     const map: [number, Action][] = [
-      [3, 'camera'], [2, 'rewind'], [9, 'pause'], [8, 'restart'], [12, 'respawn'],
+      [3, 'camera'], [2, 'rewind'], [9, 'pause'], [8, 'restart'], [12, 'respawn'], [13, 'photo'],
     ];
     for (const [i, a] of map) {
       const b = !!p.buttons[i]?.pressed;

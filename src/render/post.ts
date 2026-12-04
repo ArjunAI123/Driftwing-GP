@@ -26,10 +26,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   p = mix(vec3(l), p, uSat);
   p = (p - 0.5) * uCon + 0.5;
   p += uLift * (1.0 - p);
-  // photo-mode filters: 1 = mono, 2 = warm film, 3 = cool chrome
-  if (uFilter > 0.5 && uFilter < 1.5) p = vec3(dot(p, vec3(0.3, 0.59, 0.11)));
+  // photo-mode filters: 1 = mono, 2 = warm film, 3 = cool chrome (also the rewind look),
+  // 4 = vivid, 5 = matte
+  float y = dot(p, vec3(0.3, 0.59, 0.11));
+  if (uFilter > 0.5 && uFilter < 1.5) p = vec3(y) * 1.04 - 0.02;
   else if (uFilter > 1.5 && uFilter < 2.5) p = mix(p, p * vec3(1.08, 0.98, 0.82) + vec3(0.03, 0.015, 0.0), 0.85);
-  else if (uFilter > 2.5) p = mix(p, vec3(dot(p, vec3(0.3, 0.59, 0.11))) * vec3(0.9, 1.0, 1.12), 0.55);
+  else if (uFilter > 2.5 && uFilter < 3.5) p = mix(p, vec3(y) * vec3(0.9, 1.0, 1.12), 0.55);
+  else if (uFilter > 3.5 && uFilter < 4.5) p = (mix(vec3(y), p, 1.32) - 0.5) * 1.08 + 0.5;
+  else if (uFilter > 4.5) p = mix(p, vec3(y), 0.22) * 0.84 + vec3(0.085, 0.08, 0.075);
   // fine film grain keeps gradients in the sky from banding
   float g = fract(sin(dot(uv * (time + 1.37), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
   p += g * 0.012;
@@ -179,7 +183,7 @@ export class PostFX {
   /** Photo mode depth of field. */
   setDepthOfField(on: boolean) {
     if (on && !this.dof) {
-      this.dof = new DepthOfFieldEffect(this.camera, { worldFocusDistance: 8, worldFocusRange: 5, bokehScale: 3, resolutionScale: 0.5 });
+      this.dof = new DepthOfFieldEffect(this.camera, { focusDistance: 8, focusRange: 5, bokehScale: 3, resolutionScale: 0.5 });
       this.build(this.preset);
     } else if (!on && this.dof) {
       if (this.dofPass) { this.composer.removePass(this.dofPass); this.dofPass.dispose(); }
@@ -192,9 +196,18 @@ export class PostFX {
 
   setFocus(distance: number, range: number, bokeh: number) {
     if (!this.dof) return;
-    this.dof.cocMaterial.worldFocusDistance = distance;
-    this.dof.cocMaterial.worldFocusRange = range;
+    this.dof.cocMaterial.focusDistance = distance;
+    this.dof.cocMaterial.focusRange = range;
     this.dof.bokehScale = bokeh;
+  }
+
+  get depthOfField() {
+    return this.dof !== null;
+  }
+
+  /** Photo mode's vignette: 0..1 (the game uses 0.5). */
+  setVignette(darkness: number) {
+    this.vignette.darkness = darkness;
   }
 
   setSize(w: number, h: number) {

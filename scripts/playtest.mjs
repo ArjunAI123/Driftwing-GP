@@ -10,6 +10,8 @@
 //   - R puts the car back on the road and Enter restarts, each in one frame and well under 0.5 s
 //     of work, and ten restarts don't grow GPU memory;
 //   - pausing stops the race and blocks driving input;
+//   - F opens photo mode (the race stands still), Save photo downloads a PNG at least 1920 px
+//     wide, and Escape goes back to the race;
 //   - rendering stops while the tab is hidden, and the canvas follows window resizes;
 //   - the autopilot finishes a full race and the results sheet appears (skipped with --quick);
 //   - frame rate per quality preset (skipped with --quick).
@@ -70,7 +72,7 @@ const browser = await chromium.launch({
 
 /** A fresh page with the network locked to this machine and audio watched. */
 async function openPage(query, size = { width: 1280, height: 720 }) {
-  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, acceptDownloads: true });
   await context.route('**/*', (route) => {
     const u = new URL(route.request().url());
     if (u.origin === origin) return route.continue();
@@ -210,6 +212,39 @@ try {
   await waitFrames(page, 1);
   s = await state(page);
   check('Escape resumes', s.mode === 'race', s.mode);
+
+  // ---------- 4b. photo mode ----------
+  await page.keyboard.press('KeyF');
+  await waitFrames(page, 2);
+  const photoState = () => page.evaluate(() => {
+    const g = window.__dw;
+    return { mode: g.mode, time: g.race.time, panel: !!document.querySelector('.photo:not(.hidden)'), yaw: g.photo.cam.yaw, dist: g.photo.cam.dist, dof: g.post.depthOfField };
+  });
+  const ph0 = await photoState();
+  await page.mouse.move(400, 360);
+  await page.mouse.down();
+  await page.mouse.move(560, 340, { steps: 4 });
+  await page.mouse.up();
+  await page.mouse.wheel(0, -240);
+  await waitFrames(page, 3);
+  const ph1 = await photoState();
+  await page.screenshot({ path: path.join(out, '3b-photo.png') });
+  check('F opens photo mode; the race stands still and the camera moves', ph0.mode === 'photo' && ph0.panel && ph1.time === ph0.time && ph1.yaw !== ph0.yaw && ph1.dist < ph0.dist,
+    { mode: ph0.mode, panel: ph0.panel, time: [ph0.time, ph1.time], yaw: [ph0.yaw.toFixed(2), ph1.yaw.toFixed(2)], dist: [ph0.dist.toFixed(1), ph1.dist.toFixed(1)] });
+  const download = page.waitForEvent('download', { timeout: 120000 });
+  await page.click('.btn-save');
+  const saved = await download;
+  const photoFile = path.join(out, 'photo.png');
+  await saved.saveAs(photoFile);
+  const png = fs.readFileSync(photoFile);
+  const pw = png.readUInt32BE(16), ph = png.readUInt32BE(20);
+  check('Save photo downloads a PNG at least 1920 px wide', png.subarray(1, 4).toString() === 'PNG' && pw >= 1920, { name: saved.suggestedFilename(), size: `${pw}×${ph}`, kB: Math.round(png.length / 1024) });
+  await page.keyboard.press('Escape');
+  await waitFrames(page, 2);
+  const ph2 = await photoState();
+  await waitFrames(page, 3);
+  const ph3 = await photoState();
+  check('Escape leaves photo mode and the race goes on', ph2.mode === 'race' && !ph2.panel && !ph2.dof && ph3.time > ph2.time, { mode: ph2.mode, panel: ph2.panel, time: [ph2.time, ph3.time] });
 
   // ---------- 5. hidden tab, resize ----------
   const hidden = await page.evaluate(async () => {

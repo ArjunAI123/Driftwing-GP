@@ -98,7 +98,14 @@ export function slider(o: {
     o.onInput(v);
   });
   f.insertBefore(input, head.nextSibling);
-  return f;
+  return Object.assign(f, {
+    input,
+    /** show a value set from code (no onInput) */
+    setValue(v: number) {
+      input.value = String(v);
+      out.textContent = o.format(v);
+    },
+  });
 }
 
 export function toggle(label: string, value: boolean, onChange: (v: boolean) => void, hint = '') {
@@ -113,7 +120,15 @@ export function toggle(label: string, value: boolean, onChange: (v: boolean) => 
   b.setAttribute('aria-pressed', String(value));
   b.setAttribute('aria-label', label);
   head.append(b);
-  return f;
+  return Object.assign(f, {
+    /** show a value set from code (no onChange) */
+    setOn(v: boolean) {
+      value = v;
+      b.classList.toggle('on', v);
+      b.setAttribute('aria-pressed', String(v));
+      b.firstElementChild!.textContent = v ? 'On' : 'Off';
+    },
+  });
 }
 
 export function segmented<T>(label: string, options: [T, string][], value: T, onChange: (v: T) => void, hint = '') {

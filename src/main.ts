@@ -23,14 +23,17 @@ import { DT, type Vehicle } from './car/physics';
 import { Race, type RaceEvent } from './game/race';
 import { AIDriver } from './game/ai';
 import { EVENTS, EVENT_BY_ID, FIRST_EVENT, isRace } from './game/events';
-import { driveEvent, nextEvent as nextOpenEvent, keepClassification, newTitles, medalCount, CHAMPION_BONUS } from './game/career';
+import { driveEvent, nextEvent as nextOpenEvent, keepClassification, newTitles, medalCount, clockLabel, CHAMPION_BONUS } from './game/career';
+import { PhotoDriver } from './game/photoMode';
+import { localBox, cropRect, photoPixelRatio, photoFileName, type CarBox } from './game/photoCam';
 import { RIVAL_BY_ID, rivalCar, playerCar } from './game/roster';
 import { TitleScreen } from './ui/title';
 import { Hud } from './ui/hud';
 import { ResultsScreen, PauseMenu, type ResultData, type ResultRow } from './ui/results';
 import { CareerPage } from './ui/career';
 import { GaragePage } from './ui/garage';
-import { SettingsPage } from './ui/settings';
+import { SettingsPage, keyName } from './ui/settings';
+import { PhotoPanel, defaultPhotoSettings, composePhoto, canvasBlob, downloadBlob, type PhotoSettings } from './ui/photo';
 import { CreditsPage } from './ui/credits';
 import { money } from './ui/menu';
 import { el } from './ui/dom';
@@ -43,7 +46,7 @@ const TEST = params.has('test');
 const MAX_DT = TEST && params.has('maxdt') ? Math.min(1, Math.max(0.02, Number(params.get('maxdt')) || 0.1)) : 0.1;
 const MAX_STEPS = Math.ceil(MAX_DT / DT) + 2;
 
-type Mode = 'title' | 'race' | 'paused' | 'results';
+type Mode = 'title' | 'race' | 'paused' | 'results' | 'photo';
 type PageName = 'career' | 'garage' | 'settings' | 'credits';
 
 /** Relative GPU cost of each preset against High, to read a benchmark taken at any preset. */
@@ -72,6 +75,20 @@ class Game {
   readonly garagePage: GaragePage;
   readonly settingsPage: SettingsPage;
   readonly creditsPage: CreditsPage;
+  readonly photoPanel: PhotoPanel;
+  readonly photo: PhotoDriver;
+  /** photo mode's settings (one object for the session: the panel holds it) */
+  readonly photoSettings: PhotoSettings = defaultPhotoSettings();
+  private photoFrom: 'race' | 'paused' | 'results' = 'race';
+  private photoBox: CarBox | null = null;
+  private photoSaving = false;
+  private photoBakeDue = false;
+  private photoBakeAt = 0;
+  private hourBeforePhoto: number | null = null;
+  photosSaved = 0;
+  /** the time the world animates by: it stands still in photo mode */
+  private worldClock = 0;
+  private carCentre = new THREE.Vector3();
   /** the menu page open over the title or the pause menu */
   page: PageName | null = null;
   private pageFrom: 'title' | 'pause' = 'title';
@@ -185,13 +202,28 @@ class Game {
       next: () => this.nextEvent(),
       restart: () => this.restart(),
       menu: () => this.toTitle(),
+      photo: () => this.enterPhoto(),
     });
     this.pauseMenu = new PauseMenu(this.ui, {
       resume: () => this.resume(),
       restart: () => this.restart(),
       camera: () => { this.cycleCamera(); this.pauseMenu.setCamera(CAMERA_NAMES[this.rig.view]); },
+      photo: () => this.enterPhoto(),
       settings: () => this.openPage('settings'),
       title: () => this.toTitle(),
+    });
+    this.photo = new PhotoDriver(canvas, this.input);
+    this.photoPanel = new PhotoPanel(this.ui, {
+      settings: this.photoSettings,
+      changed: (k) => this.photoChanged(k),
+      resetCamera: () => {
+        this.photo.cam.reset();
+        this.photoSettings.fov = Math.round(this.photo.cam.fov);
+        this.photoSettings.roll = 0;
+      },
+      save: () => void this.savePhoto(),
+      back: () => this.exitPhoto(),
+      keyFor: (a) => keyName(this.save.data.settings.keys[a][0] ?? ''),
     });
     // the first event the Drive button starts
     this.eventId = this.pickDriveEvent();
@@ -356,6 +388,7 @@ class Game {
     this.input.blocked = m !== 'race';
     this.input.consume(); // drop keys pressed on the way in (Enter on a button)
     document.body.classList.toggle('racing', m === 'race');
+    document.body.classList.toggle('photo-mode', m === 'photo');
   }
 
   /** Title → racing: the one click a judge needs. */
@@ -675,8 +708,16 @@ class Game {
 
   private handleActions() {
     const acts = this.input.consume();
+    if (this.mode === 'photo') {
+      for (const a of acts) {
+        if (a === 'photo' || a === 'pause') { this.exitPhoto(); return; }
+        if (a === 'hud' || a === 'camera') this.photoPanel.toggleClean();
+      }
+      return;
+    }
     if (this.mode !== 'race') {
       if (this.mode === 'paused' && !this.page && acts.includes('pause')) this.resume();
+      else if ((this.mode === 'paused' || this.mode === 'results') && !this.page && acts.includes('photo')) this.enterPhoto();
       return;
     }
     for (const a of acts) {
@@ -685,9 +726,121 @@ class Game {
         case 'respawn': this.respawn(); break;
         case 'camera': this.cycleCamera(); break;
         case 'pause': this.pause(); return;
+        case 'photo': this.enterPhoto(); return;
         case 'hud': this.hud.toggle(); break;
         default: break;
       }
+    }
+  }
+
+  // ---------- photo mode ----------
+
+  /** F, or Photo mode in the pause menu or on the results: the race stands still. */
+  enterPhoto() {
+    const from = this.mode;
+    if ((from !== 'race' && from !== 'paused' && from !== 'results') || this.page) return;
+    this.photoFrom = from;
+    if (this.race.rewinding) {
+      this.race.endRewind();
+      for (const v of this.views) v.snap();
+    }
+    this.pauseMenu.hide();
+    this.results.setVisible(false);
+    this.hud.hide();
+    const s = this.photoSettings;
+    this.hourBeforePhoto = this.hourOverride;
+    s.hour = (((this.hourOverride ?? this.race.hour) % 24) + 24) % 24;
+    s.roll = 0;
+    this.hourOverride = s.hour;
+    this.playerView.sync(1, this.world.atm.lights);
+    this.photoBox = localBox(this.playerView.root);
+    this.playerView.root.localToWorld(this.carCentre.set(0, 0.55, 0));
+    this.photo.begin(this.rig.camera, this.carCentre);
+    s.fov = Math.round(this.photo.cam.fov);
+    this.photo.cam.fov = s.fov;
+    this.photo.cam.roll = 0;
+    if (s.dof) this.post.setDepthOfField(true);
+    this.setMode('photo');
+    this.photoPanel.show();
+  }
+
+  /** Back to where photo mode was opened from, with the race's own light. */
+  exitPhoto() {
+    if (this.mode !== 'photo') return;
+    this.photo.end();
+    this.photoPanel.hide();
+    this.photoBox = null;
+    this.hourOverride = this.hourBeforePhoto;
+    this.forceBake = true;
+    this.post.setDepthOfField(false);
+    this.post.setVignette(0.5);
+    this.post.state.exposure = 1;
+    this.post.state.filter = 0;
+    const car = this.race.player.car;
+    if (this.photoFrom === 'results') {
+      this.setMode('results');
+      this.results.setVisible(true);
+      return;
+    }
+    this.rig.snap(car, this.playerView.root);
+    this.hud.show();
+    if (this.photoFrom === 'paused') {
+      this.setMode('paused');
+      this.pauseMenu.show(CAMERA_NAMES[this.rig.view]);
+    } else {
+      this.setMode('race');
+      this.last = -1;
+    }
+  }
+
+  private photoChanged(k: keyof PhotoSettings) {
+    const s = this.photoSettings;
+    switch (k) {
+      case 'fov': this.photo.cam.fov = s.fov; break;
+      case 'roll': this.photo.cam.roll = THREE.MathUtils.degToRad(s.roll); break;
+      case 'hour': this.hourOverride = s.hour; this.photoBakeDue = true; break;
+      case 'dof': this.post.setDepthOfField(s.dof); break;
+      default: break; // the rest is read every frame
+    }
+  }
+
+  /** Draw the frame again at photo size (at least 1920 wide), crop it, sign it, download it. */
+  private async savePhoto() {
+    if (this.photoSaving || this.mode !== 'photo') return;
+    this.photoSaving = true;
+    this.photoPanel.busy(true);
+    const s = this.photoSettings;
+    try {
+      const gl = this.renderer.getContext();
+      const maxSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number);
+      const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+      const place = this.routeInfo(EVENT_BY_ID[this.eventId].route).name;
+      let image: HTMLCanvasElement;
+      try {
+        this.renderer.setPixelRatio(photoPixelRatio(w, devicePixelRatio || 1, maxSize));
+        this.post.setSize(w, h);
+        this.updateEffects();
+        this.world.update(this.worldClock, this.rig.camera, this.focus);
+        this.post.update(this.world.atm);
+        this.post.render(0);
+        // the frame must be copied before this task ends (the canvas does not keep it)
+        const src = this.renderer.domElement;
+        image = composePhoto(src, cropRect(src.width, src.height, s.frame), s.stamp ? { place, time: clockLabel(s.hour) } : null);
+      } finally {
+        this.resize();
+      }
+      const blob = await canvasBlob(image);
+      const name = photoFileName(place, new Date());
+      downloadBlob(blob, name);
+      this.audio.shutter();
+      this.photoPanel.saved(name);
+      this.photosSaved++;
+    } catch (err) {
+      console.warn('photo not saved', err);
+      this.photoPanel.failed('The photo could not be saved. A smaller window may help.');
+    } finally {
+      this.photoSaving = false;
+      this.photoPanel.busy(false);
     }
   }
 
@@ -732,7 +885,11 @@ class Game {
     const car = race.player.car;
     const root = this.playerView.root;
     const cam = this.rig.camera;
-    if (this.freeCam) {
+    if (this.mode === 'photo') {
+      const t = this.track;
+      this.playerView.root.localToWorld(this.carCentre.set(0, 0.55, 0));
+      this.photo.cam.apply(cam, this.carCentre, (x, z) => Math.max(0, t.terrainHeight(x, z)), this.photoBox ?? undefined);
+    } else if (this.freeCam) {
       cam.position.copy(this.freeCam.pos);
       cam.lookAt(this.freeCam.look);
       if (cam.fov !== this.freeCam.fov) { cam.fov = this.freeCam.fov; cam.updateProjectionMatrix(); }
@@ -767,6 +924,20 @@ class Game {
     const s = this.save.data.settings;
     const car = this.race.player.car;
     const st = this.post.state;
+    if (this.mode === 'photo') {
+      const p = this.photoSettings;
+      st.speedBlur = 0;
+      st.aberration = 0;
+      st.filter = p.filter;
+      st.exposure = 2 ** p.ev;
+      this.post.setVignette(p.vignette);
+      if (p.dof) {
+        const d = p.focusCar ? this.photo.cam.distanceTo(this.carCentre) : p.focus;
+        this.post.setFocus(d, Math.max(0.35, d * (0.95 - 0.8 * p.blur)), 0.6 + p.blur * 6.4);
+        if (p.focusCar) this.photoPanel.syncFocus(d);
+      }
+      return;
+    }
     const racing = this.mode === 'race' || this.mode === 'results';
     const blur = racing && s.motionBlur ? smoothstep(30, 85, car.speed) * 0.45 + (car.boost > 0 ? 0.25 : 0) + (car.glideGate ? 0.2 : 0) : 0;
     st.speedBlur = lerp(st.speedBlur, Math.min(1, blur), 0.1);
@@ -783,7 +954,19 @@ class Game {
     const frameMs = dt * 1000;
     dt = Math.min(dt, MAX_DT);
     this.clock += dt;
+    if (this.mode !== 'photo') this.worldClock += dt;
     this.handleActions();
+    if (this.mode === 'photo') {
+      const pad = this.photo.update(dt);
+      if (pad.back) this.exitPhoto();
+      else if (pad.save) void this.savePhoto();
+      // a new time of day re-lights the reflections, at most five times a second while dragging
+      if (this.photoBakeDue && this.clock - this.photoBakeAt > 0.2) {
+        this.forceBake = true;
+        this.photoBakeDue = false;
+        this.photoBakeAt = this.clock;
+      }
+    }
     const race = this.race;
     if (this.mode === 'race' || this.mode === 'results') this.stepRace(dt);
     if (this.mode === 'race' && race.state === 'finished' && this.clock >= this.resultsAt) {
@@ -814,23 +997,24 @@ class Game {
       this.playerView.root.updateMatrixWorld();
     }
     this.ghost?.update(race.state === 'countdown' ? 0 : race.time + (race.rewinding ? 0 : alpha * DT));
-    if (this.ghost && this.showroom) this.ghost.vis.root.visible = false;
+    if (this.ghost && (this.showroom || this.mode === 'photo')) this.ghost.vis.root.visible = false;
     this.updateCamera(dt);
     this.focus.copy(this.playerView.root.position);
-    this.world.update(this.clock, this.rig.camera, this.focus, this.forceBake);
+    this.world.update(this.worldClock, this.rig.camera, this.focus, this.forceBake);
     this.forceBake = false;
     this.updateEffects();
     const live = this.mode === 'race' || this.mode === 'results';
-    if (live || this.mode === 'paused') this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, coast: 0.6 });
+    const still = this.mode === 'paused' || this.mode === 'photo';
+    if (live || still) this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, coast: 0.6 });
     else this.audio.idle();
     this.audio.setScene({
-      music: this.mode === 'title' ? 'title' : this.mode === 'results' ? 'results' : 'race',
+      music: this.mode === 'title' ? 'title' : this.mode === 'results' || (this.mode === 'photo' && this.photoFrom === 'results') ? 'results' : 'race',
       sun: this.world.atm.sunDir.y,
       place: this.track.def.theme === 'harbour' ? 'harbour' : 'coast',
       rain: this.world.atm.rain,
       crowd: this.crowdNear(),
       gliding: this.mode === 'race' && !!race.player.car.glideGate,
-      paused: this.mode === 'paused',
+      paused: still,
     });
     this.post.update(this.world.atm);
     this.post.render(dt);

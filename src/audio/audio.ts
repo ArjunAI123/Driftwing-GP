@@ -505,6 +505,14 @@ export class AudioEngine {
     this.tone('triangle', 1400, 0.05, 0.002, 0.04);
   }
 
+  /** Photo mode: a camera shutter. */
+  shutter() {
+    if (!this.ready) return;
+    this.noiseShot('bandpass', 3200, 1.4, 0.5, 0.001, 0.025);
+    this.noiseShot('bandpass', 1800, 1.2, 0.42, 0.001, 0.04, 0.08);
+    this.tone('square', 1250, 0.02, 0.001, 0.02, 0.08);
+  }
+
   /** Race events that make a sound. */
   onEvent(e: RaceEvent) {
     if (!this.ready) return;

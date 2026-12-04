@@ -34,6 +34,7 @@ export interface ResultActions {
   next: () => void;
   restart: () => void;
   menu: () => void;
+  photo: () => void;
 }
 
 export class ResultsScreen {
@@ -89,7 +90,7 @@ export class ResultsScreen {
     this.updateRows(d.rows);
     const acts = el('div', 'actions');
     const next = button(d.nextLabel, 'btn primary', this.actions.next);
-    acts.append(next, button('Restart', 'btn', this.actions.restart), button('Title', 'btn', this.actions.menu));
+    acts.append(next, button('Restart', 'btn', this.actions.restart), button('Photo', 'btn', this.actions.photo), button('Title', 'btn', this.actions.menu));
     s.append(h1, h2, note, medals, stats, table, acts);
     this.root.classList.remove('hidden');
     next.focus({ preventScroll: true });
@@ -119,6 +120,11 @@ export class ResultsScreen {
     this.root.classList.add('hidden');
   }
 
+  /** Photo mode lifts the sheet without clearing it. */
+  setVisible(v: boolean) {
+    this.root.classList.toggle('hidden', !v);
+  }
+
   get visible() {
     return !this.root.classList.contains('hidden');
   }
@@ -128,6 +134,7 @@ export interface PauseActions {
   resume: () => void;
   restart: () => void;
   camera: () => void;
+  photo: () => void;
   settings: () => void;
   title: () => void;
 }
@@ -147,7 +154,7 @@ export class PauseMenu {
     const list = el('div', 'menu-list');
     this.first = button('Resume', 'btn primary', actions.resume);
     this.cameraBtn = button('Camera: Chase', 'btn', actions.camera);
-    list.append(this.first, button('Restart event', 'btn', actions.restart), this.cameraBtn, button('Settings', 'btn', actions.settings), button('Quit to title', 'btn', actions.title));
+    list.append(this.first, button('Restart event', 'btn', actions.restart), this.cameraBtn, button('Photo mode', 'btn', actions.photo), button('Settings', 'btn', actions.settings), button('Quit to title', 'btn', actions.title));
     sheet.append(h1, h2, list);
     this.root.append(sheet);
     parent.append(this.root);

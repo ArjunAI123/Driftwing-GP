@@ -308,3 +308,48 @@ kbd { font-family: var(--cond); font-weight: 700; font-size: 0.95em; padding: 0.
 .credits-wrap dt { text-align: right; color: var(--paper-dim); font-size: calc(15 * var(--u)); }
 .credits-wrap dd { margin: 0; font-size: calc(15 * var(--u)); }
 @keyframes blink { 50% { opacity: .5; } }
+
+/* ---------- photo mode ---------- */
+.photo { position: fixed; inset: 0; z-index: 26; pointer-events: none; }
+.photo-mask { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.photo-frame { position: absolute; display: none; }
+.photo-frame.crop { display: block; box-shadow: 0 0 0 200vmax rgba(6, 8, 12, .66); outline: 1px solid rgba(244, 241, 234, .4); }
+.photo-frame.grid {
+  display: block;
+  --line: rgba(244, 241, 234, .3);
+  background:
+    linear-gradient(90deg, transparent calc(100% / 3 - 0.5px), var(--line) calc(100% / 3 - 0.5px), var(--line) calc(100% / 3 + 0.5px), transparent calc(100% / 3 + 0.5px), transparent calc(200% / 3 - 0.5px), var(--line) calc(200% / 3 - 0.5px), var(--line) calc(200% / 3 + 0.5px), transparent calc(200% / 3 + 0.5px)),
+    linear-gradient(180deg, transparent calc(100% / 3 - 0.5px), var(--line) calc(100% / 3 - 0.5px), var(--line) calc(100% / 3 + 0.5px), transparent calc(100% / 3 + 0.5px), transparent calc(200% / 3 - 0.5px), var(--line) calc(200% / 3 - 0.5px), var(--line) calc(200% / 3 + 0.5px), transparent calc(200% / 3 + 0.5px));
+}
+.photo-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.photo-flash.go { animation: photoflash .5s ease-out both; }
+@keyframes photoflash { 0% { opacity: .8; } 100% { opacity: 0; } }
+.photo-panel {
+  position: absolute; top: 0; right: 0; bottom: 0; width: calc(390 * var(--u)); pointer-events: auto;
+  display: flex; flex-direction: column; padding: calc(26 * var(--u)) calc(30 * var(--u)) calc(22 * var(--u));
+  background: linear-gradient(270deg, rgba(10, 12, 18, .9), rgba(10, 12, 18, .74) 70%, rgba(10, 12, 18, .56));
+  border-left: 1px solid var(--glass-edge); backdrop-filter: blur(4px);
+}
+.photo-head { display: flex; align-items: center; gap: calc(16 * var(--u)); margin-bottom: calc(10 * var(--u)); }
+.photo-head h1 { margin: 0; font-family: var(--cond); font-weight: 800; font-style: italic; font-size: calc(34 * var(--u)); line-height: 1; text-transform: uppercase; white-space: nowrap; }
+.photo-panel .tabs { margin-bottom: calc(4 * var(--u)); }
+.photo-body { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(244, 241, 234, .25) transparent; padding-right: calc(4 * var(--u)); }
+.photo-body .field { max-width: none; }
+.photo-body .btn-small { margin-top: calc(14 * var(--u)); }
+.photo-foot { display: grid; gap: calc(8 * var(--u)); padding-top: calc(14 * var(--u)); border-top: 1px solid rgba(255, 255, 255, .08); }
+.btn-save { font-size: calc(26 * var(--u)); padding: calc(10 * var(--u)) calc(20 * var(--u)); }
+.photo-saved { min-height: 1.3em; font-size: calc(14 * var(--u)); color: var(--paper-dim); overflow-wrap: anywhere; }
+.photo-keys {
+  position: absolute; left: calc(30 * var(--u)); bottom: calc(24 * var(--u)); right: calc(430 * var(--u));
+  display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)) calc(16 * var(--u));
+  font-family: var(--cond); font-weight: 600; font-size: calc(15 * var(--u)); letter-spacing: .02em; color: rgba(244, 241, 234, .82);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .7);
+}
+.photo-keys kbd {
+  font-family: var(--cond); font-weight: 700; font-size: .95em; color: var(--paper); margin-right: .45em;
+  padding: calc(1 * var(--u)) calc(7 * var(--u)); border-radius: 3px; background: rgba(14, 17, 22, .66); border: 1px solid var(--glass-edge); text-shadow: none;
+}
+.photo.clean .photo-panel { display: none; }
+.photo.clean .photo-keys { right: calc(30 * var(--u)); opacity: .75; }
+body.photo-mode #app > canvas { cursor: grab; }
+body.photo-mode.dragging #app > canvas { cursor: grabbing; }
