@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { RADIO, Radio, SPEAKERS } from '../src/game/radio';
+import { EVENTS } from '../src/game/events';
+import { ROUTES } from '../src/world/routes';
+import { RIVALS } from '../src/game/roster';
+
+/** The groups main.ts fires (driftZone once the drift zone is built), rivals by id. */
+const PLAIN = [
+  'start', 'wingFull', 'gateRefused', 'glideClean', 'glideRough', 'driftZone', 'lead', 'lostLead',
+  'finalLap', 'respawn', 'win', 'podium', 'finish',
+  ...RIVALS.filter((r) => r.voiced).flatMap((r) => [`passed_${r.id}`, `bump_${r.id}`]),
+];
+const SCOPES = [...EVENTS.map((e) => e.id), ...Object.keys(ROUTES)];
+
+/** A radio with this scope and a fake show: `ids` and `texts` list what it said, in order. */
+function radio(...scope: string[]) {
+  const ids: string[] = [], texts: string[] = [];
+  const r = new Radio((_who, text) => texts.push(text), (id) => (ids.push(id), 0));
+  r.scope = scope;
+  return { r, ids, texts };
+}
+const group = (key: string) => RADIO[key].map((l) => l.id);
+
+describe('team radio', () => {
+  it('tries the event\'s own lines, then the route\'s, then the plain group', () => {
+    const { r, ids } = radio('halvard-hillclimb', 'halvard');
+    expect(r.say('start', 0, { force: true })).toBe(true);
+    expect(group('start_halvard-hillclimb')).toContain(ids[0]);
+    expect(r.say('wingFull', 20, { cooldown: 30 })).toBe(true);
+    expect(group('wingFull_halvard')).toContain(ids[1]);
+    expect(r.say('win', 40, { force: true })).toBe(true);
+    expect(group('win_halvard-hillclimb')).toContain(ids[2]);
+  });
+
+  it('says "First to the col!" only for First Light: the solo events have their own finish lines', () => {
+    const fl = radio('halvard-first-light', 'halvard');
+    fl.r.say('win', 0, { force: true });
+    expect(fl.texts[0]).toMatch(/^First to the col!/);
+    fl.r.say('passed_nyx', 20, { cooldown: 30 });
+    expect(fl.ids[1]).toBe('nyx_halvard_pass_1');
+    const drift = radio('tarnside-drift', 'halvard');
+    drift.r.say('win', 0, { force: true });
+    expect(drift.ids).toEqual(group('win_tarnside-drift'));
+  });
+
+  it('speaks the plain line where no scoped group exists', () => {
+    const { r, ids } = radio('halvard-first-light', 'halvard');
+    expect(r.say('finalLap', 0, { force: true })).toBe(true);
+    expect(group('finalLap')).toContain(ids[0]);
+    expect(r.say('passed_rook', 20)).toBe(false); // unvoiced, so no lines anywhere
+  });
+
+  it('is all plain with no scope, and on the other four routes', () => {
+    const scopes = [[], ...EVENTS.filter((e) => e.route !== 'halvard').map((e) => [e.id, e.route])];
+    for (const scope of scopes) {
+      const { r, ids } = radio(...scope);
+      PLAIN.forEach((key, k) => {
+        expect(r.say(key, k * 20, { force: true }), `${key} [${scope}]`).toBe(true);
+        expect(group(key), `${key} [${scope}]`).toContain(ids[k]);
+      });
+    }
+  });
+
+  it('keeps a second start inside the cooldown quiet, even forced', () => {
+    const { r } = radio('halvard-hillclimb', 'halvard');
+    expect(r.say('start', 0, { force: true })).toBe(true);
+    expect(r.say('start', 5, { force: true })).toBe(false);
+    expect(r.say('start', 13, { force: true })).toBe(true);
+  });
+
+  it('names a real event or route in every scoped group, and voices every line', () => {
+    for (const key of Object.keys(RADIO)) {
+      const known = PLAIN.includes(key) || PLAIN.some((p) => SCOPES.some((s) => key === `${p}_${s}`));
+      expect(known, key).toBe(true);
+    }
+    const lines = Object.values(RADIO).flat();
+    expect(new Set(lines.map((l) => l.id)).size).toBe(lines.length);
+    for (const l of lines) expect(SPEAKERS[l.who], l.id).toBeDefined();
+  });
+});

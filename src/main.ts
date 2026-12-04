@@ -434,6 +434,7 @@ class Game {
     this.lastResult = null;
     this.halfTipShown = false;
     this.radio.reset();
+    this.radio.scope = [eventId, def.route];
     this.hud.reset();
     this.world.setTime(this.hourOverride ?? race.hour, race.weather, def.sweep);
     if (this.showroom) for (const v of this.views) v.root.visible = v === this.playerView;
