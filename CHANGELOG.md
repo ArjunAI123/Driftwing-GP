@@ -9,6 +9,9 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 - **Start lights:** three pods hang under the start gantry. One more turns red on each beat of 3-2-1, all go green on GO, and they go dark two seconds into the race. Replays play them back with the race. The countdown number moved down the screen so it doesn't cover them.
 - **Porto Lume's quays:** the harbour now has a stone wall where it meets the land, with coping stones, paving, iron bollards and a pier head at each end. Lamp posts along it light warm pools on the paving after dark.
 
+### Trophy
+- A gold medal or better puts the winner's trophy on the results: a gold cup with wings for handles on a green marble base. When the build has the Meshy trophy model, that's the one shown.
+
 ### Car details
 - Wing mirrors are rounded housings in the car's colour with a mirror glass, instead of black boxes. The Puffin's and Skua's roof scoops are painted too (they were black for the same reason).
 - Grilles are a diamond mesh instead of flat black, and every car wears a small chrome wing badge on its nose and tail.

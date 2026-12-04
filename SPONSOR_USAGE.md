@@ -90,9 +90,9 @@ Text to 3D on Meshy's latest model, textured with PBR materials and remeshed to 
 | `market_stall` | 4,000 | the Porto Lume waterfront |
 | `beach_umbrella` | 2,500 | beaches and terraces |
 | `cafe_table` | 2,500 | the Porto Lume quayside |
-| `trophy` | 12,000 | the winner's trophy on the results screen |
+| `trophy` | 12,000 | the winner's trophy on the results screen (shown for a gold medal or better) |
 
-Each model is checked as it arrives (it must really be a GLB file), then listed in `public/models/index.json`. The game swaps a model in for the prop it builds in code, at the same place and size.
+Each model is checked as it arrives (it must really be a GLB file), then listed in `public/models/index.json`. The game swaps a model in for the prop it builds in code, at the same place and size. The trophy is drawn once into a picture by a small renderer of its own; without the file, a cup built in code stands in.
 
 The cars are not made with Meshy. They're built in code, so liveries, upgrades and the Driftwing can change them.
 

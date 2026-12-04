@@ -2,6 +2,7 @@
 // so Enter goes straight on.
 
 import { el, button, fmtTime, fmtPoints } from './dom';
+import { trophyPicture } from './trophy';
 
 export const MEDAL_NAMES = ['No medal', 'Bronze', 'Silver', 'Gold', 'Zenith'];
 const MEDAL_CLASS = ['', 'b', 's', 'g', 'z'];
@@ -44,6 +45,8 @@ export class ResultsScreen {
   private table: HTMLTableElement | null = null;
   private primary: HTMLButtonElement | null = null;
   private actions: ResultActions;
+  /** counts sheets shown, so a trophy drawn late never lands on a newer one */
+  private shown = 0;
 
   constructor(parent: HTMLElement, actions: ResultActions) {
     this.actions = actions;
@@ -103,6 +106,17 @@ export class ResultsScreen {
     s.append(h1, h2, note, medals, stats, table, acts);
     this.root.classList.remove('hidden');
     next.focus({ preventScroll: true });
+    // gold or better: the winner's trophy stands in the top corner of the sheet
+    if (d.medal >= 3) {
+      const shown = ++this.shown;
+      void trophyPicture().then((pic) => {
+        if (!pic || shown !== this.shown || !this.visible) return;
+        const img = el('img', 'trophy');
+        img.src = pic.toDataURL('image/png');
+        img.alt = 'Trophy';
+        s.append(img);
+      });
+    }
   }
 
   /** Refill the standings (rivals finish while the sheet is up). */
