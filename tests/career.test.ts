@@ -6,7 +6,7 @@ import {
 import { CHAMPIONSHIPS, EVENTS, EVENT_BY_ID, isRace } from '../src/game/events';
 import { POINTS } from '../src/game/roster';
 import { CAR_BY_ID } from '../src/car/carDefs';
-import { defaultProgress, defaultSave, defaultCarSetup, mergeSaves, SaveStore, LAYOUT, type Progress } from '../src/core/save';
+import { defaultProgress, defaultSave, defaultCarSetup, mergeSaves, SaveStore, LAYOUT, type Progress, type SaveData } from '../src/core/save';
 
 const champ = (id: string) => CHAMPIONSHIPS.find((c) => c.id === id)!;
 
@@ -31,6 +31,17 @@ describe('season', () => {
   it('scores 25-18-15-12-10-8-6-4-2-1', () => {
     expect(POINTS).toEqual([25, 18, 15, 12, 10, 8, 6, 4, 2, 1]);
   });
+
+  it('runs each championship through the day: no event ends before the one before it', () => {
+    for (const c of CHAMPIONSHIPS) {
+      const ends = c.events.map((id) => EVENT_BY_ID[id].sweep.to);
+      expect(ends, c.id).toEqual([...ends].sort((a, b) => a - b));
+    }
+  });
+
+  it('keeps EVENTS in championship order, the order Drive and Next event walk', () => {
+    expect(EVENTS.map((e) => e.id)).toEqual(CHAMPIONSHIPS.flatMap((c) => c.events));
+  });
 });
 
 describe('unlocks and the next event', () => {
@@ -45,7 +56,7 @@ describe('unlocks and the next event', () => {
     expect(championshipOpen(champ('coast-cup'), p)).toBe(true);
     expect(championshipOpen(champ('solmara-series'), p)).toBe(false);
     expect(championshipOpen(champ('solmara-series'), p, true)).toBe(true);
-    p.events['lighthouse-trial'] = { medal: 2, bestMs: 120000, bestScore: 0, position: 0, plays: 1 };
+    p.events['halvard-hillclimb'] = { medal: 2, bestMs: 120000, bestScore: 0, position: 0, plays: 1 };
     expect(championshipOpen(champ('solmara-series'), p)).toBe(true);
     expect(championshipOpen(champ('grand-prix'), p)).toBe(false);
   });
@@ -53,14 +64,14 @@ describe('unlocks and the next event', () => {
   it('Drive starts the first open event without a medal', () => {
     expect(driveEvent(defaultProgress())).toBe('golden-corniche');
     expect(driveEvent(withMedals(['golden-corniche']))).toBe('dawn-patrol');
-    expect(driveEvent(withMedals(['golden-corniche', 'dawn-patrol', 'lemon-grove-drift']))).toBe('lighthouse-trial');
+    expect(driveEvent(withMedals(['golden-corniche', 'dawn-patrol', 'lemon-grove-drift']))).toBe('halvard-hillclimb');
   });
 
   it('Next event skips locked championships and ends at the last open event', () => {
     const p = withMedals(['golden-corniche']);
     expect(nextEvent('golden-corniche', p)).toBe('dawn-patrol');
     expect(nextEvent('coast-cup-final', p)).toBeNull(); // series still locked
-    expect(nextEvent('coast-cup-final', p, true)).toBe('harbour-squall');
+    expect(nextEvent('coast-cup-final', p, true)).toBe('quayside-hot-lap');
     expect(nextEvent('driftwing-gp', p, true)).toBeNull();
   });
 });
@@ -164,6 +175,16 @@ describe('labels', () => {
     expect(weatherLabel(EVENT_BY_ID['harbour-squall'])).toBe('Showers');
   });
 
+  it('says "Low cloud" for the Hillclimb, and every other label stays as it was', () => {
+    expect(Object.fromEntries(EVENTS.map((e) => [e.id, weatherLabel(e)]))).toEqual({
+      'golden-corniche': 'Clear', 'dawn-patrol': 'Mist', 'lemon-grove-drift': 'Clear', 'halvard-hillclimb': 'Low cloud',
+      'harbour-wall': 'Clear', 'greywater-storm': 'Storm', 'coast-cup-final': 'Clear', 'quayside-hot-lap': 'Clear',
+      'harbour-squall': 'Showers', 'tarnside-drift': 'Clear', 'race-the-sunset': 'Clear', 'moonlit-corniche': 'Clear',
+      'halvard-first-light': 'Mist', 'storm-cape': 'Storm', 'golden-pines': 'Clear', 'last-light': 'Clear',
+      lanterns: 'Clear', 'driftwing-gp': 'Showers',
+    });
+  });
+
   it('every race event has rivals and every solo event none', () => {
     for (const e of EVENTS) expect(e.rivals.length > 0).toBe(isRace(e.type));
   });
@@ -190,6 +211,22 @@ describe('save merge', () => {
     const m = mergeSaves(old as never, defaultSave()).progress;
     expect(m.classification).toEqual({});
     expect(m.champions).toEqual([]);
+  });
+
+  it('keeps the results of events that have left the season', () => {
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    const old = defaultSave();
+    old.progress.events['lighthouse-trial'] = { medal: 2, bestMs: 140000, bestScore: 0, position: 0, plays: 3 };
+    old.progress.classification['first-light'] = ['player', 'mags'];
+    mem.set('driftwing-gp:save:v1', JSON.stringify(old));
+    const s = new SaveStore(store);
+    s.load();
+    s.saveNow();
+    expect(EVENT_BY_ID['lighthouse-trial']).toBeUndefined();
+    const saved = JSON.parse(mem.get('driftwing-gp:save:v1')!) as SaveData;
+    expect(saved.progress.events['lighthouse-trial']).toEqual({ medal: 2, bestMs: 140000, bestScore: 0, position: 0, plays: 3 });
+    expect(saved.progress.classification['first-light']).toEqual(['player', 'mags']);
   });
 
   it('drops best times and ghosts from an older track layout, keeping medals and the rest', () => {

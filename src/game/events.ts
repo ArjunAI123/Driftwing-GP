@@ -1,6 +1,6 @@
-// The Solmara season: eighteen events over one long day on the coast, from first light to
-// midnight. Every event sweeps the sky from its start hour to its end hour as the race goes
-// on ("Chasing the Sun"), and some bring the weather in with them.
+// The Solmara season: eighteen events over one long day on the coast and up on Halvard Pass,
+// from first light to midnight. Every event sweeps the sky from its start hour to its end hour
+// as the race goes on ("Chasing the Sun"), and some bring the weather in with them.
 //
 // A prologue, then three championships: the Coast Cup and the Grand Prix have six events, the
 // Solmara Series five. Races (sprints and circuits) score
@@ -26,6 +26,12 @@ const MIST: WeatherKey[] = [
   { t: 0, wet: 0.2, rain: 0, cloud: 0.35, fog: 0.75 },
   { t: 0.6, wet: 0.1, rain: 0, cloud: 0.3, fog: 0.3 },
   { t: 1, wet: 0, rain: 0, cloud: 0.25, fog: 0.08 },
+];
+/** Low cloud on the pass that lifts as the sun climbs: the col comes out of it near the top. */
+const LIFT: WeatherKey[] = [
+  { t: 0, wet: 0, rain: 0, cloud: 0.55, fog: 0.25 },
+  { t: 0.7, wet: 0, rain: 0, cloud: 0.3, fog: 0.06 },
+  { t: 1, wet: 0, rain: 0, cloud: 0.2, fog: 0.02 },
 ];
 const SQUALL: WeatherKey[] = [
   { t: 0, wet: 0, rain: 0, cloud: 0.55, fog: 0 },
@@ -93,11 +99,11 @@ export const EVENTS: EventDef[] = [
     blurb: 'No rivals and no clock: just you and the cliff road. Chain drifts for points; a clean landing after a glide keeps the chain going.',
   }, COAST),
   ev({
-    id: 'lighthouse-trial', name: 'Lighthouse Time Trial', type: 'timeattack', route: 'gull', laps: 2,
-    sweep: { from: 11.8, to: 12.6, weather: clear(0.3), baseCloud: 0.3 },
+    id: 'halvard-hillclimb', name: 'Halvard Hillclimb', type: 'timeattack', route: 'halvard', laps: 1,
+    sweep: { from: 11.4, to: 12.2, weather: LIFT, baseCloud: 0.4 },
     rivals: [],
-    targets: [175500, 158000, 146000, 136500], reward: 2000,
-    blurb: 'Two flying laps around the Gull Point lighthouse, against the clock and your own ghost.',
+    targets: [125000, 112500, 104000, 97000], reward: 2000,
+    blurb: 'One run from the pines to the col, 170 metres up, against the clock and your own ghost. The low cloud lifts as you climb.',
   }, COAST),
   ev({
     id: 'harbour-wall', name: 'Harbour Wall', type: 'circuit', route: 'porto', laps: 4,
@@ -123,11 +129,26 @@ export const EVENTS: EventDef[] = [
 
   // ---------- Solmara Series: B class and below ----------
   ev({
+    id: 'quayside-hot-lap', name: 'Quayside Hot Lap', type: 'timeattack', route: 'porto', laps: 2,
+    sweep: { from: 11.0, to: 11.5, weather: clear(0.3), sunYaw: 0.6, baseCloud: 0.3 },
+    rivals: [],
+    targets: [97500, 88000, 81000, 75500], reward: 4000,
+    blurb: 'Two laps of the harbour, flat out. Every metre of the quay counts.',
+  }, SERIES),
+  ev({
     id: 'harbour-squall', name: 'Harbour Squall', type: 'circuit', route: 'porto', laps: 4,
     sweep: { from: 14.6, to: 15.8, weather: SQUALL, sunYaw: 0.6, baseCloud: 0.5 },
     rivals: ['nyx', 'dario', 'celeste', 'rook', 'pia'],
     targets: [0, 0, 0, 168500], reward: 5000,
     blurb: 'A summer squall rolls in off the sea halfway through. Grip goes, spray comes up and the quay turns to glass.',
+  }, SERIES),
+  ev({
+    id: 'tarnside-drift', name: 'Tarnside Drift', type: 'drift', route: 'halvard', laps: 1,
+    sweep: { from: 16.0, to: 16.8, weather: clear(0.35), sunYaw: 0.4, baseCloud: 0.35 },
+    rivals: [],
+    // timed with no drift zone in the game: the zone's own targets come with the zone
+    targets: [2500, 5500, 9500, 14500], reward: 4500,
+    blurb: 'Every slide on the Flats counts double. Link the four bends, hold the long left above Tarnside with the afternoon sun over the ridge, then fly the Gap and land it clean.',
   }, SERIES),
   ev({
     id: 'race-the-sunset', name: 'Race the Sunset', type: 'sunset', route: 'corniche', laps: 1,
@@ -138,28 +159,21 @@ export const EVENTS: EventDef[] = [
     blurb: 'Reach the end of the Corniche before the sun drops into the sea. The sky won\'t wait for you.',
   }, SERIES),
   ev({
-    id: 'cape-wind-drift', name: 'Cape Wind Drift', type: 'drift', route: 'gull', laps: 2,
-    sweep: { from: 15.4, to: 16.2, weather: clear(0.55), baseCloud: 0.5 },
-    rivals: [],
-    targets: [5000, 10000, 17000, 27000], reward: 4500,
-    blurb: 'Two laps of the cape with the wind at your back. Long drifts past the windmills score big.',
-  }, SERIES),
-  ev({
     id: 'moonlit-corniche', name: 'Moonlit Corniche', type: 'sprint', route: 'corniche', laps: 1,
     sweep: { from: 21.6, to: 22.7, weather: clear(0.15), sunYaw: -2.39, baseCloud: 0.15 },
     rivals: ['nyx', 'mags', 'celeste', 'dario', 'rook'],
     targets: [0, 0, 0, 108000], reward: 6500,
     blurb: 'Nyx\'s favourite: the cliff road by moonlight, with nothing but headlights between you and the sea.',
   }, SERIES),
-  ev({
-    id: 'quayside-hot-lap', name: 'Quayside Hot Lap', type: 'timeattack', route: 'porto', laps: 2,
-    sweep: { from: 11.0, to: 11.5, weather: clear(0.3), sunYaw: 0.6, baseCloud: 0.3 },
-    rivals: [],
-    targets: [97500, 88000, 81000, 75500], reward: 4000,
-    blurb: 'Two laps of the harbour, flat out. Every metre of the quay counts.',
-  }, SERIES),
 
   // ---------- Driftwing Grand Prix: any class ----------
+  ev({
+    id: 'halvard-first-light', name: 'First Light over Halvard', type: 'sprint', route: 'halvard', laps: 1,
+    sweep: { from: 5.0, to: 6.85, weather: MIST, sunYaw: -1.09, baseCloud: 0.3 },
+    rivals: ['mags', 'celeste', 'nyx', 'dario', 'rook'],
+    targets: [0, 0, 0, 91000], reward: 9000,
+    blurb: 'Start in the dark under the pines and climb out of the mist. The sun comes over the ridge as you round the chapel; the col hairpins decide it.',
+  }, ALL),
   ev({
     id: 'storm-cape', name: 'Storm over the Cape', type: 'circuit', route: 'gull', laps: 3,
     sweep: { from: 13.6, to: 15.4, weather: STORM, baseCloud: 0.8 },
@@ -168,18 +182,11 @@ export const EVENTS: EventDef[] = [
     blurb: 'A proper storm over Gull Point: rain, standing water and a lighthouse you can barely see.',
   }, ALL),
   ev({
-    id: 'lanterns', name: 'Lanterns of Porto Lume', type: 'circuit', route: 'porto', laps: 5,
-    sweep: { from: 20.3, to: 21.8, weather: clear(0.2), sunYaw: 0.6, baseCloud: 0.2 },
-    rivals: ['nyx', 'mags', 'dario', 'celeste', 'pia'],
-    targets: [0, 0, 0, 182500], reward: 9000,
-    blurb: 'Five laps of the harbour after dark, under the string lights, with the whole town watching.',
-  }, ALL),
-  ev({
-    id: 'first-light', name: 'First Light', type: 'sprint', route: 'corniche', laps: 1,
-    sweep: { from: 5.0, to: 6.7, weather: MIST, sunYaw: -2.39, baseCloud: 0.3 },
-    rivals: ['mags', 'celeste', 'nyx', 'dario', 'rook'],
-    targets: [0, 0, 0, 100000], reward: 9000,
-    blurb: 'Start in the dark and finish in the sunrise. The coves are full of mist until the sun clears it.',
+    id: 'golden-pines', name: 'Golden Pines', type: 'sprint', route: 'greywater', laps: 1,
+    sweep: { from: 18.3, to: 19.5, weather: clear(0.2), sunYaw: -0.6, baseCloud: 0.2 },
+    rivals: ['nyx', 'mags', 'celeste', 'rook', 'dario'],
+    targets: [0, 0, 0, 92000], reward: 9000,
+    blurb: 'Low sun through the trunks and long shadows across the road, from the valley to the switchbacks above the sea.',
   }, ALL),
   ev({
     id: 'last-light', name: 'Last Light at Gull Point', type: 'sunset', route: 'gull', laps: 2,
@@ -190,11 +197,11 @@ export const EVENTS: EventDef[] = [
     blurb: 'Two laps before the lighthouse lamp comes on. Miss the sunset and it\'s over.',
   }, ALL),
   ev({
-    id: 'golden-pines', name: 'Golden Pines', type: 'sprint', route: 'greywater', laps: 1,
-    sweep: { from: 18.3, to: 19.5, weather: clear(0.2), sunYaw: -0.6, baseCloud: 0.2 },
-    rivals: ['nyx', 'mags', 'celeste', 'rook', 'dario'],
-    targets: [0, 0, 0, 92000], reward: 9000,
-    blurb: 'Low sun through the trunks and long shadows across the road, from the valley to the switchbacks above the sea.',
+    id: 'lanterns', name: 'Lanterns of Porto Lume', type: 'circuit', route: 'porto', laps: 5,
+    sweep: { from: 20.3, to: 21.8, weather: clear(0.2), sunYaw: 0.6, baseCloud: 0.2 },
+    rivals: ['nyx', 'mags', 'dario', 'celeste', 'pia'],
+    targets: [0, 0, 0, 182500], reward: 9000,
+    blurb: 'Five laps of the harbour after dark, under the string lights, with the whole town watching.',
   }, ALL),
   ev({
     id: 'driftwing-gp', name: 'The Driftwing Grand Prix', type: 'circuit', route: 'gull', laps: 4,
@@ -217,18 +224,18 @@ export const CHAMPIONSHIPS: Championship[] = [
   },
   {
     id: 'coast-cup', name: 'Coast Cup', classes: COAST, unlock: 0,
-    events: ['dawn-patrol', 'lemon-grove-drift', 'lighthouse-trial', 'harbour-wall', 'greywater-storm', 'coast-cup-final'],
+    events: ['dawn-patrol', 'lemon-grove-drift', 'halvard-hillclimb', 'harbour-wall', 'greywater-storm', 'coast-cup-final'],
     blurb: 'Small cars, tight roads, big slides. C and D class.',
   },
   {
     id: 'solmara-series', name: 'Solmara Series', classes: SERIES, unlock: 4,
-    events: ['harbour-squall', 'race-the-sunset', 'cape-wind-drift', 'moonlit-corniche', 'quayside-hot-lap'],
+    events: ['quayside-hot-lap', 'harbour-squall', 'tarnside-drift', 'race-the-sunset', 'moonlit-corniche'],
     blurb: 'Weather, darkness and a race against the sun. B class and below.',
   },
   {
     id: 'grand-prix', name: 'Driftwing Grand Prix', classes: ALL, unlock: 9,
-    events: ['storm-cape', 'lanterns', 'first-light', 'last-light', 'golden-pines', 'driftwing-gp'],
-    blurb: 'The best drivers on the coast in the fastest cars, from storm to sunrise to midnight.',
+    events: ['halvard-first-light', 'storm-cape', 'golden-pines', 'last-light', 'lanterns', 'driftwing-gp'],
+    blurb: 'The best drivers on the coast in the fastest cars, from a mountain sunrise to midnight.',
   },
 ];
 

@@ -150,5 +150,6 @@ export function weatherLabel(def: EventDef): string {
   if (rain >= 0.95) return 'Storm';
   if (rain >= 0.4) return 'Showers';
   if (fog >= 0.5) return 'Mist';
+  if (fog >= 0.2) return 'Low cloud';
   return 'Clear';
 }
