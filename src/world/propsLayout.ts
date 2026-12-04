@@ -1,6 +1,6 @@
-// Where the landmarks and billboards go: the Gull Point lighthouse, the Corniche chapel,
-// windmills, Porto Lume's fishing boats, market stalls, café tables and beach umbrellas, and
-// trackside billboards. The same rule as the trees holds: nothing within SCENERY_CLEARANCE of
+// Where the landmarks and billboards go: the Gull Point lighthouse, the Corniche chapel, the
+// granite chapel on Halvard's col, windmills, Porto Lume's fishing boats, market stalls, café
+// tables and beach umbrellas, and trackside billboards. The same rule as the trees holds: nothing within SCENERY_CLEARANCE of
 // the drivable corridor or a glide line (scripts/check-world.ts proves it), and every model is
 // scaled to fit inside its footprint, whatever shape Meshy gives it.
 // Pure TS (no three.js) so the check runs in Node.
@@ -11,10 +11,11 @@ import { itemClearance, corridorDistance, SCENERY_CLEARANCE } from './sceneryLay
 import { hash2 } from '../core/rng';
 
 export type PropKind =
-  | 'billboard' | 'lighthouse' | 'chapel' | 'windmill' | 'fishing_boat' | 'market_stall' | 'cafe_table' | 'beach_umbrella';
+  | 'billboard' | 'lighthouse' | 'chapel' | 'chapel_alpine' | 'windmill' | 'fishing_boat' | 'market_stall' | 'cafe_table'
+  | 'beach_umbrella';
 
 export const PROP_KINDS: PropKind[] = [
-  'billboard', 'lighthouse', 'chapel', 'windmill', 'fishing_boat', 'market_stall', 'cafe_table', 'beach_umbrella',
+  'billboard', 'lighthouse', 'chapel', 'chapel_alpine', 'windmill', 'fishing_boat', 'market_stall', 'cafe_table', 'beach_umbrella',
 ];
 
 /** Footprint radius and height (m). Models and stand-ins are scaled to fit inside both. */
@@ -22,6 +23,7 @@ export const PROP_SIZE: Record<PropKind, { radius: number; height: number }> = {
   billboard: { radius: 4.6, height: 7.6 },
   lighthouse: { radius: 6.5, height: 21 },
   chapel: { radius: 7, height: 11 },
+  chapel_alpine: { radius: 7, height: 11 },
   windmill: { radius: 6, height: 13 },
   fishing_boat: { radius: 4.2, height: 3.4 },
   market_stall: { radius: 2.6, height: 3.2 },
@@ -104,6 +106,11 @@ function wants(track: Track): Want[] {
         { kind: 'beach_umbrella', at: [b.x - 120, shoreZ(b.x - 120) - 4], reach: 110, ground: 'shore', facing: 'sea', count: 4, spacing: 6 },
       ];
     }
+    case 'halvard':
+      return [
+        // the col chapel, in the middle of Chapel Hairpin: the road wraps round it
+        { kind: 'chapel_alpine', at: [-2324, -2828], reach: 24, ground: 'land', maxRoad: 30, facing: 'road', level: 2 },
+      ];
     default:
       return [];
   }

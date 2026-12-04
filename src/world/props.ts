@@ -110,6 +110,25 @@ function chapel(): Piece[] {
   ];
 }
 
+/** A granite chapel for a mountain col: slate roof, a bell gable over the door. 136 triangles. */
+function chapelAlpine(): Piece[] {
+  const granite = '#9a958c', slate = '#3e4248', glass = '#2b3a4a', pale = '#d9d4c8';
+  return [
+    { geo: box(5.2, 4.6, 8.4, 0, 2.3, -0.6), colour: granite }, // the nave (the chapel's own walls)
+    { geo: gable(6.2, 3.2, 9.2, 0, 4.6, -0.6), colour: slate }, // pitched roof with eaves
+    { geo: box(2.2, 3.6, 0.6, 0, 7.4, 3.3), colour: granite }, // bell gable over the front
+    { geo: box(0.9, 1.1, 0.62, 0, 8.2, 3.3), colour: '#2b2a28' }, // its bell opening
+    { geo: gable(2.6, 0.7, 0.8, 0, 9.2, 3.3), colour: slate }, // its cap
+    { geo: box(0.14, 1.0, 0.14, 0, 10.4, 3.3), colour: pale }, // cross
+    { geo: box(0.55, 0.14, 0.14, 0, 10.6, 3.3), colour: pale },
+    { geo: box(1.2, 2.1, 0.12, 0, 1.05, 3.62), colour: '#4a3426' }, // door
+    { geo: box(0.12, 0.9, 0.6, 2.62, 2.6, -2.4), colour: glass }, // windows
+    { geo: box(0.12, 0.9, 0.6, -2.62, 2.6, -2.4), colour: glass },
+    { geo: box(0.12, 0.9, 0.6, 2.62, 2.6, 0.8), colour: glass },
+    { geo: box(0.12, 0.9, 0.6, -2.62, 2.6, 0.8), colour: glass },
+  ];
+}
+
 const MILL_HUB = new THREE.Vector3(0, 8.6, 2.9);
 
 function windmill(): Piece[] {
@@ -242,6 +261,7 @@ const STAND_INS: Record<PropKind, () => Piece[]> = {
   billboard: billboardFrame,
   lighthouse,
   chapel,
+  chapel_alpine: chapelAlpine, // always this one: it isn't in MODEL_KINDS, so no baked model replaces it
   windmill,
   fishing_boat: fishingBoat,
   market_stall: marketStall,

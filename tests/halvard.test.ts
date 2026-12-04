@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
 import { ROUTES } from '../src/world/routes';
 import { Track, GLIDE } from '../src/world/track';
 import { biomeAt } from '../src/world/region';
@@ -7,6 +8,8 @@ import { CAR_BY_ID } from '../src/car/carDefs';
 import { AIDriver, PILOT } from '../src/game/ai';
 import { Race, type EventDef } from '../src/game/race';
 import { defaultCarSetup } from '../src/core/save';
+import { placeProps, PROP_SIZE } from '../src/world/propsLayout';
+import { buildProps } from '../src/world/props';
 
 // Pins for Halvard Pass, the mountain hillclimb: the numbers its design was measured with.
 const t = new Track(ROUTES.halvard());
@@ -182,5 +185,32 @@ describe('Halvard Pass: past the finish', () => {
     expect(landed).toBeLessThan(200);
     expect(roll, 'roll (rad)').toBeLessThan(Math.PI / 2);
     expect(car.speed, 'at rest').toBeLessThan(0.5);
+  });
+});
+
+describe('Halvard Pass: the col chapel', () => {
+  it('stands in Chapel Hairpin, and the col has no seaside chapel', () => {
+    const props = placeProps(t);
+    const chapels = props.filter((p) => p.kind === 'chapel_alpine');
+    expect(chapels.length).toBe(1);
+    expect(Math.hypot(chapels[0].x + 2324, chapels[0].z + 2828)).toBeLessThan(2);
+    expect(props.some((p) => p.kind === 'chapel')).toBe(false);
+  });
+
+  it('is drawn inside its PROP_SIZE, standing on the ground', () => {
+    const size = PROP_SIZE.chapel_alpine;
+    const build = buildProps([{ kind: 'chapel_alpine', x: 0, y: 0, z: 0, rot: 0, ...size, variant: 0, water: false }], false);
+    const p = (build.group.getObjectByName('chapel_alpine') as THREE.InstancedMesh).geometry.getAttribute('position');
+    let radius = 0, top = 0, bottom = Infinity;
+    for (let i = 0; i < p.count; i++) {
+      radius = Math.max(radius, Math.hypot(p.getX(i), p.getZ(i)));
+      top = Math.max(top, p.getY(i));
+      bottom = Math.min(bottom, p.getY(i));
+    }
+    build.dispose();
+    expect(p.count / 3, 'triangles').toBe(136);
+    expect(radius, 'footprint radius (m)').toBeLessThanOrEqual(size.radius);
+    expect(top, 'height (m)').toBeLessThanOrEqual(size.height);
+    expect(Math.abs(bottom)).toBeLessThan(1e-6);
   });
 });
