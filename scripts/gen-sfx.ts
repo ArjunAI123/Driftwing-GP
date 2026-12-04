@@ -29,6 +29,10 @@ export const SOUNDS: Sound[] = [
     prompt: 'Small Mediterranean harbour town ambience: water lapping against moored wooden boats, ropes creaking, rigging clinking against masts, distant gulls, faint cafe chatter far away. No music.',
   },
   {
+    id: 'amb_forest', seconds: 30, loop: true, use: 'Greywater Pines',
+    prompt: 'Pine forest ambience in the hills above the Mediterranean on a summer afternoon: wind moving through tall pines in slow gusts, a creaking trunk, songbirds and a distant woodpecker, a faint river far below. No music, no voices.',
+  },
+  {
     id: 'amb_night', seconds: 30, loop: true, use: 'every route after sunset',
     prompt: 'Warm coastal night ambience: crickets and cicadas, slow quiet surf on a beach, a light night breeze through dry grass. Calm and spacious. No music, no voices.',
   },

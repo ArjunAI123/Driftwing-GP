@@ -1,7 +1,7 @@
 // Terrain meshes around the active route: carved near chunks plus a coarse far ring.
 
 import * as THREE from 'three';
-import { naturalHeight, biomeAt, regionNoise } from './region';
+import { naturalHeight, biomeAt, regionNoise, shoreZ, gorgeAtPoint, gorgeInRect } from './region';
 import type { Track } from './track';
 import { worldNormalGLSL } from '../render/shaderChunks';
 import { getTextures } from '../render/textures';
@@ -19,16 +19,19 @@ const PAL = {
   sand: C('#c9b48c'), wetSand: C('#8f7d60'), shallow: C('#4fa3a0'), deep: C('#1d4a5e'),
   dryGrass: C('#a39a5c'), olive: C('#67713f'), green: C('#55703a'), forest: C('#3c4a2b'), needles: C('#5a4a33'),
   limestone: C('#b8a78f'), granite: C('#6e6c69'), alpine: C('#738448'), snow: C('#e9eef2'), dirt: C('#7d6a52'),
-  cityGround: C('#6b6862'),
+  cityGround: C('#6b6862'), moss: C('#4d5f2c'),
 };
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-/** What the ground is made of at the last colorFor() call: vegetation and rock, 0..1. */
-const kind = { veg: 0, rock: 0 };
+/** What the ground is made of at the last colorFor() call: vegetation and rock, 0..1, and the
+ *  rock's tone: 0 pale limestone, 1 grey granite, more for granite darkened by spray. */
+const kind = { veg: 0, rock: 0, tone: 0 };
 
 function colorFor(x: number, z: number, h: number, ny: number, roadDist: number, out: THREE.Color) {
   const biome = biomeAt(x, z);
   const n = regionNoise(x, z, 0.012) * 0.5 + 0.5;
   kind.veg = 0; kind.rock = 0;
+  // inland rock is granite (the coast's limestone gives way to it on the way into the forest)
+  kind.tone = THREE.MathUtils.smoothstep(shoreZ(x) - z, 560, 760);
   if (h < -0.3) {
     out.copy(PAL.shallow).lerp(PAL.deep, THREE.MathUtils.smoothstep(-h, 0.5, 14));
     return out;
@@ -54,6 +57,19 @@ function colorFor(x: number, z: number, h: number, ny: number, roadDist: number,
   }
   kind.rock = rock;
   kind.veg *= 1 - rock;
+  // a gorge: dark wet stone just above the water, stains where water runs down the walls, and
+  // moss higher up. Stains and moss follow the gorge, so they hang straight down its walls.
+  const gq = gorgeAtPoint(x, z);
+  if (gq) {
+    const above = h - gq.water;
+    const wet = 1 - THREE.MathUtils.smoothstep(above, 0.8, 6);
+    const k = gq.along / 7 + gq.side * 31;
+    const stain = rock * THREE.MathUtils.smoothstep(regionNoise(k, 0, 1), 0.15, 0.55);
+    out.multiplyScalar((1 - 0.45 * wet) * (1 - 0.3 * stain));
+    kind.tone = Math.min(1.45, kind.tone + 0.4 * wet + 0.3 * stain);
+    const moss = THREE.MathUtils.smoothstep(regionNoise(k * 0.6 + 11, above * 0.04, 1), 0.05, 0.5);
+    out.lerp(PAL.moss, rock * moss * THREE.MathUtils.smoothstep(above, 9, 24) * 0.75);
+  }
   if (h > 430) {
     const snow = THREE.MathUtils.smoothstep(h + n * 60, 430, 520) * (1 - rock * 0.6);
     out.lerp(PAL.snow, snow);
@@ -84,12 +100,12 @@ export function createTerrainMaterial() {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, worldUniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aKind;\nvarying vec3 vWPos;\nvarying vec3 vWNor;\nvarying vec2 vKind;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 aKind;\nvarying vec3 vWPos;\nvarying vec3 vWNor;\nvarying vec3 vKind;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNor = objectNormal;\nvKind = aKind;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uNoise; uniform sampler2D uDetail; uniform float uWet; uniform float uTime;
-varying vec3 vWPos; varying vec3 vWNor; varying vec2 vKind;
+varying vec3 vWPos; varying vec3 vWNor; varying vec3 vKind;
 float dwRock;
 ${worldNormalGLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -120,6 +136,7 @@ ${worldNormalGLSL}`)
   float tri = texture2D(uNoise, vWPos.zy * 0.21).g * ax.x + texture2D(uNoise, vWPos.xy * 0.21).g * ax.z + nD.g * ax.y;
   tri /= ax.x + ax.y + ax.z;
   vec3 stone = mix(vec3(0.36, 0.33, 0.29), vec3(0.62, 0.58, 0.52), smoothstep(0.25, 0.75, strata * 0.6 + tri * 0.4));
+  stone *= mix(vec3(1.0), vec3(0.44, 0.46, 0.5), vKind.z); // granite inland: greyer and darker
   stone = mix(stone, diffuseColor.rgb, vKind.y * 0.45);
   c = mix(c, stone, dwRock);
   diffuseColor.rgb = c;
@@ -160,14 +177,14 @@ function buildChunk(spec: ChunkSpec, track: Track, nearCovered: (x: number, z: n
   const V = segs + 1;
   const vCount = V * V + V * 4;
   const pos = new Float32Array(vCount * 3), nor = new Float32Array(vCount * 3), col = new Float32Array(vCount * 3);
-  const knd = new Float32Array(vCount * 2);
+  const knd = new Float32Array(vCount * 3);
   const c = new THREE.Color();
   let p = 0;
-  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, cc: THREE.Color, veg: number, rock: number) => {
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, cc: THREE.Color, veg: number, rock: number, tone: number) => {
     pos[p * 3] = x; pos[p * 3 + 1] = y; pos[p * 3 + 2] = z;
     nor[p * 3] = nx; nor[p * 3 + 1] = ny; nor[p * 3 + 2] = nz;
     col[p * 3] = cc.r; col[p * 3 + 1] = cc.g; col[p * 3 + 2] = cc.b;
-    knd[p * 2] = veg; knd[p * 2 + 1] = rock;
+    knd[p * 3] = veg; knd[p * 3 + 1] = rock; knd[p * 3 + 2] = tone;
     p++;
   };
   for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
@@ -184,7 +201,7 @@ function buildChunk(spec: ChunkSpec, track: Track, nearCovered: (x: number, z: n
       if (k >= 0) rd = Math.max(0, Math.abs(track.project(x, z, k).lat) - track.halfW[k] - track.shoulder);
     }
     colorFor(x, z, h, ny, rd, c);
-    put(x, h, z, nx, ny, nz, c, kind.veg, kind.rock);
+    put(x, h, z, nx, ny, nz, c, kind.veg, kind.rock, kind.tone);
   }
   // skirts: copy the border ring 10 m down
   const ring: number[] = [];
@@ -195,19 +212,23 @@ function buildChunk(spec: ChunkSpec, track: Track, nearCovered: (x: number, z: n
   const skirtStart = p;
   for (const r of ring) {
     c.setRGB(col[r * 3], col[r * 3 + 1], col[r * 3 + 2]);
-    put(pos[r * 3], pos[r * 3 + 1] - 10, pos[r * 3 + 2], nor[r * 3], nor[r * 3 + 1], nor[r * 3 + 2], c, knd[r * 2], knd[r * 2 + 1]);
+    put(pos[r * 3], pos[r * 3 + 1] - 10, pos[r * 3 + 2], nor[r * 3], nor[r * 3 + 1], nor[r * 3 + 2], c, knd[r * 3], knd[r * 3 + 1], knd[r * 3 + 2]);
   }
   const idx: number[] = [];
   for (let j = 0; j < segs; j++) for (let i = 0; i < segs; i++) {
     const a = j * V + i, b = a + 1, d = a + V, e = d + 1;
-    idx.push(a, d, b, b, d, e);
+    // split each cell along the diagonal whose ends are closest in height, so ridges, rims and
+    // cut edges that run across the grid stay straight instead of zig-zagging
+    const ha = pos[a * 3 + 1], hb = pos[b * 3 + 1], hd = pos[d * 3 + 1], he = pos[e * 3 + 1];
+    if (Math.abs(ha - he) < Math.abs(hb - hd)) idx.push(a, d, e, a, e, b);
+    else idx.push(a, d, b, b, d, e);
   }
   for (let k = 0; k < ring.length; k++) {
     const a = ring[k], b = ring[(k + 1) % ring.length];
     const sa = skirtStart + k, sb = skirtStart + ((k + 1) % ring.length);
     idx.push(a, b, sa, b, sb, sa, a, sa, b, b, sa, sb); // both windings: skirts seen from either side
   }
-  return { pos: pos.subarray(0, p * 3), nor: nor.subarray(0, p * 3), col: col.subarray(0, p * 3), knd: knd.subarray(0, p * 2), idx, count: p };
+  return { pos: pos.subarray(0, p * 3), nor: nor.subarray(0, p * 3), col: col.subarray(0, p * 3), knd: knd.subarray(0, p * 3), idx, count: p };
 }
 
 export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial, detail = 1): TerrainBuild {
@@ -239,7 +260,9 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     const d = distToRoute(cx, cz) - NEAR * 0.71;
     if (d > nearR) continue;
     covered.add(gx * 100003 + gz);
-    const segs = d < 170 ? Math.round(32 * detail) : d < 480 ? 16 : 8;
+    // a gorge's sheer walls need fine cells wherever they are
+    const gorge = gorgeInRect(gx * NEAR, gz * NEAR, (gx + 1) * NEAR, (gz + 1) * NEAR);
+    const segs = gorge ? Math.round(44 * detail) : d < 170 ? Math.round(32 * detail) : d < 480 ? 16 : 8;
     specs.push({ x0: gx * NEAR, z0: gz * NEAR, size: NEAR, segs: Math.max(8, segs), carve: d < 70, hint: 0, far: false });
   }
   const nearCovered = (x: number, z: number) => covered.has(Math.floor(x / NEAR) * 100003 + Math.floor(z / NEAR));
@@ -275,7 +298,7 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(g.col, 3));
-    geo.setAttribute('aKind', new THREE.Float32BufferAttribute(g.knd, 2));
+    geo.setAttribute('aKind', new THREE.Float32BufferAttribute(g.knd, 3));
     geo.setIndex(g.count > 65535 ? new THREE.Uint32BufferAttribute(g.idx, 1) : new THREE.Uint16BufferAttribute(g.idx, 1));
     geo.computeBoundingSphere();
     geo.computeBoundingBox();

@@ -1,6 +1,6 @@
 // Route layouts on the Solmara Coast. Each route is a stretch of the same region.
 
-import { COVES, BASINS, WATERFRONT_Z, shoreZ, type Cove } from './region';
+import { COVES, BASINS, GORGES, WATERFRONT_Z, shoreZ, naturalHeight, type Cove, type Gorge } from './region';
 import type { RouteDef, RoutePoint, WingGateDef } from './track';
 
 const coast = (x: number, d: number, y?: number): RoutePoint => ({ x, z: shoreZ(x) - d, y });
@@ -98,10 +98,110 @@ function portoLume(): RouteDef {
   };
 }
 
+/** Road round the head of a gorge: off the line z = zRoad with a quarter turn of radius `turn`,
+ *  up the near rim, round the head at radius r, down the far rim and back onto the line. Also
+ *  the wing gate that glides straight across the gorge, and points on the line before the
+ *  detour and after it. */
+function gorgeDetour(g: Gorge, zRoad: number, r: number, turn: number) {
+  const [hx, hz] = g.pts[0];
+  const west = hx - r, east = hx + r;
+  const pts: RoutePoint[] = [];
+  for (let k = 0; k <= 3; k++) {
+    const a = (Math.PI / 2) * (1 - k / 3);
+    pts.push({ x: west - turn + turn * Math.cos(a), z: zRoad - turn + turn * Math.sin(a) });
+  }
+  for (let k = 0; k <= 6; k++) {
+    const a = Math.PI * (1 + k / 6);
+    pts.push({ x: hx + r * Math.cos(a), z: hz + r * Math.sin(a) });
+  }
+  for (let k = 0; k <= 3; k++) {
+    const a = Math.PI * (1 - k / 6);
+    pts.push({ x: east + turn + turn * Math.cos(a), z: zRoad - turn + turn * Math.sin(a) });
+  }
+  const gate: WingGateDef = { launch: [west - turn - 14, zRoad], land: [east + turn + 24, zRoad] };
+  const before = (d: number): RoutePoint => ({ x: west - turn - d, z: zRoad });
+  const after = (d: number): RoutePoint => ({ x: east + turn + d, z: zRoad });
+  return { pts, gate, before, after };
+}
+
+/**
+ * Heights for a route's control points from the ground smoothed along the road (a window of
+ * plus or minus `window` metres), with the grade held under maxGrade: the road rides over the
+ * forest's small bumps instead of following every one, and low cuttings and banks take up the
+ * difference.
+ */
+function profiled(points: RoutePoint[], window = 70, maxGrade = 0.085): RoutePoint[] {
+  const step = 4;
+  const hs: number[] = [];
+  const at: number[] = [0];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / step));
+    for (let k = 0; k < n; k++) hs.push(naturalHeight(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n));
+    at.push(hs.length);
+  }
+  const last = points[points.length - 1];
+  hs.push(naturalHeight(last.x, last.z));
+  const w = Math.round(window / step);
+  const sm = hs.map((_, i) => {
+    let sum = 0, cnt = 0;
+    for (let k = -w; k <= w; k++) {
+      const j = i + k;
+      if (j < 0 || j >= hs.length) continue;
+      const wt = 1 - Math.abs(k) / (w + 1);
+      sum += hs[j] * wt;
+      cnt += wt;
+    }
+    return sum / cnt;
+  });
+  const lim = maxGrade * step;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 1; i < sm.length; i++) sm[i] = Math.min(Math.max(sm[i], sm[i - 1] - lim), sm[i - 1] + lim);
+    for (let i = sm.length - 2; i >= 0; i--) sm[i] = Math.min(Math.max(sm[i], sm[i + 1] - lim), sm[i + 1] + lim);
+  }
+  return points.map((p, i) => ({ ...p, y: p.y ?? sm[at[i]] }));
+}
+
+function greywater(): RouteDef {
+  // An inland sprint through the pine forest above the Corniche: up out of the valley, across
+  // the plateau and round the head of the Greywater gorge (the wing gate glides straight over
+  // it), then down through the trees towards the coast.
+  const gorge = gorgeDetour(GORGES[0], -880, 61, 32);
+  // a hairpin: half a circle of radius r round (cx, cz), from angle a0 through a0 + span
+  const hairpin = (cx: number, cz: number, r: number, a0: number, span: number): RoutePoint[] =>
+    [0, 1, 2, 3, 4].map((k) => ({ x: cx + r * Math.cos(a0 + (span * k) / 4), z: cz + r * Math.sin(a0 + (span * k) / 4) }));
+  const points: RoutePoint[] = profiled([
+    { x: -3860, z: -745 }, { x: -3790, z: -748 }, { x: -3720, z: -752 }, { x: -3650, z: -758 },
+    { x: -3585, z: -772 }, { x: -3525, z: -800 }, { x: -3475, z: -840 }, { x: -3420, z: -870 },
+    { x: -3355, z: -878 }, { x: -3290, z: -862 }, { x: -3230, z: -835 }, { x: -3185, z: -795 },
+    { x: -3135, z: -765 }, { x: -3070, z: -758 }, { x: -3010, z: -775 }, { x: -2960, z: -810 },
+    { x: -2915, z: -855 }, { x: -2865, z: -890 }, { x: -2800, z: -905 }, { x: -2735, z: -893 },
+    { x: -2675, z: -882 }, gorge.before(150), gorge.before(75), gorge.before(20),
+    ...gorge.pts,
+    gorge.after(55), gorge.after(130),
+    { x: -2060, z: -893 }, { x: -2005, z: -920 }, { x: -1950, z: -945 }, { x: -1885, z: -955 },
+    { x: -1820, z: -948 }, { x: -1760, z: -935 }, { x: -1700, z: -918 }, { x: -1640, z: -900 },
+    ...hairpin(-1590, -862, 24, -Math.PI / 2, Math.PI),
+    { x: -1650, z: -834 }, { x: -1720, z: -826 }, { x: -1790, z: -815 },
+    ...hairpin(-1840, -782, 24, -Math.PI / 2, -Math.PI),
+    { x: -1780, z: -754 }, { x: -1715, z: -746 }, { x: -1650, z: -735 }, { x: -1585, z: -722 },
+    { x: -1515, z: -713 }, { x: -1445, z: -716 }, { x: -1375, z: -726 }, { x: -1305, z: -726 },
+    { x: -1235, z: -716 }, { x: -1165, z: -704 },
+  ], 50, 0.1);
+  return {
+    id: 'greywater', name: 'Greywater Pines', area: 'Forest above the coast', theme: 'forest', closed: false,
+    points, width: 12.5, barrier: 'wood', wingGates: [gorge.gate], checkpointSpacing: 330, minY: 6, bridgeAbove: 12,
+    // the gorge comes 40 s in and only once: start half charged, so a couple of drifts on the
+    // climb are enough to fly it
+    startWing: 0.5,
+  };
+}
+
 export const ROUTES: Record<string, () => RouteDef> = {
   corniche,
   gull: gullPoint,
   porto: portoLume,
+  greywater,
 };
 
-export const ROUTE_ORDER = ['corniche', 'porto', 'gull'];
+export const ROUTE_ORDER = ['corniche', 'porto', 'gull', 'greywater'];

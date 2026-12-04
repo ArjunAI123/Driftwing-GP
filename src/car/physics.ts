@@ -647,6 +647,7 @@ export class Vehicle {
       for (const wi of near) {
         const wl = t.walls[wi];
         if (wl.gate !== undefined && (t.kickRaise[wl.gate] > 0.5 && !this.holoSolid)) continue;
+        if (wl.land !== undefined && this.glideGate) continue;
         if (wl.gate === undefined && (bottom > wl.y + wl.top || top < wl.y - 0.5)) continue;
         const sx = wl.x2 - wl.x1, sz = wl.z2 - wl.z1;
         const len2 = sx * sx + sz * sz;

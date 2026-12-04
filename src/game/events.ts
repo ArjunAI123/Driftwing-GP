@@ -1,8 +1,9 @@
-// The Solmara season: sixteen events over one long day on the coast, from first light to
+// The Solmara season: eighteen events over one long day on the coast, from first light to
 // midnight. Every event sweeps the sky from its start hour to its end hour as the race goes
 // on ("Chasing the Sun"), and some bring the weather in with them.
 //
-// A prologue, then three championships of five events. Races (sprints and circuits) score
+// A prologue, then three championships: the Coast Cup and the Grand Prix have six events, the
+// Solmara Series five. Races (sprints and circuits) score
 // championship points against the rivals; drift, time-attack and sunset events are solo
 // runs for medals. Medal targets come from timing the AI driver (scripts/time-events.ts).
 
@@ -36,6 +37,14 @@ const STORM: WeatherKey[] = [
   { t: 0, wet: 0.3, rain: 0.35, cloud: 0.85, fog: 0.1 },
   { t: 0.45, wet: 0.85, rain: 1, cloud: 1, fog: 0.3 },
   { t: 1, wet: 0.7, rain: 0.25, cloud: 0.7, fog: 0.12 },
+];
+/** A storm that rolls in over the forest and clears again: the sun comes back to a wet road. */
+const PINE_STORM: WeatherKey[] = [
+  { t: 0, wet: 0, rain: 0, cloud: 0.45, fog: 0.02 },
+  { t: 0.22, wet: 0.25, rain: 0.6, cloud: 0.9, fog: 0.12 },
+  { t: 0.45, wet: 0.8, rain: 1, cloud: 1, fog: 0.28 },
+  { t: 0.72, wet: 0.7, rain: 0.15, cloud: 0.65, fog: 0.12 },
+  { t: 1, wet: 0.5, rain: 0, cloud: 0.25, fog: 0.04 },
 ];
 /** The finale: a clear evening, a shower after dark, a starry midnight. */
 const FINALE: WeatherKey[] = [
@@ -96,6 +105,13 @@ export const EVENTS: EventDef[] = [
     rivals: ['dario', 'celeste', 'pia', 'rook', 'nyx'],
     targets: [0, 0, 0, 158500], reward: 3000,
     blurb: 'Four tight laps of Porto Lume at lunchtime, with the café tables close enough to touch.',
+  }, COAST),
+  ev({
+    id: 'greywater-storm', name: 'Greywater Storm', type: 'sprint', route: 'greywater', laps: 1,
+    sweep: { from: 14.8, to: 16.4, weather: PINE_STORM, sunYaw: 0.4, baseCloud: 0.45 },
+    rivals: ['celeste', 'dario', 'pia', 'rook', 'nyx'],
+    targets: [0, 0, 0, 115500], reward: 3500,
+    blurb: 'Up through the pines and round the Greywater gorge as a storm rolls over the hills. Hang on: it clears before the coast.',
   }, COAST),
   ev({
     id: 'coast-cup-final', name: 'Coast Cup Final', type: 'circuit', route: 'gull', laps: 3,
@@ -174,6 +190,13 @@ export const EVENTS: EventDef[] = [
     blurb: 'Two laps before the lighthouse lamp comes on. Miss the sunset and it\'s over.',
   }, ALL),
   ev({
+    id: 'golden-pines', name: 'Golden Pines', type: 'sprint', route: 'greywater', laps: 1,
+    sweep: { from: 18.3, to: 19.5, weather: clear(0.2), sunYaw: -0.6, baseCloud: 0.2 },
+    rivals: ['nyx', 'mags', 'celeste', 'rook', 'dario'],
+    targets: [0, 0, 0, 92000], reward: 9000,
+    blurb: 'Low sun through the trunks and long shadows across the road, from the valley to the switchbacks above the sea.',
+  }, ALL),
+  ev({
     id: 'driftwing-gp', name: 'The Driftwing Grand Prix', type: 'circuit', route: 'gull', laps: 4,
     sweep: { from: 17.4, to: 23.8, weather: FINALE, baseCloud: 0.3 },
     rivals: ['mags', 'nyx', 'celeste', 'dario', 'rook'],
@@ -194,7 +217,7 @@ export const CHAMPIONSHIPS: Championship[] = [
   },
   {
     id: 'coast-cup', name: 'Coast Cup', classes: COAST, unlock: 0,
-    events: ['dawn-patrol', 'lemon-grove-drift', 'lighthouse-trial', 'harbour-wall', 'coast-cup-final'],
+    events: ['dawn-patrol', 'lemon-grove-drift', 'lighthouse-trial', 'harbour-wall', 'greywater-storm', 'coast-cup-final'],
     blurb: 'Small cars, tight roads, big slides. C and D class.',
   },
   {
@@ -204,7 +227,7 @@ export const CHAMPIONSHIPS: Championship[] = [
   },
   {
     id: 'grand-prix', name: 'Driftwing Grand Prix', classes: ALL, unlock: 9,
-    events: ['storm-cape', 'lanterns', 'first-light', 'last-light', 'driftwing-gp'],
+    events: ['storm-cape', 'lanterns', 'first-light', 'last-light', 'golden-pines', 'driftwing-gp'],
     blurb: 'The best drivers on the coast in the fastest cars, from storm to sunrise to midnight.',
   },
 ];

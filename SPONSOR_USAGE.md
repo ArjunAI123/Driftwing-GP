@@ -38,6 +38,7 @@ Model: `eleven_text_to_sound_v3`, falling back to v2.
 |---|---|
 | `amb_coast` | Corniche Alta and Gull Point by day (loop) |
 | `amb_harbour` | Porto Lume (loop) |
+| `amb_forest` | Greywater Pines (loop) |
 | `amb_night` | every route after sunset (loop) |
 | `amb_rain` | rain showers (loop) |
 | `amb_crowd` | the start and finish area (loop) |
@@ -71,7 +72,7 @@ Model: `fal-ai/flux/dev`. Every prompt ends with "no text, no letters, no logos"
 | File | Used for |
 |---|---|
 | `boot` | the key art: the Credits page and the jam's cover image |
-| `postcard_corniche`, `postcard_gull`, `postcard_porto` | the event cards in Career, one per route |
+| `postcard_corniche`, `postcard_gull`, `postcard_porto`, `postcard_greywater` | the event cards in Career, one per route |
 | `bb_citrus`, `bb_ferry`, `bb_tyres`, `bb_radio`, `bb_gelato` | trackside billboards for invented local businesses |
 | `portrait_tess`, `_mags`, `_nyx`, `_dario`, `_celeste`, `_rook`, `_pia` | radio subtitles and the standings |
 

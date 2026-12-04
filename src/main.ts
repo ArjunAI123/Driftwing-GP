@@ -1221,7 +1221,7 @@ class Game {
     const d = cam.position.distanceTo(this.views[k].root.position);
     const engine = ONBOARD_SHOTS.has(this.director?.shotKind ?? '') ? 1 : clamp((14 / Math.max(14, d)) ** 0.6, 0.18, 1);
     const normal = this.replayPlaying && REPLAY_SPEEDS[this.replaySpeedIdx] === 1;
-    this.audio.update(dt, cars[k], this.replayOthers, cam, { paused: !normal, rain: atm.rain, racing: true, coast: 0.6, engine });
+    this.audio.update(dt, cars[k], this.replayOthers, cam, { paused: !normal, rain: atm.rain, ...this.placeSound(), racing: true, engine });
   }
 
   private stepRace(dt: number) {
@@ -1447,12 +1447,12 @@ class Game {
     const live = this.mode === 'race' || this.mode === 'results';
     const still = this.mode === 'paused' || this.mode === 'photo';
     if (this.mode === 'replay') this.replaySound(dt);
-    else if (live || still) this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, coast: 0.6 });
+    else if (live || still) this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, ...this.placeSound() });
     else this.audio.idle();
     this.audio.setScene({
       music: this.mode === 'title' ? 'title' : this.mode === 'results' || (this.mode === 'photo' && this.photoFrom === 'results') ? 'results' : 'race',
       sun: this.world.atm.sunDir.y,
-      place: this.track.def.theme === 'harbour' ? 'harbour' : 'coast',
+      place: this.track.def.theme === 'harbour' ? 'harbour' : this.track.def.theme === 'forest' ? 'forest' : 'coast',
       rain: this.world.atm.rain,
       crowd: this.crowdNear(),
       gliding: (this.mode === 'race' && !!race.player.car.glideGate)
@@ -1571,6 +1571,12 @@ class Game {
   }
 
   /** 1 near the start or finish line, fading to 0 by 160 m: the crowd's ambience. */
+  /** The synthesised beds for this route: distant surf on the coast, wind in the pines inland. */
+  private placeSound() {
+    const forest = this.track.def.theme === 'forest';
+    return { coast: forest ? 0 : 0.6, forest: forest ? 1 : 0 };
+  }
+
   private crowdNear() {
     const t = this.track, p = this.focus;
     let d = Math.hypot(p.x - t.x[0], p.z - t.z[0]);

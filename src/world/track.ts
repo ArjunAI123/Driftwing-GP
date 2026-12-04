@@ -37,6 +37,12 @@ export interface RouteDef {
   minY?: number;
   /** sample-distance zones that use a different barrier */
   barrierZones?: { from: number; to: number; kind: BarrierKind }[];
+  /** how high (m) the road may stand above the ground on an earth bank before it becomes a
+   *  bridge (default 7) */
+  bridgeAbove?: number;
+  /** wing charge (0..1) every car starts with: for a sprint whose one gate comes early, before
+   *  there's been time to earn a full wing */
+  startWing?: number;
 }
 
 export interface Wall {
@@ -47,6 +53,9 @@ export interface Wall {
   top: number; // height of the barrier above base
   /** set on holographic barrier segments: solid only while that gate is closed */
   gate?: number;
+  /** set along a gate's landing gap, which has no rail so a glide can come in over the edge:
+   *  solid to cars on the ground, so a slide can't carry them out through it */
+  land?: number;
 }
 
 /** A wing gate: a kicker plate in the outer lane that rises only when the gate opens,
@@ -287,9 +296,10 @@ export class Track {
       for (let i = n - 2; i >= 0; i--) this.y[i] = clamp(this.y[i], this.y[i + 1] - maxStep, this.y[i + 1] + maxStep);
     }
     this.bridge = new Uint8Array(n);
+    const bank = this.def.bridgeAbove ?? 7;
     for (let i = 0; i < n; i++) {
       const nat = naturalHeight(this.x[i], this.z[i]);
-      if (this.y[i] - nat > 7) this.bridge[i] = 1;
+      if (this.y[i] - nat > bank) this.bridge[i] = 1;
     }
     // close tiny bridge gaps so decks are continuous
     for (let i = 0; i < n; i++) {
@@ -434,35 +444,35 @@ export class Track {
     this.walls = [];
     const n = this.n;
     const last = this.closed ? n : n - 1;
+    /** a wall segment along the road edge on one side, from sample a to b */
+    const edge = (a: number, b: number, side: 1 | -1, extra: Partial<Wall> = {}) => {
+      const oa = this.wallOffset(a) * side, ob = this.wallOffset(b) * side;
+      const x1 = this.x[a] + this.rx[a] * oa, z1 = this.z[a] + this.rz[a] * oa;
+      const x2 = this.x[b] + this.rx[b] * ob, z2 = this.z[b] + this.rz[b] * ob;
+      let nx = -(z2 - z1), nz = x2 - x1;
+      const l = Math.hypot(nx, nz) || 1;
+      nx /= l; nz /= l;
+      // point the normal towards the centreline
+      if (nx * (this.x[a] - x1) + nz * (this.z[a] - z1) < 0) { nx = -nx; nz = -nz; }
+      const y = Math.min(this.y[a], this.y[b]) + Math.tan(this.bank[a]) * -oa;
+      this.walls.push({ x1, z1, x2, z2, nx, nz, y, top: 1.25, ...extra });
+    };
     for (const side of [1, -1] as const) {
       for (let i = 0; i < last; i++) {
         const a = i, b = this.idx(i + 1);
         if (this.inGap(a, side) && this.inGap(b, side)) continue;
-        const oa = this.wallOffset(a) * side, ob = this.wallOffset(b) * side;
-        const x1 = this.x[a] + this.rx[a] * oa, z1 = this.z[a] + this.rz[a] * oa;
-        const x2 = this.x[b] + this.rx[b] * ob, z2 = this.z[b] + this.rz[b] * ob;
-        let nx = -(z2 - z1), nz = x2 - x1;
-        const l = Math.hypot(nx, nz) || 1;
-        nx /= l; nz /= l;
-        // point the normal towards the centreline
-        if (nx * (this.x[a] - x1) + nz * (this.z[a] - z1) < 0) { nx = -nx; nz = -nz; }
-        const y = Math.min(this.y[a], this.y[b]) + Math.tan(this.bank[a]) * -oa;
-        this.walls.push({ x1, z1, x2, z2, nx, nz, y, top: 1.25 });
+        edge(a, b, side);
       }
     }
-    // holographic barriers: walls of any height while their gate is closed
     this.gates.forEach((g, gi) => {
+      // holographic barriers: walls of any height while their gate is closed
       for (let i = g.holo.from; i < g.holo.to; i++) {
         const a = this.idx(i), b = this.idx(i + 1);
-        const oa = this.wallOffset(a) * g.side, ob = this.wallOffset(b) * g.side;
-        const x1 = this.x[a] + this.rx[a] * oa, z1 = this.z[a] + this.rz[a] * oa;
-        const x2 = this.x[b] + this.rx[b] * ob, z2 = this.z[b] + this.rz[b] * ob;
-        let nx = -(z2 - z1), nz = x2 - x1;
-        const l = Math.hypot(nx, nz) || 1;
-        nx /= l; nz /= l;
-        if (nx * (this.x[a] - x1) + nz * (this.z[a] - z1) < 0) { nx = -nx; nz = -nz; }
-        this.walls.push({ x1, z1, x2, z2, nx, nz, y: Math.min(this.y[a], this.y[b]) - 2, top: 60, gate: gi });
+        edge(a, b, g.side, { y: Math.min(this.y[a], this.y[b]) - 2, top: 60, gate: gi });
       }
+      // the landing gap: open to a glide, closed to cars on the ground
+      const land = g.gaps[1];
+      for (let i = land.from; i < land.to; i++) edge(this.idx(i), this.idx(i + 1), land.side, { land: gi });
     });
     // spatial hash
     this.wallGrid.clear();

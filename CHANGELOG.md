@@ -4,6 +4,15 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Greywater Pines
+- **A new route inland:** a 3.7 km sprint up through the pine forest above the coast, over a crest and back down through two hairpins stacked in a Z.
+- **The gorge:** a river cuts a deep slot through the forest, 45 m down to dark water. The road swings round its head; the wing gate glides straight across.
+- **Two new events,** so the season has 18: **Greywater Storm** in the Coast Cup (a rainstorm rolls over the hills mid-race and clears before the finish) and **Golden Pines** in the Grand Prix (low evening sun through the trunks).
+- The gorge comes early and only once, so everyone starts Greywater with a half-charged wing: a couple of good drifts on the climb fill it.
+- The forest sounds like a forest: wind moving through the pines instead of surf. It has its own painted event card too.
+- Fixed: where a glide lands, the barrier has a gap to let it in, and a car sliding wide on the ground could drop off the road through it (on every route). At Greywater a rival could fall into the gorge, respawn before it and do the same again, forever. The gap now holds cars on the ground; only a glide comes in through it.
+- Inland rock is grey granite instead of the coast's pale limestone. The ground's triangles now follow ridges and cut edges, so cliff tops and road cuttings no longer zig-zag.
+
 ### The first minute
 - **Title shot:** the title camera used to circle your car on the grid, so the rival parked beside you kept filling the screen, and the gantry's sign ended up behind the logo. Now it holds a slow sweep across your car's front quarter, from its open side, with the grid in the background.
 - **Drive:** the camera swings round your car into the chase view, rising a little as it goes, instead of sliding in a straight line that could pass through the car.
@@ -78,7 +87,7 @@ Until now only the Corniche Alta had wing gates, so 11 of the 16 events gave the
 
 ### World and season
 - Trackside landmarks: a lighthouse with a night beam, a chapel, windmills, boats, market stalls, café tables, beach umbrellas and billboards for five invented brands.
-- 16 events in 4 championships: sprint, circuit, time attack, drift and race the sunset.
+- 18 events in 4 championships: sprint, circuit, time attack, drift and race the sunset.
 
 ### Sponsor tools
 - Scripts make the ElevenLabs voices, sounds and music, the fal.ai pictures and the Meshy props ahead of time. Each one has a dry run, logs what it makes, and reads its key from an environment variable only.

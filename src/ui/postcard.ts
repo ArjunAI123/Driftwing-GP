@@ -140,6 +140,41 @@ export function drawPostcard(canvas: HTMLCanvasElement, theme: string, hour: num
       g.fillStyle = beam;
       g.beginPath(); g.moveTo(lx, base - th - H * 0.025); g.lineTo(lx - W * 0.45, base - th - H * 0.12); g.lineTo(lx - W * 0.45, base - th + H * 0.06); g.fill();
     }
+  } else if (theme === 'forest') {
+    // ridges of pines one behind another (they hide the sea), a road climbing in switchbacks
+    // and the dark slot of a gorge
+    const ridge = (base: number, amp: number, col: number[], seed: number, trees: number, size: number) => {
+      g.fillStyle = rgb(col);
+      const pts: [number, number][] = [];
+      g.beginPath(); g.moveTo(0, H);
+      for (let i = 0; i <= 24; i++) {
+        const x = (W * i) / 24, y = base - amp * (0.5 + 0.5 * Math.sin(i * 0.55 + seed) * Math.sin(i * 0.23 + seed * 2));
+        pts.push([x, y]); g.lineTo(x, y);
+      }
+      g.lineTo(W, H); g.fill();
+      for (let k = 0; k < trees; k++) {
+        const t = (k * 0.618 + seed) % 1, i = Math.min(23, Math.floor(t * 24)), f = t * 24 - i;
+        const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f;
+        const h = H * size * (0.7 + ((k * 7) % 5) * 0.1);
+        g.beginPath(); g.moveTo(x, y - h); g.lineTo(x - h * 0.26, y + 2); g.lineTo(x + h * 0.26, y + 2); g.fill();
+      }
+    };
+    ridge(horizon - H * 0.04, H * 0.14, shade(hz, land, 0.45), 0.3, 0, 0);
+    ridge(horizon + H * 0.03, H * 0.1, land, 1.7, 60, 0.035);
+    ridge(horizon + H * 0.16, H * 0.08, near, 3.1, 34, 0.06);
+    g.strokeStyle = night ? 'rgba(255,214,150,0.45)' : 'rgba(236,222,196,0.6)';
+    g.lineWidth = 2;
+    g.beginPath(); g.moveTo(W * 0.08, H); g.quadraticCurveTo(W * 0.34, H * 0.86, W * 0.24, H * 0.8);
+    g.quadraticCurveTo(W * 0.12, H * 0.74, W * 0.36, H * 0.71); g.stroke();
+    g.fillStyle = rgb(shade(near, [0, 0, 0], 0.5));
+    g.beginPath(); g.moveTo(W * 0.5, H * 0.77); g.lineTo(W * 0.58, H * 0.77); g.lineTo(W * 0.72, H); g.lineTo(W * 0.44, H); g.fill();
+    g.fillStyle = rgb(shade(hz, [30, 70, 66], 0.6));
+    g.beginPath(); g.moveTo(W * 0.535, H * 0.8); g.lineTo(W * 0.55, H * 0.8); g.lineTo(W * 0.62, H); g.lineTo(W * 0.54, H); g.fill();
+    g.fillStyle = rgb(shade(near, [0, 0, 0], 0.35));
+    for (const [x, s] of [[0.03, 1.3], [0.1, 0.95], [0.9, 1.1], [0.975, 1.4]]) {
+      const h = H * 0.42 * s;
+      g.beginPath(); g.moveTo(W * x, H - h); g.lineTo(W * x - h * 0.24, H); g.lineTo(W * x + h * 0.24, H); g.fill();
+    }
   } else {
     // harbour: a quay of pastel houses with lit windows after dark, boats in front
     g.fillStyle = rgb(near);

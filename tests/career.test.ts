@@ -17,8 +17,8 @@ function withMedals(ids: string[], medal = 1): Progress {
 }
 
 describe('season', () => {
-  it('has 16 events in 4 championships, each event in exactly one', () => {
-    expect(EVENTS.length).toBe(16);
+  it('has 18 events in 4 championships, each event in exactly one', () => {
+    expect(EVENTS.length).toBe(18);
     const all = CHAMPIONSHIPS.flatMap((c) => c.events);
     expect(new Set(all).size).toBe(all.length);
     expect(all.sort()).toEqual(EVENTS.map((e) => e.id).sort());

@@ -12,6 +12,7 @@ import { placeScenery, type SceneryItem } from '../world/sceneryLayout';
 import { placeProps, type PropItem } from '../world/propsLayout';
 import { buildProps, type PropsBuild } from '../world/props';
 import { buildQuays, type QuaysBuild } from '../world/quays';
+import { buildRivers, type RiverBuild } from '../world/river';
 import { loadAssetIndexes } from '../core/assets';
 import type { Track } from '../world/track';
 import type { QualityPreset } from '../render/quality';
@@ -32,6 +33,8 @@ export class World {
   propsBuild: PropsBuild;
   /** harbour quay walls, paving and lamps (only on routes past a harbour) */
   quays: QuaysBuild | null;
+  /** water at the bottom of a gorge (only on routes past one) */
+  river: RiverBuild | null;
   atm: Atmosphere = createAtmosphere();
   fog: THREE.FogExp2;
   private glow = new THREE.Color();
@@ -55,6 +58,8 @@ export class World {
     scene.add(this.road.group);
     this.quays = buildQuays(track, preset.shadowMap > 0);
     if (this.quays) scene.add(this.quays.group);
+    this.river = buildRivers(track);
+    if (this.river) scene.add(this.river.mesh);
     this.props = placeProps(track);
     this.propsBuild = buildProps(this.props, preset.shadowMap > 0);
     scene.add(this.propsBuild.group);
@@ -118,6 +123,7 @@ export class World {
     this.terrainMaterial.dispose();
     this.road.dispose();
     this.quays?.dispose();
+    this.river?.dispose();
     this.scenery.dispose();
     this.propsBuild.dispose();
     this.sceneryMaterial.dispose();

@@ -158,6 +158,7 @@ export class Race {
     this.gateLatched = track.gates.map(() => false);
     this.rivalGateAt = track.gates.map(() => -Infinity);
     track.kickRaise.fill(0);
+    this.meter = track.def.startWing ?? 0;
     this.updateSweep();
   }
 
@@ -172,7 +173,7 @@ export class Race {
   addRacer(id: string, name: string, def: CarDef, setup: CarSetup | undefined, colour: string, style: AIStyle | null, grid: number) {
     const car = new Vehicle(def, this.track, setup);
     const ai = style ? new AIDriver(car, this.track, style) : null;
-    const r: Racer = { id, name, car, ai, colour, progress: 0, lap: 0, nextCp: 0, finished: false, finishMs: 0, position: grid + 1, lastIndex: 0, ghostTimer: 0, wing: ai ? 0.15 + Math.random() * 0.3 : 0, gate: -1 };
+    const r: Racer = { id, name, car, ai, colour, progress: 0, lap: 0, nextCp: 0, finished: false, finishMs: 0, position: grid + 1, lastIndex: 0, ghostTimer: 0, wing: ai ? Math.min(1, 0.15 + Math.random() * 0.3 + (this.track.def.startWing ?? 0)) : 0, gate: -1 };
     this.racers.push(r);
     if (!ai) this.player = r;
     this.placeOnGrid(r, grid);

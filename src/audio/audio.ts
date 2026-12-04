@@ -25,7 +25,7 @@ export interface Scene {
   music: 'off' | 'title' | 'race' | 'results';
   /** sine of the sun's elevation: picks the day, dusk or night race track and the night bed */
   sun: number;
-  place: 'coast' | 'harbour';
+  place: 'coast' | 'harbour' | 'forest';
   rain: number;
   /** 0..1, near the start and finish */
   crowd: number;
@@ -35,7 +35,7 @@ export interface Scene {
 
 // ElevenLabs files made ahead of time (scripts/gen-sfx.ts, gen-music.ts). Beds and music
 // stream through media elements, so long files never sit decoded in memory.
-const STREAMS = ['amb_coast', 'amb_harbour', 'amb_night', 'amb_rain', 'amb_crowd', 'amb_glide',
+const STREAMS = ['amb_coast', 'amb_harbour', 'amb_forest', 'amb_night', 'amb_rain', 'amb_crowd', 'amb_glide',
   'music_title', 'music_race_day', 'music_race_dusk', 'music_race_night', 'music_results'];
 const RACE_MUSIC = ['music_race_day', 'music_race_dusk', 'music_race_night'];
 const SHOTS = ['sfx_wing_deploy', 'sfx_glide_land', 'sfx_gate_ready', 'sfx_crowd_win', 'sfx_shutter'];
@@ -348,6 +348,7 @@ export class AudioEngine {
   private scrape!: NoiseBed;
   private rain!: NoiseBed;
   private surf!: NoiseBed;
+  private pines!: NoiseBed;
   private glideWind!: NoiseBed;
   private volumes: Volumes = { master: 0.8, music: 0.55, sfx: 0.8, voice: 0.9 };
   private voiceIndex: Set<string> | null = null;
@@ -404,6 +405,7 @@ export class AudioEngine {
     this.scrape = new NoiseBed(ctx, n, 'bandpass', 2600, 3.5, s);
     this.rain = new NoiseBed(ctx, n, 'lowpass', 5200, 0.4, s);
     this.surf = new NoiseBed(ctx, n, 'lowpass', 420, 0.6, s);
+    this.pines = new NoiseBed(ctx, n, 'bandpass', 750, 0.6, s);
     this.applyVolumes();
     if (this.playerDef) this.setPlayerCar(this.playerDef, true);
     this.voiceIndexReady = this.loadVoiceIndex();
@@ -465,7 +467,7 @@ export class AudioEngine {
 
   /** Per frame. listener: the camera. */
   /** opts.engine scales the followed car's engine and tyres (a replay camera far from the car). */
-  update(dt: number, car: AudibleCar, others: AudibleCar[], listener: THREE.Camera, opts: { paused: boolean; rain: number; racing: boolean; coast: number; engine?: number }) {
+  update(dt: number, car: AudibleCar, others: AudibleCar[], listener: THREE.Camera, opts: { paused: boolean; rain: number; racing: boolean; coast: number; forest?: number; engine?: number }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const ctx = this.ctx;
     const paused = opts.paused;
@@ -498,6 +500,10 @@ export class AudioEngine {
     const swell = 0.5 + 0.5 * Math.sin(ctx.currentTime * 0.45) * Math.sin(ctx.currentTime * 0.17 + 1);
     const bakedSea = this.streams.has('amb_coast') ? 0.25 : 1;
     this.surf.set(paused ? 0 : opts.coast * bakedSea * (0.05 + swell * 0.07), 300 + swell * 300, 0.4);
+    // wind in the pines, in slow gusts
+    const gust = 0.5 + 0.5 * Math.sin(ctx.currentTime * 0.31) * Math.sin(ctx.currentTime * 0.13 + 2);
+    const bakedPines = this.streams.has('amb_forest') ? 0.25 : 1;
+    this.pines.set(paused ? 0 : (opts.forest ?? 0) * bakedPines * (0.02 + gust * 0.05), 600 + gust * 500, 0.5);
     // rivals: the two nearest, panned and Doppler-shifted
     listener.getWorldPosition(this.tmp);
     this.right.set(1, 0, 0).applyQuaternion(listener.quaternion);
@@ -736,6 +742,7 @@ export class AudioEngine {
     const amb = s.music === 'off' ? 0 : hush;
     this.fade('amb_coast', s.place === 'coast' ? (1 - night * 0.75) * 0.5 * amb : 0);
     this.fade('amb_harbour', s.place === 'harbour' ? (1 - night * 0.5) * 0.5 * amb : 0);
+    this.fade('amb_forest', s.place === 'forest' ? (1 - night * 0.6) * 0.5 * amb : 0);
     this.fade('amb_night', night * 0.45 * amb);
     this.fade('amb_rain', s.rain * 0.6 * amb);
     this.fade('amb_crowd', s.crowd * 0.4 * amb);
