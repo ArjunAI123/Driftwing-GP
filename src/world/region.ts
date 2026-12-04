@@ -116,6 +116,20 @@ export function gorgeWater(x: number, z: number): number | null {
   return gorgeAtPoint(x, z)?.water ?? null;
 }
 
+/** A small mountain lake: still water at a fixed level inside an ellipse. bowl > 0 deepens the
+ *  ground under it by up to that much (0: the hollow is natural and the terrain is unchanged). */
+export interface Tarn { x: number; z: number; rx: number; rz: number; water: number; bowl: number }
+
+export const TARNS: Tarn[] = [
+  { x: -2410, z: -1916, rx: 48, rz: 42, water: 243.5, bowl: 0 }, // Tarnside, below Halvard Pass's Rim
+];
+
+/** The water level of the tarn whose ellipse holds (x, z), or null. */
+export function tarnWater(x: number, z: number): number | null {
+  for (const t of TARNS) if (((x - t.x) / t.rx) ** 2 + ((z - t.z) / t.rz) ** 2 < 1) return t.water;
+  return null;
+}
+
 /** The quays round a basin: paved at QUAY_Y, flat for QUAY_FLAT metres beyond the wall, then
  *  blending back into the land over ten more. */
 export const QUAY_Y = 3;

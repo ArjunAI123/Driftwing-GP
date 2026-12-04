@@ -1,9 +1,10 @@
 // The water at the bottom of a gorge: a ribbon down its centre line at the water level, as wide
 // as the rim (the walls hide whatever reaches past the waterline). Darker and greener than the
-// sea, with ripples drifting downstream. Built only for routes that pass close to a gorge.
+// sea, with ripples drifting downstream. Built only for routes that pass close to a gorge or a
+// mountain tarn (a flat disc in the same mesh and material).
 
 import * as THREE from 'three';
-import { GORGES } from './region';
+import { GORGES, TARNS, type Tarn } from './region';
 import type { Track } from './track';
 import { getTextures } from '../render/textures';
 import { worldUniforms } from './terrainMesh';
@@ -13,8 +14,8 @@ export interface RiverBuild {
   dispose(): void;
 }
 
-/** Gorges with any point this close to the route (m) get their water drawn: one further off is
- *  out of sight down in its walls. */
+/** Gorges with any point this close to the route (m), and tarns whose centre is, get their water
+ *  drawn: one further off is out of sight down in its walls. */
 const NEAR = 300;
 
 function riverMaterial() {
@@ -43,6 +44,19 @@ function riverMaterial() {
   normal = normalize(normal + tW * rd.x + bW * rd.y);`);
   };
   return mat;
+}
+
+/** A tarn: a fan of `segs` triangles at the water level, 1 m past the ellipse so the shore hides
+ *  the edge. aFlow is metres east and south, so the river shader's ripples drift south at about
+ *  1 m/s, like wind on the water. */
+function addTarn(t: Tarn, pos: number[], flow: number[], idx: number[], segs = 48): void {
+  const c = pos.length / 3;
+  pos.push(t.x, t.water, t.z); flow.push(0, 0);
+  for (let k = 0; k < segs; k++) {
+    const a = (k / segs) * Math.PI * 2, dx = Math.cos(a) * (t.rx + 1), dz = Math.sin(a) * (t.rz + 1);
+    pos.push(t.x + dx, t.water, t.z + dz); flow.push(dx, dz);
+  }
+  for (let k = 0; k < segs; k++) idx.push(c, c + 1 + ((k + 1) % segs), c + 1 + k); // faces up
 }
 
 export function buildRivers(track: Track): RiverBuild | null {
@@ -77,6 +91,7 @@ export function buildRivers(track: Track): RiverBuild | null {
       idx.push(a, a + 1, b, a + 1, b + 1, b); // counter-clockwise seen from above
     }
   }
+  for (const t of TARNS) if (near(t.x, t.z)) addTarn(t, pos, flow, idx);
   if (!idx.length) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

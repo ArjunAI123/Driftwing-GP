@@ -33,7 +33,7 @@ export class World {
   propsBuild: PropsBuild;
   /** harbour quay walls, paving and lamps (only on routes past a harbour) */
   quays: QuaysBuild | null;
-  /** water at the bottom of a gorge (only on routes past one) */
+  /** water at the bottom of a gorge or in a tarn (only on routes past one) */
   river: RiverBuild | null;
   atm: Atmosphere = createAtmosphere();
   fog: THREE.FogExp2;

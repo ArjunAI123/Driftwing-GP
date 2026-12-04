@@ -4,7 +4,7 @@
 // fails if it ever doesn't (scripts/check-world.ts).
 // Pure TS (no three.js) so the check runs in Node.
 
-import { naturalHeight, biomeAt, treeDensity, regionNoise, gorgeWater, type Biome } from './region';
+import { naturalHeight, biomeAt, treeDensity, regionNoise, gorgeWater, tarnWater, type Biome } from './region';
 import type { Track } from './track';
 import { propBlocks, type PropItem } from './propsLayout';
 import { hash2 } from '../core/rng';
@@ -275,7 +275,7 @@ export function placeScenery(track: Track, density = 1, props: PropItem[] = []):
       if (rd < band.from || rd >= band.to) continue;
       const h = groundAt(track, x, z, rd);
       if (h < 1.0) continue; // the sea and the coves
-      if (h < (gorgeWater(x, z) ?? -Infinity) + 0.6) continue; // a river
+      if (h < (gorgeWater(x, z) ?? tarnWater(x, z) ?? -Infinity) + 0.6) continue; // a river or a tarn
       const e = 1.6;
       const slope = Math.hypot(groundAt(track, x + e, z, rd) - h, groundAt(track, x, z + e, rd) - h) / e; // rise over run
       const biome = biomeAt(x, z);
