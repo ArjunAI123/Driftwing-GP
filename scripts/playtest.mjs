@@ -350,7 +350,7 @@ try {
       const f0 = await fp.evaluate(() => window.__dw.frames);
       await fp.waitForTimeout(6000);
       const f1 = await fp.evaluate(() => window.__dw.frames);
-      const info = await fp.evaluate(() => ({ calls: window.__dw.renderer.info.render.calls, triangles: window.__dw.renderer.info.render.triangles }));
+      const info = await fp.evaluate(() => ({ ...window.__dw.post.frameInfo }));
       report.fps[q] = { fps: +((f1 - f0) / 6).toFixed(2), bootMs: b, ...info };
       console.log(`     ${q}: ${report.fps[q].fps} fps in software, ${info.calls} draw calls, ${info.triangles} triangles, booted in ${b} ms`);
       await fp.context().close();

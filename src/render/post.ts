@@ -237,8 +237,18 @@ export class PostFX {
     // (the speed pass stays enabled: it is the last pass, the one that draws to the screen)
   }
 
+  /** Draw calls and triangles in the last frame, every pass and the shadow maps included
+   *  (renderer.info on its own only keeps the composer's last pass). */
+  readonly frameInfo = { calls: 0, triangles: 0 };
+
   render(dt: number) {
+    const info = this.renderer.info;
+    info.autoReset = false;
+    info.reset();
     this.composer.render(dt);
+    this.frameInfo.calls = info.render.calls;
+    this.frameInfo.triangles = info.render.triangles;
+    info.autoReset = true;
   }
 
   dispose() {
