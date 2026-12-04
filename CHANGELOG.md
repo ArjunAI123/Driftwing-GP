@@ -4,6 +4,19 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Faster on Medium, same picture
+The busiest frames on Medium drew about 740 things one by one (each is a "draw call", and each costs time on a laptop's processor). Now the busiest draws about 390: the start of every route, with the whole grid in view, is 40–50% lighter. The picture looks the same: pixel-for-pixel screenshot checks found differences only on distant tree tops and a few far-off specks.
+
+What changed:
+- **Cars:** each car is drawn in 20 calls instead of about 50, by joining the small fixed parts that share a look into one piece and drawing each wheel in one go. The shapes and colours are exactly the same.
+- **Trees:** trees more than about 390 m away (on Medium) use the simpler tree shape, when they're only a few pixels tall. Photo mode and the replay's long lenses keep the detailed trees, since they show them bigger.
+- **Tree shadows:** only the trees whose shadows can actually land near the car are drawn into the shadow map, instead of whole 160 m patches of forest. Tree shadow calls fall from about 30 to 3–4 per frame.
+- **Ground:** hidden "skirts" under the joins between ground tiles are gone where the tiles meet exactly. They only showed far off, as faint sparkling dots along the joins, and those are gone too.
+- **Checkpoint flags and wing gates:** all of a route's flags are drawn in two calls instead of four per checkpoint.
+- **Sky reflections:** every second or so the game re-photographs the sky for the reflections on the cars and road. That used to happen in a single frame (a small hitch); now it's spread over the next frames and swapped in when complete. A sudden change of time of day (a restart, a replay skip) still updates at once.
+- The scene's depth is no longer copied every frame on Medium, where nothing reads it.
+- Fixed: the start lights turned red again about three seconds after GO and stayed red for the rest of the race. They go dark now, as intended.
+
 ### Frame-rate readout
 - **Settings → Graphics → Show frame rate** puts a small readout at the top of the screen: frames per second, the average and slowest frame time, the quality preset and the size the game is rendering at (dynamic resolution lowers it when the frame rate drops). Adding `?fps` to the address turns it on too. Off by default.
 
