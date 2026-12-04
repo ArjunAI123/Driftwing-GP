@@ -10,7 +10,7 @@ const out = process.argv[3] ?? `map-${id}.png`;
 const t0 = Date.now();
 const track = new Track(ROUTES[id]());
 console.log(`${id}: ${track.n} samples, ${track.length.toFixed(0)} m, walls ${track.walls.length}, gates ${track.gates.length}, checkpoints ${track.checkpoints.length}, built in ${Date.now() - t0} ms`);
-for (const g of track.gates) console.log(`  gate launch ${g.launch} land ${g.land} side ${g.side} span ${g.span.toFixed(0)} m`);
+for (const g of track.gates) console.log(`  gate kick ${g.kickFrom}-${g.launch} land ${g.land} side ${g.side} in ${g.inSide} span ${g.span.toFixed(0)} m apex ${g.apex.toFixed(1)} m holo ${g.holo.from}-${g.holo.to} gaps ${JSON.stringify(g.gaps)}`);
 let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
 for (let i = 0; i < track.n; i++) {
   minx = Math.min(minx, track.x[i]); maxx = Math.max(maxx, track.x[i]);
@@ -48,7 +48,9 @@ for (let i = 0; i < track.n; i++) {
 for (const w of track.walls) for (let t = 0; t <= 1; t += 0.25) plot(w.x1 + (w.x2 - w.x1) * t, w.z1 + (w.z2 - w.z1) * t, [255, 255, 255]);
 for (const c of track.checkpoints) for (let l = -10; l <= 10; l += 1) { const p = track.pointAt(c, l); plot(p.x, p.z, [0, 220, 255]); }
 for (const g of track.gates) {
-  for (let d = 0; d <= g.pad.len; d += 1) for (let l = -g.pad.halfW; l <= g.pad.halfW; l += 1) plot(g.pad.cx + g.pad.dx * d - g.pad.dz * l, g.pad.cz + g.pad.dz * d + g.pad.dx * l, [0, 255, 120]);
+  for (let s = 0; s <= track.forward(g.kickFrom, g.launch); s++) for (let l = g.latIn; l <= g.latOut; l += 1) { const p = track.pointAt(g.kickFrom + s, l * g.side); plot(p.x, p.z, [0, 255, 120]); }
+  for (let s = 0; s <= track.forward(g.holo.from, g.holo.to); s++) { const k = track.idx(g.holo.from + s); const p = track.pointAt(k, track.wallOffset(k) * g.side); plot(p.x, p.z, [255, 60, 200], 1); }
+  for (let t = 0; t <= 1; t += 0.01) plot(g.start[0] + (g.target[0] - g.start[0]) * t, g.start[2] + (g.target[2] - g.start[2]) * t, [255, 120, 0]);
   plot(g.target[0], g.target[2], [255, 40, 40], 3);
 }
 const sp = track.pointAt(track.startIndex); plot(sp.x, sp.z, [0, 255, 0], 4);

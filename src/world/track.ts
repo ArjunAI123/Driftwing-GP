@@ -45,31 +45,46 @@ export interface Wall {
   nx: number; nz: number;
   y: number; // base height
   top: number; // height of the barrier above base
+  /** set on holographic barrier segments: solid only while that gate is closed */
+  gate?: number;
 }
 
-export interface Pad {
-  cx: number; cz: number; // start (on the road edge)
-  dx: number; dz: number; // unit direction
-  len: number;
-  halfW: number;
-  y0: number;
-  kickStart: number; // distance along the pad where the kicker starts
-  kickH: number;
-  gate: number; // index of the wing gate
-}
-
+/** A wing gate: a kicker plate in the outer lane that rises only when the gate opens,
+ *  a holographic barrier over the wall gap, and a straight glide across the cove. */
 export interface WingGate {
-  launch: number; // sample index where the pad leaves the road
+  kickFrom: number; // sample index where the kicker starts rising
+  launch: number; // sample index of the kicker lip
   land: number; // sample index of the landing zone centre
-  side: 1 | -1; // +1 = right side of the road
-  pad: Pad;
-  /** world-space point the glide assist aims for */
+  side: 1 | -1; // edge the glide leaves by (+1 = right side of the road)
+  inSide: 1 | -1; // edge of the landing road the glide arrives over
+  latIn: number; // kicker band, as lateral offset times side
+  latOut: number;
+  kickH: number;
+  /** lip centre and landing point (world) */
+  start: [number, number, number];
   target: [number, number, number];
-  /** glide line length (m) */
-  span: number;
-  /** extra gap ranges in walls (sample index ranges and side) */
+  bearing: number; // heading from lip to target
+  span: number; // glide line length (m)
+  apex: number; // glide apex above the straight lip-to-target line
+  /** the wall gap that the holographic barrier fills (launch side) */
+  holo: { from: number; to: number };
+  /** gap ranges in walls (sample index ranges and side) */
   gaps: { from: number; to: number; side: 1 | -1 }[];
 }
+
+/** Vertical glide profile over the lip-to-target line: 0 at both ends with flat tangents, 1 in the middle. */
+export function glideShape(t: number) {
+  const u = clamp(t, 0, 1);
+  return 16 * u * u * (1 - u) * (1 - u);
+}
+
+export const GLIDE = {
+  minSpeed: 24, // m/s (86 km/h) to open a gate
+  maxApex: 16, // m above the lip-to-target line
+  kickLen: 18, // m
+  kickH: 1.15, // m
+  maxHeadingError: 0.45, // rad between the car and the glide bearing
+};
 
 export interface GroundHit {
   y: number;
@@ -103,11 +118,14 @@ export class Track {
   grade!: Float32Array;
   bridge!: Uint8Array;
   lineOff!: Float32Array; // racing line lateral offset
+  lineCurv!: Float32Array; // signed curvature of the racing line (1/m), positive = right
+  lineHeading!: Float32Array; // heading of the racing line
   speed!: Float32Array; // target speed on the racing line (m/s)
   shoulder: number;
   walls: Wall[] = [];
-  pads: Pad[] = [];
   gates: WingGate[] = [];
+  /** 0 = kicker flush with the road, 1 = fully raised (set by the race each frame) */
+  kickRaise = new Float32Array(0);
   checkpoints: number[] = [];
   startIndex = 0;
   finishIndex = 0;
@@ -306,32 +324,88 @@ export class Track {
 
   private computeGates() {
     this.gates = [];
-    this.pads = [];
-    (this.def.wingGates ?? []).forEach((g, gi) => {
+    (this.def.wingGates ?? []).forEach((g) => {
       const iL = this.nearestGlobal(g.launch[0], g.launch[1]);
       const iT = this.nearestGlobal(g.land[0], g.land[1]);
-      const dx = this.tx[iL], dz = this.tz[iL];
-      // which side the straight line leaves on: opposite to the turn that follows
+      // the glide leaves over the outside of the turn that follows the lip
       let turn = 0;
       for (let k = 0; k < 30; k++) turn += this.curv[this.idx(iL + k)];
       const side: 1 | -1 = turn < 0 ? 1 : -1;
+      const kickFrom = this.idx(iL - Math.round(GLIDE.kickLen / this.ds));
       const hw = this.halfW[iL];
-      const padLen = 34;
-      const pad: Pad = {
-        cx: this.x[iL] + this.rx[iL] * side * (hw * 0.15),
-        cz: this.z[iL] + this.rz[iL] * side * (hw * 0.15),
-        dx, dz, len: padLen, halfW: 5.5, y0: this.y[iL], kickStart: padLen - 14, kickH: 2.2, gate: gi,
-      };
-      this.pads.push(pad);
-      const tx = this.x[iT], tz = this.z[iT];
-      const span = Math.hypot(tx - pad.cx, tz - pad.cz);
+      const latIn = hw * 0.12, latOut = hw + this.shoulder;
+      const lip = this.pointAt(iL, side * (latIn + latOut) / 2);
+      const y0 = lip.y + GLIDE.kickH;
+      const tx = this.x[iT], ty = this.y[iT] + 0.2, tz = this.z[iT];
+      const span = Math.hypot(tx - lip.x, tz - lip.z);
+      const bearing = Math.atan2(tx - lip.x, tz - lip.z);
+      const along = (t: number) => ({ x: lip.x + (tx - lip.x) * t, z: lip.z + (tz - lip.z) * t });
+      // where the glide line leaves the road corridor after the lip, and joins it before the target
+      let exitIdx = iL, enterIdx = iT, hint = iL;
+      for (let t = 0; t <= 0.5; t += 1 / span) {
+        const p = along(t);
+        hint = this.nearestLocal(p.x, p.z, hint, 20);
+        const pr = this.project(p.x, p.z, hint);
+        if (Math.abs(pr.lat) > this.halfW[pr.a] + this.shoulder + 1.5) break;
+        exitIdx = hint;
+      }
+      hint = iT;
+      let inSide: 1 | -1 = 1;
+      for (let t = 1; t >= 0.5; t -= 1 / span) {
+        const p = along(t);
+        hint = this.nearestLocal(p.x, p.z, hint, 20);
+        const pr = this.project(p.x, p.z, hint);
+        inSide = pr.lat >= 0 ? 1 : -1;
+        if (Math.abs(pr.lat) > this.halfW[pr.a] + this.shoulder + 1.5) break;
+        enterIdx = hint;
+      }
+      // apex high enough to keep 4 m over the terrain under the line (less near the lip and the landing)
+      let apex = 5;
+      for (let k = 2; k < 64; k++) {
+        const t = k / 64;
+        const p = along(t);
+        const ground = Math.max(0, this.terrainHeight(p.x, p.z));
+        const clearance = 0.4 + 3.6 * smoothstep(0.03, 0.3, Math.min(t, 1 - t));
+        const need = ground + clearance - lerp(y0, ty, t);
+        if (need > 0) apex = Math.max(apex, need / glideShape(t));
+      }
+      apex = Math.min(apex, GLIDE.maxApex);
+      const extra = Math.ceil(8 / this.ds);
+      const holo = { from: kickFrom, to: Math.max(exitIdx, iL) + extra };
       const gaps = [
-        { from: iL - 2, to: iL + Math.ceil(padLen / this.ds) + 4, side },
-        { from: iT - 18, to: iT + 8, side: 1 as const },
-        { from: iT - 18, to: iT + 8, side: -1 as const },
+        { from: holo.from, to: holo.to, side },
+        { from: Math.min(enterIdx, iT) - extra * 2, to: iT + extra, side: inSide },
       ];
-      this.gates.push({ launch: iL, land: iT, side, pad, target: [tx, this.y[iT], tz], span, gaps });
+      this.gates.push({
+        kickFrom, launch: iL, land: iT, side, inSide, latIn, latOut, kickH: GLIDE.kickH,
+        start: [lip.x, y0, lip.z], target: [tx, ty, tz], bearing, span, apex, holo, gaps,
+      });
     });
+    this.kickRaise = new Float32Array(this.gates.length);
+  }
+
+  /** Index distance from a to b going forward along the route (negative if behind on open routes). */
+  forward(a: number, b: number) {
+    if (!this.closed) return b - a;
+    return ((b - a) % this.n + this.n) % this.n;
+  }
+
+  /** Signed index distance from a to b: the short way round on closed routes. */
+  delta(a: number, b: number) {
+    const d = this.forward(a, b);
+    return this.closed && d > this.n / 2 ? d - this.n : d;
+  }
+
+  /** Height of a gate's kicker plate (fully raised) at sample a + f and lateral lat; 0 outside. */
+  kickerHeight(g: WingGate, a: number, f: number, lat: number) {
+    const len = this.forward(g.kickFrom, g.launch);
+    const d = this.forward(g.kickFrom, a);
+    if (d < 0 || d >= len) return 0;
+    const sl = lat * g.side;
+    if (sl < g.latIn - 0.4 || sl > g.latOut + 0.3) return 0;
+    const t = (d + f) / len;
+    const edge = smoothstep(g.latIn - 0.4, g.latIn + 0.6, sl);
+    return g.kickH * t * t * edge;
   }
 
   inGap(i: number, side: 1 | -1) {
@@ -375,17 +449,21 @@ export class Track {
         const y = Math.min(this.y[a], this.y[b]) + Math.tan(this.bank[a]) * -oa;
         this.walls.push({ x1, z1, x2, z2, nx, nz, y, top: 1.25 });
       }
-      // side walls of the ramp pads
     }
-    for (const p of this.pads) {
-      const rx = -p.dz, rz = p.dx;
-      for (const s of [1, -1]) {
-        const ox = rx * p.halfW * s, oz = rz * p.halfW * s;
-        const x1 = p.cx + ox, z1 = p.cz + oz;
-        const x2 = p.cx + ox + p.dx * p.len, z2 = p.cz + oz + p.dz * p.len;
-        this.walls.push({ x1, z1, x2, z2, nx: -rx * s, nz: -rz * s, y: p.y0, top: 1.2 });
+    // holographic barriers: walls of any height while their gate is closed
+    this.gates.forEach((g, gi) => {
+      for (let i = g.holo.from; i < g.holo.to; i++) {
+        const a = this.idx(i), b = this.idx(i + 1);
+        const oa = this.wallOffset(a) * g.side, ob = this.wallOffset(b) * g.side;
+        const x1 = this.x[a] + this.rx[a] * oa, z1 = this.z[a] + this.rz[a] * oa;
+        const x2 = this.x[b] + this.rx[b] * ob, z2 = this.z[b] + this.rz[b] * ob;
+        let nx = -(z2 - z1), nz = x2 - x1;
+        const l = Math.hypot(nx, nz) || 1;
+        nx /= l; nz /= l;
+        if (nx * (this.x[a] - x1) + nz * (this.z[a] - z1) < 0) { nx = -nx; nz = -nz; }
+        this.walls.push({ x1, z1, x2, z2, nx, nz, y: Math.min(this.y[a], this.y[b]) - 2, top: 60, gate: gi });
       }
-    }
+    });
     // spatial hash
     this.wallGrid.clear();
     this.walls.forEach((w, wi) => {
@@ -478,6 +556,13 @@ export class Track {
       }
     }
     this.speed = v;
+    this.lineCurv = k;
+    const hd = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = this.idx(i - 1), b = this.idx(i + 1);
+      hd[i] = Math.atan2(px[b] - px[a], pz[b] - pz[a]);
+    }
+    this.lineHeading = hd;
   }
 
   private buildGrid() {
@@ -579,43 +664,32 @@ export class Track {
     return lerp(roadY, nat, t);
   }
 
-  padHeight(p: Pad, x: number, z: number): number | null {
-    const lx = x - p.cx, lz = z - p.cz;
-    const along = lx * p.dx + lz * p.dz;
-    const lat = lx * -p.dz + lz * p.dx;
-    if (along < -2 || along > p.len || Math.abs(lat) > p.halfW) return null;
-    let y = p.y0;
-    if (along > p.kickStart) {
-      const t = (along - p.kickStart) / (p.len - p.kickStart);
-      y += p.kickH * t * t * 0.6 + p.kickH * t * 0.4;
-    }
-    return y;
-  }
-
-  ground(x: number, z: number, hint: number): GroundHit {
+  ground(x: number, z: number, hint: number, out: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 'asphalt', onRoad: true, index: 0, lat: 0 }): GroundHit {
     const i = this.nearestLocal(x, z, hint, 10);
     const p = this.project(x, z, i);
     const corridor = this.halfW[p.a] + this.shoulder;
-    const out: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 'asphalt', onRoad: true, index: i, lat: p.lat };
-    // ramp pads take priority where present
-    for (const pad of this.pads) {
-      const py = this.padHeight(pad, x, z);
-      if (py !== null) {
-        out.y = py; out.surface = 'ramp'; out.onRoad = true;
-        const t = this.padHeight(pad, x + pad.dx * 0.5, z + pad.dz * 0.5) ?? py;
-        const slope = (t - py) / 0.5;
-        const l = Math.hypot(slope, 1);
-        out.nx = -pad.dx * slope / l; out.ny = 1 / l; out.nz = -pad.dz * slope / l;
-        return out;
-      }
-    }
+    out.nx = 0; out.ny = 1; out.nz = 0; out.surface = 'asphalt'; out.onRoad = true; out.index = i; out.lat = p.lat;
     const along = Math.hypot(x - lerp(this.x[p.a], this.x[p.b], p.f), z - lerp(this.z[p.a], this.z[p.b], p.f));
     const pastEnd = !this.closed && along > Math.abs(p.lat) + 3;
     if (Math.abs(p.lat) <= corridor + 0.6 && !pastEnd) {
       out.y = this.roadY(p.a, p.b, p.f, p.lat);
       out.surface = Math.abs(p.lat) <= this.halfW[p.a] ? 'asphalt' : 'gravel';
+      // a raised kicker plate adds its ramp
+      let kick = 0, kickSlope = 0;
+      for (let gi = 0; gi < this.gates.length; gi++) {
+        const raise = this.kickRaise[gi];
+        if (raise <= 0) continue;
+        const h = this.kickerHeight(this.gates[gi], p.a, p.f, p.lat);
+        if (h > 0) {
+          kick = h * raise;
+          const h2 = this.kickerHeight(this.gates[gi], p.a, p.f + 0.25, p.lat);
+          kickSlope = ((h2 - h) * raise) / (0.25 * this.ds);
+          out.surface = 'ramp';
+        }
+      }
+      out.y += kick;
       // normal from grade and bank
-      const g = lerp(this.grade[p.a], this.grade[p.b], p.f);
+      const g = lerp(this.grade[p.a], this.grade[p.b], p.f) + kickSlope;
       const bank = lerp(this.bank[p.a], this.bank[p.b], p.f);
       const tx = this.tx[p.a], tz = this.tz[p.a];
       // tangent (tx, g, tz), right (rx, -tan(bank), rz)

@@ -1,0 +1,652 @@
+// One event in progress: cars, checkpoints, laps, positions, the Driftwing meter and
+// gates, skill chains, rewind, ghosts and the time-of-day sweep. Pure TypeScript.
+
+import { Vehicle, DT } from '../car/physics';
+import type { CarDef } from '../car/carDefs';
+import type { CarSetup } from '../core/save';
+import type { DriveInput } from '../core/input';
+import { AIDriver, type AIStyle } from './ai';
+import { GLIDE, type Track } from '../world/track';
+import type { SkySweep, WeatherKey } from '../render/tod';
+import { sweepHour, sweepWeather } from '../render/tod';
+import { clamp, lerp, smoothstep, wrapAngle } from '../core/math';
+
+export type EventType = 'sprint' | 'circuit' | 'drift' | 'timeattack' | 'sunset';
+
+export interface EventDef {
+  id: string;
+  name: string;
+  type: EventType;
+  route: string;
+  laps: number;
+  sweep: SkySweep;
+  classes: string[]; // allowed car classes
+  rivals: string[]; // rival ids (empty for solo events)
+  /** medal targets: ms for timed events, points for drift, unused for races */
+  targets: [number, number, number, number];
+  reward: number;
+  blurb: string;
+  /** sunset events: the race must end before this hour */
+  deadline?: number;
+}
+
+export interface Racer {
+  id: string;
+  name: string;
+  car: Vehicle;
+  ai: AIDriver | null;
+  colour: string;
+  progress: number; // continuous distance along the route (m), laps included
+  lap: number;
+  nextCp: number;
+  finished: boolean;
+  finishMs: number;
+  position: number;
+  lastIndex: number;
+  ghostTimer: number; // seconds of no car collisions after a respawn
+}
+
+export type RaceEvent =
+  | { type: 'checkpoint'; delta: number | null; ms: number }
+  | { type: 'lap'; lap: number; ms: number; best: boolean }
+  | { type: 'finish'; position: number; ms: number }
+  | { type: 'position'; from: number; to: number }
+  | { type: 'skill'; kind: SkillKind; points: number; label: string }
+  | { type: 'chainBanked'; points: number }
+  | { type: 'chainLost'; points: number }
+  | { type: 'gate'; open: boolean; reason?: string }
+  | { type: 'glideStart' }
+  | { type: 'glideEnd'; clean: boolean; rescued: boolean }
+  | { type: 'wingFull' }
+  | { type: 'boost' }
+  | { type: 'wrongWay' }
+  | { type: 'respawn' }
+  | { type: 'impact'; speed: number; racer: string }
+  | { type: 'overtake'; by: string; on: string }
+  | { type: 'sunset' }
+  | { type: 'finalLap' };
+
+export type SkillKind = 'drift' | 'nearMiss' | 'slipstream' | 'clean' | 'air' | 'landing' | 'overtake';
+
+export interface GhostFrame { t: number; x: number; y: number; z: number; h: number; p: number; r: number; s: number; w: number }
+
+interface Snapshot {
+  t: number;
+  cars: number[][];
+  racers: { progress: number; lap: number; nextCp: number; lastIndex: number; finished: boolean; finishMs: number }[];
+  meter: number;
+  raise: number[];
+  score: number;
+  chain: number;
+  mult: number;
+}
+
+const CHAIN_TIME = 3.2;
+
+export class Race {
+  def: EventDef;
+  track: Track;
+  racers: Racer[] = [];
+  player!: Racer;
+  state: 'countdown' | 'racing' | 'finished' = 'countdown';
+  countdown = 3.2;
+  time = 0; // seconds since the green light
+  events: RaceEvent[] = [];
+  meter = 0; // Driftwing charge 0..1
+  score = 0; // banked skill points
+  chain = 0; // points in the current chain
+  mult = 1;
+  chainTimer = 0;
+  cleanSince = 0; // time of the last wall hit
+  splits: number[] = []; // ms at each checkpoint this run
+  bestSplits: number[] | null = null;
+  lapStart = 0;
+  bestLap = Infinity;
+  ghost: GhostFrame[] = [];
+  private ghostTimer = 0;
+  rewinding = false;
+  rewindsUsed = 0;
+  private snaps: Snapshot[] = [];
+  private snapTimer = 0;
+  private gateWarned: boolean[] = [];
+  private gateLatched: boolean[] = [];
+  private wrongWayTime = 0;
+  private pendingPos = 0;
+  private pendingSince = 0;
+  private slipTime = 0;
+  private nearMissCd = new Map<string, number>();
+  private driftAccum = 0;
+  private airAccum = 0;
+  progress01 = 0;
+  hour = 0;
+  weather: WeatherKey = { t: 0, wet: 0, rain: 0, cloud: 0.3, fog: 0 };
+  gripScale = 1;
+  wingFullAnnounced = false;
+  finalLapAnnounced = false;
+  sunsetHit = false;
+  autopilot: AIDriver | null = null;
+  rubberBand = 1;
+  difficulty: 'easy' | 'normal' | 'hard' = 'normal';
+
+  constructor(def: EventDef, track: Track) {
+    this.def = def;
+    this.track = track;
+    this.gateWarned = track.gates.map(() => false);
+    this.gateLatched = track.gates.map(() => false);
+    track.kickRaise.fill(0);
+    this.updateSweep();
+  }
+
+  get laps() {
+    return this.track.closed ? Math.max(1, this.def.laps) : 1;
+  }
+
+  get totalLength() {
+    return this.track.closed ? this.track.length * this.laps : this.track.sAt(this.track.finishIndex) - this.track.sAt(this.track.startIndex);
+  }
+
+  addRacer(id: string, name: string, def: CarDef, setup: CarSetup | undefined, colour: string, style: AIStyle | null, grid: number) {
+    const car = new Vehicle(def, this.track, setup);
+    const ai = style ? new AIDriver(car, this.track, style) : null;
+    const r: Racer = { id, name, car, ai, colour, progress: 0, lap: 0, nextCp: 0, finished: false, finishMs: 0, position: grid + 1, lastIndex: 0, ghostTimer: 0 };
+    this.racers.push(r);
+    if (!ai) this.player = r;
+    this.placeOnGrid(r, grid);
+    return r;
+  }
+
+  placeOnGrid(r: Racer, grid: number) {
+    const t = this.track;
+    const row = Math.floor(grid / 2), col = grid % 2;
+    const start = t.closed ? t.idx(-3 - row * 5) : t.startIndex - row * 5 - 1;
+    const lat = (col ? 1 : -1) * Math.min(2.6, t.halfW[t.idx(start)] * 0.38);
+    r.car.placeOnRoad(start, lat, 0);
+    r.lastIndex = r.car.index;
+    r.lap = t.closed && r.lastIndex > t.n / 2 ? -1 : 0;
+    r.progress = t.closed ? r.lap * t.length + t.sAt(r.lastIndex) : t.sAt(r.lastIndex) - t.sAt(t.startIndex);
+    r.nextCp = 0;
+    r.finished = false;
+  }
+
+  private updateSweep() {
+    const s = this.def.sweep;
+    this.hour = sweepHour(s, this.progress01);
+    this.weather = sweepWeather(s, this.progress01);
+    this.gripScale = lerp(1, 0.72, this.weather.wet);
+  }
+
+  /** Advance one physics step. playerInput is ignored while the autopilot drives. */
+  step(playerInput: DriveInput) {
+    this.events.length = 0;
+    if (this.rewinding) return;
+    const dt = DT;
+    if (this.state === 'countdown') {
+      this.countdown -= dt;
+      for (const r of this.racers) { r.car.frozen = true; r.car.clearEvents(); }
+      if (this.countdown <= 0) {
+        this.state = 'racing';
+        for (const r of this.racers) r.car.frozen = false;
+      }
+      this.updateGhost(dt);
+      return;
+    }
+    this.time += dt;
+    const lead = this.leaderProgress();
+    // AI pace: subtle rubber band around the player
+    for (const r of this.racers) {
+      r.car.clearEvents();
+      r.car.wetness = this.weather.wet;
+      if (r.ghostTimer > 0) r.ghostTimer -= dt;
+    }
+    const cars = this.racers.map((r) => r.car);
+    for (const r of this.racers) {
+      let input: DriveInput;
+      if (r.ai) {
+        if (r.finished) { r.ai.pace = 0.7; }
+        else {
+          const gap = this.player.progress - r.progress; // positive: AI is behind the player
+          const band = this.difficulty === 'easy' ? 0.06 : this.difficulty === 'hard' ? 0.025 : 0.04;
+          const diff = this.difficulty === 'easy' ? 0.94 : this.difficulty === 'hard' ? 1.03 : 1;
+          r.ai.pace = diff * (1 + clamp(gap / 400, -1, 1) * band);
+        }
+        input = r.ai.update(dt, cars, this.gripScale);
+        if (r.ai.respawnRequest) { r.ai.respawnRequest = false; this.respawn(r); }
+      } else if (this.autopilot) {
+        this.autopilot.wingReady = this.meter >= 1;
+        input = this.autopilot.update(dt, cars, this.gripScale);
+        if (this.autopilot.respawnRequest) { this.autopilot.respawnRequest = false; this.respawn(r); }
+      } else input = playerInput;
+      if (r.finished && !r.ai) input = { throttle: 0, brake: 0.3, steer: 0, handbrake: false, wing: false, analogSteer: false };
+      if (r === this.player) this.playerControls(input);
+      r.car.step(input);
+    }
+    this.collideCars();
+    for (const r of this.racers) this.track_(r);
+    this.updatePositions();
+    this.skills(dt);
+    this.updateGates(dt);
+    // progress through the event drives the sky
+    this.progress01 = clamp(lead / this.totalLength, 0, 1);
+    if (this.def.type === 'timeattack' || this.def.type === 'drift' || this.def.type === 'sunset') this.progress01 = clamp(this.player.progress / this.totalLength, 0, 1);
+    if (this.def.type === 'sunset') this.progress01 = clamp(this.time / (this.def.targets[0] / 1000), 0, 1);
+    this.updateSweep();
+    if (this.def.type === 'sunset' && !this.sunsetHit && this.state === 'racing' && this.progress01 >= 1) {
+      this.sunsetHit = true;
+      this.events.push({ type: 'sunset' });
+      this.finishPlayer();
+    }
+    // rewind buffer
+    this.snapTimer += dt;
+    if (this.snapTimer >= 0.05 && this.state === 'racing') {
+      this.snapTimer = 0;
+      this.pushSnapshot();
+    }
+    this.updateGhost(dt);
+    void lerp;
+  }
+
+  private leaderProgress() {
+    let p = 0;
+    for (const r of this.racers) p = Math.max(p, r.progress);
+    return p;
+  }
+
+  /** Wing boost key and meter announcements. */
+  private playerControls(input: DriveInput) {
+    const car = this.player.car;
+    if (input.wing && this.meter >= 0.5 && car.boost <= 0 && !car.glideGate && !car.airborne) {
+      this.meter -= 0.5;
+      car.boost = 2;
+      this.events.push({ type: 'boost' });
+    }
+  }
+
+  /** Progress, checkpoints, laps, finish and wrong-way for one racer. */
+  private track_(r: Racer) {
+    const t = this.track, car = r.car;
+    const i = car.index;
+    const step = t.forward(r.lastIndex, i);
+    // only accept moving forward by plausible amounts (the glide jumps ahead)
+    const maxJump = car.glideGate || car.events.glideEnd ? 400 : 40;
+    if (step > 0 && step < maxJump / t.ds) {
+      if (t.closed && i < r.lastIndex) r.lap++;
+      r.lastIndex = i;
+    } else if (t.closed && step > t.n - 40 / t.ds) {
+      // went backwards across the line
+      if (i > r.lastIndex) r.lap = Math.max(0, r.lap - 1);
+      r.lastIndex = i;
+    } else if (step >= t.n * 0.5 && t.closed) {
+      r.lastIndex = i;
+    }
+    r.progress = t.closed ? r.lap * t.length + t.sAt(r.lastIndex) : t.sAt(r.lastIndex) - t.sAt(t.startIndex);
+    if (r.finished || this.state !== 'racing') return;
+    // checkpoints count only when crossed inside the road width
+    const cps = t.checkpoints;
+    const cpIndex = cps[r.nextCp % cps.length];
+    const lapOfCp = Math.floor(r.nextCp / cps.length);
+    const cpProgress = t.closed ? lapOfCp * t.length + (cpIndex === 0 ? t.length : t.sAt(cpIndex)) : t.sAt(cpIndex) - t.sAt(t.startIndex);
+    if (r.progress >= cpProgress) {
+      const inside = Math.abs(car.lat) <= t.halfW[i] + t.shoulder + 1.5;
+      if (inside) {
+        r.nextCp++;
+        const total = t.closed ? cps.length * this.laps : cps.length;
+        const ms = this.time * 1000;
+        if (r === this.player) {
+          const k = r.nextCp - 1;
+          this.splits[k] = ms;
+          const best = this.bestSplits?.[k];
+          this.events.push({ type: 'checkpoint', delta: best !== undefined ? ms - best : null, ms });
+          if (t.closed && r.nextCp % cps.length === 0) {
+            const lapMs = ms - this.lapStart;
+            const isBest = lapMs < this.bestLap;
+            this.bestLap = Math.min(this.bestLap, lapMs);
+            this.lapStart = ms;
+            if (r.nextCp < total) this.events.push({ type: 'lap', lap: r.nextCp / cps.length + 1, ms: lapMs, best: isBest });
+            if (r.nextCp === total - cps.length && !this.finalLapAnnounced && this.laps > 1) {
+              this.finalLapAnnounced = true;
+              this.events.push({ type: 'finalLap' });
+            }
+          }
+          if (this.def.type === 'circuit' || this.def.type === 'sprint' || this.def.type === 'timeattack' || this.def.type === 'sunset' || this.def.type === 'drift') {
+            // clean section bonus between checkpoints
+            if (this.time - this.cleanSince > 6 && k > 0) this.addSkill('clean', 250, 'Clean section');
+            this.cleanSince = this.time;
+          }
+        }
+        if (r.nextCp >= total) {
+          r.finished = true;
+          r.finishMs = ms;
+          if (r === this.player) this.finishPlayer();
+        }
+      }
+    }
+    // wrong way (player only)
+    if (r === this.player && car.speed > 4) {
+      const road = t.pointAt(i).heading;
+      const err = Math.abs(wrapAngle(Math.atan2(car.vx, car.vz) - road));
+      this.wrongWayTime = err > 2.1 ? this.wrongWayTime + DT : 0;
+      if (this.wrongWayTime > 1.5 && this.wrongWayTime - DT <= 1.5) this.events.push({ type: 'wrongWay' });
+    }
+  }
+
+  private finishPlayer() {
+    if (this.state === 'finished') return;
+    const p = this.player;
+    if (!p.finished) { p.finished = true; p.finishMs = this.time * 1000; }
+    this.bankChain();
+    this.state = 'finished';
+    this.updatePositions();
+    this.racers.filter((r) => r.finished).sort((a, b) => a.finishMs - b.finishMs).forEach((r, k) => { r.position = k + 1; });
+    const done = this.racers.filter((r) => r.finished).length;
+    this.racers.filter((r) => !r.finished).sort((a, b) => b.progress - a.progress).forEach((r, k) => { r.position = done + k + 1; });
+    this.events.push({ type: 'finish', position: p.position, ms: p.finishMs });
+  }
+
+  private updatePositions() {
+    const sorted = [...this.racers].sort((a, b) => {
+      if (a.finished && b.finished) return a.finishMs - b.finishMs;
+      if (a.finished) return -1;
+      if (b.finished) return 1;
+      return b.progress - a.progress;
+    });
+    sorted.forEach((r, k) => {
+      const pos = k + 1;
+      if (r !== this.player || this.state !== 'racing' || this.racers.length < 2) { r.position = pos; return; }
+      // the player's position changes only once it has held for a moment
+      if (pos === r.position) { this.pendingPos = 0; return; }
+      if (pos !== this.pendingPos) { this.pendingPos = pos; this.pendingSince = this.time; return; }
+      if (this.time - this.pendingSince < 0.6) return;
+      this.events.push({ type: 'position', from: r.position, to: pos });
+      if (pos < r.position) this.addSkill('overtake', 150, 'Overtake');
+      r.position = pos;
+      this.pendingPos = 0;
+    });
+  }
+
+  /** Respawn a racer on the road behind its progress, centred and moving. */
+  respawn(r: Racer) {
+    const t = this.track;
+    let i = t.idx(r.lastIndex - 3);
+    // never respawn inside a glide shortcut
+    let guard = 0;
+    while (t.inShortcut(i) && guard++ < 400) i = t.idx(i - 1);
+    const speed = clamp(r.car.speed * 0.5, 12, 30);
+    r.car.placeOnRoad(i, 0, r.finished ? 0 : speed);
+    r.lastIndex = i;
+    r.ghostTimer = 2.5;
+    if (r === this.player) {
+      this.events.push({ type: 'respawn' });
+      this.loseChain();
+    }
+  }
+
+  // ---------- car to car ----------
+  private collideCars() {
+    const rs = this.racers;
+    for (let a = 0; a < rs.length; a++) for (let b = a + 1; b < rs.length; b++) {
+      const A = rs[a], B = rs[b];
+      if (A.ghostTimer > 0 || B.ghostTimer > 0) continue;
+      const ca = A.car, cb = B.car;
+      const dx0 = cb.x - ca.x, dz0 = cb.z - ca.z;
+      if (dx0 * dx0 + dz0 * dz0 > 64 || Math.abs(ca.y - cb.y) > 2) continue;
+      // two circles per car
+      for (const oa of [1, -1]) for (const ob of [1, -1]) {
+        const la = ca.def.length * 0.26 * oa, lb = cb.def.length * 0.26 * ob;
+        const ax = ca.x + Math.sin(ca.heading) * la, az = ca.z + Math.cos(ca.heading) * la;
+        const bx = cb.x + Math.sin(cb.heading) * lb, bz = cb.z + Math.cos(cb.heading) * lb;
+        const ra = ca.def.width * 0.5, rb = cb.def.width * 0.5;
+        const dx = bx - ax, dz = bz - az;
+        const d = Math.hypot(dx, dz);
+        if (d >= ra + rb || d < 1e-4) continue;
+        const nx = dx / d, nz = dz / d;
+        const pen = ra + rb - d;
+        const ma = ca.mass, mb = cb.mass;
+        const wa = mb / (ma + mb), wb = ma / (ma + mb);
+        ca.x -= nx * pen * wa; ca.z -= nz * pen * wa;
+        cb.x += nx * pen * wb; cb.z += nz * pen * wb;
+        const rel = (cb.vx - ca.vx) * nx + (cb.vz - ca.vz) * nz;
+        if (rel < 0) {
+          const j = (-(1 + 0.25) * rel) / (1 / ma + 1 / mb);
+          ca.vx -= (j / ma) * nx; ca.vz -= (j / ma) * nz;
+          cb.vx += (j / mb) * nx; cb.vz += (j / mb) * nz;
+          // a little yaw from off-centre hits
+          ca.yawRate += oa * rel * 0.02;
+          cb.yawRate -= ob * rel * 0.02;
+          const s = -rel;
+          if (s > 2) {
+            const who = A === this.player ? B.id : B === this.player ? A.id : '';
+            if (who) {
+              this.events.push({ type: 'impact', speed: s, racer: who });
+              if (s > 4) this.loseChain();
+              this.cleanSince = this.time;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // ---------- skills, meter ----------
+  private addSkill(kind: SkillKind, points: number, label: string) {
+    if (this.state !== 'racing') return;
+    this.chain += Math.round(points * this.mult);
+    this.chainTimer = CHAIN_TIME;
+    this.mult = Math.min(5, this.mult + (kind === 'drift' ? 0.02 : 0.25));
+    this.events.push({ type: 'skill', kind, points: Math.round(points), label });
+  }
+
+  private bankChain() {
+    if (this.chain > 0) {
+      this.score += this.chain;
+      this.events.push({ type: 'chainBanked', points: this.chain });
+    }
+    this.chain = 0;
+    this.mult = 1;
+  }
+
+  private loseChain() {
+    if (this.chain > 0) this.events.push({ type: 'chainLost', points: this.chain });
+    this.chain = 0;
+    this.mult = 1;
+    this.chainTimer = 0;
+  }
+
+  private skills(dt: number) {
+    const car = this.player.car;
+    if (this.state !== 'racing') return;
+    const ev = car.events;
+    const speed = car.speed;
+    // wall hits break the chain
+    if (ev.impact > 4) {
+      this.events.push({ type: 'impact', speed: ev.impact, racer: 'wall' });
+      this.loseChain();
+      this.cleanSince = this.time;
+    } else if (ev.impact > 1.5) this.cleanSince = this.time;
+    // drift
+    if (car.drifting && speed > 12) {
+      const pts = car.driftAngle * 57.3 * speed * dt * 0.9;
+      this.driftAccum += pts;
+      if (this.driftAccum > 120) { this.addSkill('drift', this.driftAccum, 'Drift'); this.driftAccum = 0; }
+      this.meter = Math.min(1, this.meter + smoothstep(0.18, 0.45, car.driftAngle) * smoothstep(12, 28, speed) * 0.2 * dt);
+    } else if (this.driftAccum > 0) {
+      if (this.driftAccum > 30) this.addSkill('drift', this.driftAccum, 'Drift');
+      this.driftAccum = 0;
+    }
+    // airtime (not the glide, which pays on landing)
+    if (car.airborne && !car.glideGate && car.airTime > 0.35) {
+      this.airAccum += speed * dt * 2;
+      this.meter = Math.min(1, this.meter + 0.05 * dt);
+    } else if (this.airAccum > 0) {
+      this.addSkill('air', this.airAccum, 'Airtime');
+      this.airAccum = 0;
+    }
+    // near misses and slipstream
+    let slip = false;
+    for (const o of this.racers) {
+      if (o === this.player) continue;
+      const oc = o.car;
+      const dx = oc.x - car.x, dz = oc.z - car.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > 900) continue;
+      const sinH = Math.sin(car.heading), cosH = Math.cos(car.heading);
+      const f = dx * sinH + dz * cosH, side = -dx * cosH + dz * sinH;
+      if (f > 3 && f < 22 && Math.abs(side) < 1.8 && speed > 25) slip = true;
+      const cd = this.nearMissCd.get(o.id) ?? 0;
+      if (Math.abs(f) < 2.5 && Math.abs(side) > 1.9 && Math.abs(side) < 3.1 && speed > 22 && Math.abs(speed - oc.speed) > 3 && this.time > cd) {
+        this.nearMissCd.set(o.id, this.time + 4);
+        this.addSkill('nearMiss', 300, 'Near miss');
+        this.meter = Math.min(1, this.meter + 0.06);
+      }
+    }
+    if (slip) {
+      this.slipTime += dt;
+      this.meter = Math.min(1, this.meter + 0.03 * dt);
+      if (this.slipTime > 1.2) { this.addSkill('slipstream', 120, 'Slipstream'); this.slipTime = 0.2; car.boost = Math.max(car.boost, 0.25); }
+    } else this.slipTime = 0;
+    // glide results
+    if (ev.glideEnd) {
+      const clean = ev.glideEnd === 1;
+      this.events.push({ type: 'glideEnd', clean, rescued: ev.glideEnd === 3 });
+      if (clean) this.addSkill('landing', 1000, 'Clean landing');
+    }
+    if (ev.glideStart) this.events.push({ type: 'glideStart' });
+    // chain timeout banks it
+    if (this.chainTimer > 0) {
+      this.chainTimer -= dt;
+      if (this.chainTimer <= 0) this.bankChain();
+    }
+    if (this.meter >= 1 && !this.wingFullAnnounced) {
+      this.wingFullAnnounced = true;
+      this.events.push({ type: 'wingFull' });
+    }
+    if (this.meter < 0.95) this.wingFullAnnounced = false;
+  }
+
+  // ---------- wing gates ----------
+  /** Why the gate in front of the player would refuse (null = it opens). */
+  gateReason(gi: number): string | null {
+    const car = this.player.car;
+    const g = this.track.gates[gi];
+    if (this.meter < 1) return 'Wing not charged';
+    // speed and angle only matter on the final run-up (a hairpin before a gate is fine);
+    // an open gate gets a little slack so it doesn't flicker at the threshold
+    const near = this.track.forward(car.index, g.launch) * this.track.ds < 70;
+    if (!near) return null;
+    const open = this.gateLatched[gi];
+    if (car.speed < GLIDE.minSpeed + (open ? 0 : 2)) return 'Too slow';
+    // the direction of travel counts, so a drift onto the kicker is fine
+    const travel = car.speed > 1 ? Math.atan2(car.vx, car.vz) : car.heading;
+    const err = Math.abs(wrapAngle(travel - g.bearing));
+    if (err > GLIDE.maxHeadingError - (open ? 0 : 0.07)) return 'Bad angle';
+    return null;
+  }
+
+  private updateGates(dt: number) {
+    const t = this.track;
+    const car = this.player.car;
+    t.gates.forEach((g, gi) => {
+      const ahead = t.forward(car.index, g.launch) * t.ds;
+      const approaching = ahead >= 0 && ahead < 220 && !this.player.finished;
+      const onKicker = t.forward(g.kickFrom, car.index) >= 0 && t.forward(g.kickFrom, car.index) <= t.forward(g.kickFrom, g.launch) && car.lat * g.side > g.latIn - 1;
+      let want = 0;
+      if (approaching && this.state === 'racing' && !car.glideGate) {
+        const reason = this.gateReason(gi);
+        if (this.gateLatched[gi] && onKicker) want = 1;
+        else want = reason === null ? 1 : 0;
+        if (want === 1 && !this.gateLatched[gi]) {
+          this.gateLatched[gi] = true;
+          this.events.push({ type: 'gate', open: true });
+        }
+        if (want === 0 && this.gateLatched[gi] && !onKicker) {
+          this.gateLatched[gi] = false;
+          this.gateWarned[gi] = true; // this event is the warning
+          this.events.push({ type: 'gate', open: false, reason: reason ?? undefined });
+        }
+        // a full wing that the gate refuses gets one warning per approach
+        if (reason && reason !== 'Wing not charged' && ahead < 120 && !this.gateWarned[gi]) {
+          this.gateWarned[gi] = true;
+          this.events.push({ type: 'gate', open: false, reason });
+        }
+      } else {
+        this.gateLatched[gi] = false;
+        this.gateWarned[gi] = false;
+      }
+      if (car.glideGate === g) want = 1;
+      const cur = t.kickRaise[gi];
+      t.kickRaise[gi] = clamp(cur + (want - cur) * Math.min(1, dt * 5) + (want > cur ? 1 : -1) * dt * 0.4, 0, 1);
+      // leaving the lip of a raised kicker starts the glide
+      if (!car.glideGate && car.airborne && car.airTime < 0.2 && t.kickRaise[gi] > 0.85 && this.gateLatched[gi]) {
+        const d = t.delta(g.launch, car.index);
+        if (d >= -2 && d <= 8) {
+          car.startGlide(gi);
+          this.meter = 0;
+          this.gateLatched[gi] = false;
+        }
+      }
+    });
+  }
+
+  // ---------- rewind ----------
+  private pushSnapshot() {
+    this.snaps.push({
+      t: this.time,
+      cars: this.racers.map((r) => r.car.snapshot()),
+      racers: this.racers.map((r) => ({ progress: r.progress, lap: r.lap, nextCp: r.nextCp, lastIndex: r.lastIndex, finished: r.finished, finishMs: r.finishMs })),
+      meter: this.meter, raise: [...this.track.kickRaise], score: this.score, chain: this.chain, mult: this.mult,
+    });
+    if (this.snaps.length > 120) this.snaps.shift(); // 6 s at 20 Hz
+  }
+
+  /** Step the rewind back by dt of race time. Returns false when the buffer is empty. */
+  rewindStep(dt: number): boolean {
+    if (this.state !== 'racing' || this.snaps.length < 2) return false;
+    if (!this.rewinding) this.rewindsUsed++;
+    this.rewinding = true;
+    const target = this.time - dt;
+    while (this.snaps.length > 1 && this.snaps[this.snaps.length - 1].t > target) this.snaps.pop();
+    const s = this.snaps[this.snaps.length - 1];
+    this.time = s.t;
+    this.racers.forEach((r, k) => {
+      r.car.restore(s.cars[k]);
+      Object.assign(r, s.racers[k]);
+    });
+    this.meter = s.meter;
+    this.track.kickRaise.set(s.raise);
+    this.score = s.score; this.chain = s.chain; this.mult = s.mult;
+    // the ghost recording follows the rewind
+    while (this.ghost.length && this.ghost[this.ghost.length - 1].t > this.time) this.ghost.pop();
+    return this.snaps.length > 1;
+  }
+
+  endRewind() {
+    this.rewinding = false;
+  }
+
+  // ---------- ghost recording ----------
+  private updateGhost(dt: number) {
+    if (this.state !== 'racing') return;
+    this.ghostTimer += dt;
+    if (this.ghostTimer < 0.05) return;
+    this.ghostTimer = 0;
+    const c = this.player.car;
+    this.ghost.push({ t: this.time, x: c.x, y: c.y, z: c.z, h: c.heading, p: c.pitch, r: c.roll, s: c.steer, w: c.wingDeploy });
+  }
+
+  /** Medal for the player's result: 0 none, 1 bronze, 2 silver, 3 gold, 4 zenith. */
+  medal(): number {
+    const p = this.player;
+    const tg = this.def.targets;
+    if (this.def.type === 'drift') {
+      const s = this.score;
+      return s >= tg[3] ? 4 : s >= tg[2] ? 3 : s >= tg[1] ? 2 : s >= tg[0] ? 1 : 0;
+    }
+    if (this.def.type === 'sunset' && this.sunsetHit) return 0;
+    if (this.def.type === 'timeattack' || this.def.type === 'sunset') {
+      const ms = p.finishMs;
+      return ms <= tg[3] ? 4 : ms <= tg[2] ? 3 : ms <= tg[1] ? 2 : ms <= tg[0] ? 1 : 0;
+    }
+    // races: position for bronze to gold, zenith = win under the zenith time
+    if (p.position === 1) return p.finishMs <= tg[3] ? 4 : 3;
+    return p.position === 2 ? 2 : p.position === 3 ? 1 : 0;
+  }
+}

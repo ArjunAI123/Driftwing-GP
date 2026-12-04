@@ -10,7 +10,7 @@ import { naturalHeight } from './region';
 export interface RoadBuild {
   group: THREE.Group;
   gateBarriers: THREE.Mesh[]; // one per wing gate (holographic barrier)
-  gateUniforms: { uOpen: { value: number }; uTime: { value: number } }[];
+  gateUniforms: { uOpen: { value: number }; uRaise: { value: number }; uTime: { value: number } }[];
   checkpointMarkers: THREE.Object3D[];
   materials: THREE.Material[];
   dispose(): void;
@@ -275,71 +275,112 @@ export function buildRoad(track: Track): RoadBuild {
   });
   const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 1.2, roughness: 0.5 });
   const pylonMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.4, metalness: 0.6 });
-  const padMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 });
-  padMat.onBeforeCompile = (sh2) => {
-    Object.assign(sh2.uniforms, worldUniforms);
-    sh2.vertexShader = sh2.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPad;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvPad = uv;');
-    sh2.fragmentShader = sh2.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vPad; uniform float uLights; uniform float uWet;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-  float chev = step(0.55, fract(vPad.y * 0.25 - abs(vPad.x - 0.5) * 0.9));
-  float edge = step(0.92, abs(vPad.x - 0.5) * 2.0);
-  vec3 pc = vec3(0.09, 0.09, 0.1);
-  pc = mix(pc, vec3(0.2, 0.88, 1.0) * 0.8, max(chev * 0.85, edge));
-  diffuseColor.rgb = pc * (1.0 - uWet * 0.3);`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  totalEmissiveRadiance += vec3(0.2, 0.88, 1.0) * max(chev * 0.85, edge) * (0.15 + uLights * 0.8);`);
-  };
-  materials.push(signMat, pylonMat, padMat);
+  materials.push(signMat, pylonMat);
   track.gates.forEach((gate) => {
-    const pad = gate.pad;
-    const rx = -pad.dz, rz = pad.dx;
-    // pad surface (flat part + kicker), built as a strip
-    const steps = 18;
-    const pp: number[] = [], uv: number[] = [], ii: number[] = [];
-    for (let s = 0; s <= steps; s++) {
-      const d = -2 + ((pad.len + 2) * s) / steps;
-      const cx = pad.cx + pad.dx * d, cz = pad.cz + pad.dz * d;
-      const y = (track.padHeight(pad, cx, cz) ?? pad.y0) + 0.03;
-      for (const l of [-1, 1]) {
-        pp.push(cx + rx * pad.halfW * l, y, cz + rz * pad.halfW * l);
-        uv.push(l < 0 ? 0 : 1, d);
+    const u = { uOpen: { value: 0 }, uRaise: { value: 0 }, uTime: worldUniforms.uTime };
+    // kicker plate: built fully raised; the shader lowers it by (1 - uRaise)
+    const kickMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.3 });
+    kickMat.onBeforeCompile = (sh2) => {
+      Object.assign(sh2.uniforms, worldUniforms);
+      sh2.uniforms.uOpen = u.uOpen;
+      sh2.uniforms.uRaise = u.uRaise;
+      sh2.vertexShader = sh2.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aLift; varying vec2 vPad; uniform float uRaise;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y -= aLift * (1.0 - uRaise);')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvPad = uv;');
+      sh2.fragmentShader = sh2.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vPad; uniform float uLights; uniform float uWet; uniform float uOpen; uniform float uTime;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+  float chev = step(0.55, fract(vPad.y * 0.22 - abs(vPad.x - 0.5) * 0.8 - uTime * uOpen * 0.8));
+  float edge = step(0.9, abs(vPad.x - 0.5) * 2.0);
+  vec3 glow = mix(vec3(1.0, 0.25, 0.15), vec3(0.2, 0.88, 1.0), uOpen);
+  vec3 pc = mix(vec3(0.08, 0.085, 0.095), glow * 0.7, max(chev * 0.8, edge));
+  diffuseColor.rgb = pc * (1.0 - uWet * 0.3);`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += glow * max(chev * 0.8, edge) * (0.25 + uLights * 0.9) * (0.5 + 0.5 * uOpen);`);
+    };
+    kickMat.polygonOffset = true;
+    kickMat.polygonOffsetFactor = -3;
+    materials.push(kickMat);
+    const len = track.forward(gate.kickFrom, gate.launch);
+    const cols = 6;
+    const pp: number[] = [], uv: number[] = [], lift: number[] = [], ii: number[] = [];
+    const vert = (i: number, lat: number, up: boolean, uu: number, vv: number) => {
+      const k = track.idx(i);
+      const p = track.pointAt(k, lat);
+      const h = track.kickerHeight(gate, k, 0, lat) || (i - gate.kickFrom >= len ? gate.kickH * (lat * gate.side >= gate.latIn - 0.4 ? 1 : 0) : 0);
+      const L = up ? h : 0;
+      pp.push(p.x, p.y + 0.03 + L, p.z);
+      lift.push(L);
+      uv.push(uu, vv);
+      return pp.length / 3 - 1;
+    };
+    // top surface
+    for (let s = 0; s <= len; s++) {
+      for (let c = 0; c <= cols; c++) {
+        const sl = gate.latIn + ((gate.latOut - gate.latIn) * c) / cols;
+        vert(gate.kickFrom + s, sl * gate.side, true, c / cols, s * track.ds);
       }
     }
-    for (let s = 0; s < steps; s++) { const a = s * 2; ii.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-    // kicker side faces and front drop
+    for (let s = 0; s < len; s++) for (let c = 0; c < cols; c++) {
+      const a = s * (cols + 1) + c, b = a + cols + 1;
+      if (gate.side > 0) ii.push(a, b, a + 1, a + 1, b, b + 1); else ii.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    // lip face at the launch end and the inner side face
+    const lipTop: number[] = [], lipBot: number[] = [];
+    for (let c = 0; c <= cols; c++) {
+      const sl = gate.latIn + ((gate.latOut - gate.latIn) * c) / cols;
+      lipTop.push(vert(gate.launch, sl * gate.side, true, c / cols, 0.5));
+      lipBot.push(vert(gate.launch, sl * gate.side, false, c / cols, 0.5));
+    }
+    for (let c = 0; c < cols; c++) {
+      const a = lipTop[c], b = lipTop[c + 1], d = lipBot[c], e = lipBot[c + 1];
+      if (gate.side > 0) ii.push(a, b, d, b, e, d); else ii.push(a, d, b, b, d, e);
+    }
+    const sideTop: number[] = [], sideBot: number[] = [];
+    for (let s = 0; s <= len; s++) {
+      sideTop.push(vert(gate.kickFrom + s, gate.latIn * gate.side, true, 0, s * track.ds));
+      sideBot.push(vert(gate.kickFrom + s, gate.latIn * gate.side, false, 0, s * track.ds));
+    }
+    for (let s = 0; s < len; s++) {
+      const a = sideTop[s], b = sideTop[s + 1], d = sideBot[s], e = sideBot[s + 1];
+      if (gate.side > 0) ii.push(a, d, b, b, d, e); else ii.push(a, b, d, b, e, d);
+    }
     const kg = new THREE.BufferGeometry();
     kg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3));
     kg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    kg.setAttribute('aLift', new THREE.Float32BufferAttribute(lift, 1));
     kg.setIndex(ii);
     kg.computeVertexNormals();
-    const padMesh = new THREE.Mesh(kg, padMat);
-    padMesh.receiveShadow = true;
-    group.add(padMesh);
-    // support under the kicker
-    const endX = pad.cx + pad.dx * pad.len, endZ = pad.cz + pad.dz * pad.len;
-    const kickTop = pad.y0 + pad.kickH;
-    const under = new THREE.Mesh(new THREE.BoxGeometry(pad.halfW * 2, 1, 14), pylonMat);
-    under.position.set(endX - pad.dx * 7, (kickTop + pad.y0 - 6) / 2, endZ - pad.dz * 7);
-    under.scale.y = kickTop - pad.y0 + 6;
-    under.rotation.y = Math.atan2(pad.dx, pad.dz);
-    under.castShadow = true;
-    group.add(under);
-    // arch at the entrance
-    const entX = pad.cx + pad.dx * 1.5, entZ = pad.cz + pad.dz * 1.5;
-    const heading = Math.atan2(pad.dx, pad.dz);
-    for (const l of [-1, 1]) {
-      const py = new THREE.Mesh(new THREE.BoxGeometry(0.7, 5.2, 0.7), pylonMat);
-      py.position.set(entX + rx * (pad.halfW + 0.6) * l, pad.y0 + 2.6, entZ + rz * (pad.halfW + 0.6) * l);
-      py.castShadow = true;
-      group.add(py);
-    }
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(pad.halfW * 2 + 2, 1.1, 0.35), [pylonMat, pylonMat, pylonMat, pylonMat, signMat, signMat]);
-    sign.position.set(entX, pad.y0 + 5.4, entZ);
+    const kick = new THREE.Mesh(kg, kickMat);
+    kick.receiveShadow = true;
+    kick.castShadow = true;
+    kick.frustumCulled = false;
+    group.add(kick);
+
+    // cantilever gantry with the sign over the kicker lane
+    const gi = track.idx(gate.kickFrom - 4);
+    const heading = Math.atan2(track.tx[gi], track.tz[gi]);
+    const outer = track.pointAt(gi, (track.wallOffset(gi) + 1.4) * gate.side);
+    const ground = Math.max(track.terrainHeight(outer.x, outer.z, gi), outer.y - 1.5);
+    const top = outer.y + 6.4;
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.8, top - ground, 0.8), pylonMat);
+    pylon.position.set(outer.x, (top + ground) / 2, outer.z);
+    pylon.castShadow = true;
+    group.add(pylon);
+    const reach = track.wallOffset(gi) + 1.4 - gate.latIn + 0.5;
+    const inner = track.pointAt(gi, (track.wallOffset(gi) + 1.4 - reach / 2) * gate.side);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(reach, 0.35, 0.5), pylonMat);
+    arm.position.set(inner.x, top, inner.z);
+    arm.rotation.y = heading + Math.PI / 2;
+    arm.castShadow = true;
+    group.add(arm);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(Math.min(reach - 0.6, 9), 1.15, 0.3), [pylonMat, pylonMat, pylonMat, pylonMat, signMat, signMat]);
+    sign.position.set(inner.x, top - 0.85, inner.z);
     sign.rotation.y = heading;
     group.add(sign);
-    // holographic barrier
-    const u = { uOpen: { value: 0 }, uTime: worldUniforms.uTime };
+
+    // holographic barrier along the wall gap
     const bmat = new THREE.ShaderMaterial({
       uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -347,16 +388,28 @@ export function buildRoad(track: Track): RoadBuild {
         void main(){
           vec3 closed = vec3(1.0, 0.18, 0.12), open = vec3(0.15, 1.0, 0.55);
           vec3 c = mix(closed, open, uOpen);
-          float bars = step(0.5, fract(vUv.x * 9.0 - vUv.y * 2.0 + uTime * (0.6 + uOpen * 1.8)));
-          float edge = smoothstep(0.85, 1.0, abs(vUv.y - 0.5) * 2.0) + smoothstep(0.9, 1.0, abs(vUv.x - 0.5) * 2.0);
-          float a = (0.16 + bars * 0.22) * (1.0 - vUv.y * 0.6) + edge * 0.6;
-          gl_FragColor = vec4(c * a * (1.0 - uOpen * 0.55), 1.0);
+          float bars = step(0.5, fract(vUv.x * 0.6 - vUv.y * 2.0 + uTime * (0.6 + uOpen * 1.8)));
+          float edge = smoothstep(0.82, 1.0, abs(vUv.y - 0.5) * 2.0);
+          float scan = smoothstep(0.96, 1.0, fract(vUv.y * 1.0 - uTime * 0.35));
+          float a = (0.12 + bars * 0.16) * (1.0 - vUv.y * 0.55) + edge * 0.5 + scan * 0.25;
+          gl_FragColor = vec4(c * a * (1.0 - uOpen * 0.6), 1.0);
         }`,
     });
     materials.push(bmat);
-    const bar = new THREE.Mesh(new THREE.PlaneGeometry(pad.halfW * 2, 3.2), bmat);
-    bar.position.set(entX, pad.y0 + 1.6, entZ);
-    bar.rotation.y = heading;
+    const hp: number[] = [], huv: number[] = [], hi: number[] = [];
+    const hlen = track.forward(gate.holo.from, gate.holo.to);
+    for (let s = 0; s <= hlen; s++) {
+      const k = track.idx(gate.holo.from + s);
+      const p = track.pointAt(k, track.wallOffset(k) * gate.side);
+      hp.push(p.x, p.y - 0.2, p.z, p.x, p.y + 3.4, p.z);
+      huv.push(s * track.ds, 0, s * track.ds, 1);
+      if (s < hlen) { const a = s * 2; hi.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const hg = new THREE.BufferGeometry();
+    hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
+    hg.setAttribute('uv', new THREE.Float32BufferAttribute(huv, 2));
+    hg.setIndex(hi);
+    const bar = new THREE.Mesh(hg, bmat);
     bar.renderOrder = 5;
     group.add(bar);
     gateBarriers.push(bar);
