@@ -175,6 +175,31 @@ export function drawPostcard(canvas: HTMLCanvasElement, theme: string, hour: num
       const h = H * 0.42 * s;
       g.beginPath(); g.moveTo(W * x, H - h); g.lineTo(W * x - h * 0.24, H); g.lineTo(W * x + h * 0.24, H); g.fill();
     }
+  } else if (theme === 'mountain') {
+    // snow-capped peaks over the haze, a dark tarn, and the road climbing in hairpins to a chapel
+    // on the col; the ranges cover the sea and its glitter, drawn below the horizon for every theme
+    const range = (pts: [number, number][], col: number[]) => {
+      g.fillStyle = rgb(col);
+      g.beginPath(); g.moveTo(0, H);
+      for (const [x, y] of pts) g.lineTo(W * x, H * y);
+      g.lineTo(W, H); g.fill();
+    };
+    range([[0, 0.5], [0.18, 0.36], [0.3, 0.44], [0.52, 0.2], [0.62, 0.3], [0.8, 0.26], [1, 0.42]], shade(hz, land, 0.5));
+    g.fillStyle = rgb(shade([246, 248, 252], hz, night ? 0.75 : 0.2)); // the Horn's snowfield
+    g.beginPath(); g.moveTo(W * 0.47, H * 0.26); g.lineTo(W * 0.52, H * 0.2); g.lineTo(W * 0.575, H * 0.27);
+    g.lineTo(W * 0.54, H * 0.25); g.lineTo(W * 0.5, H * 0.28); g.fill();
+    range([[0, 0.62], [0.25, 0.55], [0.5, 0.66], [0.75, 0.58], [1, 0.64]], land);
+    range([[0, 0.8], [0.3, 0.74], [0.6, 0.84], [1, 0.78]], near);
+    g.fillStyle = rgb(shade(hz, [20, 40, 46], 0.7)); // the tarn
+    g.beginPath(); g.ellipse(W * 0.3, H * 0.86, W * 0.1, H * 0.03, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = night ? 'rgba(255,214,150,0.45)' : 'rgba(236,222,196,0.65)'; // the road's hairpins
+    g.lineWidth = 2;
+    g.beginPath(); g.moveTo(W * 0.62, H); g.lineTo(W * 0.5, H * 0.9); g.lineTo(W * 0.66, H * 0.82);
+    g.lineTo(W * 0.52, H * 0.74); g.lineTo(W * 0.64, H * 0.66); g.stroke();
+    g.fillStyle = rgb(shade(near, [154, 149, 140], night ? 0.15 : 0.7)); // the granite chapel, on the ridge line
+    g.fillRect(W * 0.655, H * 0.62, W * 0.02, H * 0.035);
+    g.fillStyle = rgb(shade(near, [62, 66, 72], night ? 0.15 : 0.7)); // its slate roof
+    g.beginPath(); g.moveTo(W * 0.652, H * 0.62); g.lineTo(W * 0.665, H * 0.6); g.lineTo(W * 0.678, H * 0.62); g.fill();
   } else {
     // harbour: a quay of pastel houses with lit windows after dark, boats in front
     g.fillStyle = rgb(near);
