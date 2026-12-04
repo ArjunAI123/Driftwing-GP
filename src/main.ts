@@ -1492,10 +1492,12 @@ class Game {
     if (this.mode === 'replay') this.replaySound(dt);
     else if (live || still) this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, ...this.placeSound() });
     else this.audio.idle();
+    // mountain routes climb out of the forest: they keep its wind in the trees, not the surf
+    const inland = this.track.def.theme === 'forest' || this.track.def.theme === 'mountain';
     this.audio.setScene({
       music: this.mode === 'title' ? 'title' : this.mode === 'results' || (this.mode === 'photo' && this.photoFrom === 'results') ? 'results' : 'race',
       sun: this.world.atm.sunDir.y,
-      place: this.track.def.theme === 'harbour' ? 'harbour' : this.track.def.theme === 'forest' ? 'forest' : 'coast',
+      place: this.track.def.theme === 'harbour' ? 'harbour' : inland ? 'forest' : 'coast',
       rain: this.world.atm.rain,
       crowd: this.crowdNear(),
       gliding: (this.mode === 'race' && !!race.player.car.glideGate)
@@ -1621,8 +1623,8 @@ class Game {
   /** 1 near the start or finish line, fading to 0 by 160 m: the crowd's ambience. */
   /** The synthesised beds for this route: distant surf on the coast, wind in the pines inland. */
   private placeSound() {
-    const forest = this.track.def.theme === 'forest';
-    return { coast: forest ? 0 : 0.6, forest: forest ? 1 : 0 };
+    const inland = this.track.def.theme === 'forest' || this.track.def.theme === 'mountain';
+    return { coast: inland ? 0 : 0.6, forest: inland ? 1 : 0 };
   }
 
   private crowdNear() {
