@@ -24,6 +24,8 @@ export interface Settings {
   subtitles: boolean;
   motionBlur: boolean;
   cameraShake: number;
+  /** a frame rate readout at the top of the window */
+  showFps: boolean;
   /** every championship open from the start (for a quick look at the whole season) */
   unlockAll: boolean;
   updatedAt: number;
@@ -84,7 +86,7 @@ export function defaultSettings(): Settings {
     master: 0.8, music: 0.55, sfx: 0.8, voice: 0.9,
     steerSensitivity: 1, tcs: true, stability: true,
     difficulty: 'normal', camera: 0, units: 'kmh', keys: structuredClone(DEFAULT_KEYS),
-    subtitles: true, motionBlur: true, cameraShake: 1, unlockAll: false, updatedAt: 0,
+    subtitles: true, motionBlur: true, cameraShake: 1, showFps: false, unlockAll: false, updatedAt: 0,
   };
 }
 

@@ -91,6 +91,7 @@ export class SettingsPage {
       toggle('Dynamic resolution', s.dynamicResolution, (v) => this.set('dynamicResolution', v), 'Lowers the render resolution a little when the frame rate drops.'),
       toggle('Motion blur', s.motionBlur, (v) => this.set('motionBlur', v), 'Speed blur at the edges of the screen at high speed.'),
       slider({ label: 'Camera shake', min: 0, max: 1.5, step: 0.1, value: s.cameraShake, format: pct, onInput: (v) => this.set('cameraShake', v) }),
+      toggle('Show frame rate', s.showFps, (v) => this.set('showFps', v), 'Frames per second, the slowest frame, the preset and the render size, at the top of the screen.'),
     );
   }
 

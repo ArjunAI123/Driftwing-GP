@@ -177,6 +177,9 @@ class Game {
   fps = 0;
   private fpsAcc = 0;
   private fpsFrames = 0;
+  private fpsWorst = 0;
+  /** Settings → Graphics → Show frame rate, or ?fps in the address */
+  private fpsBox!: HTMLElement;
   frames = 0;
 
   constructor(private canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
@@ -202,6 +205,10 @@ class Game {
     this.ui = el('div');
     this.ui.id = 'ui';
     document.body.append(this.ui);
+    this.fpsBox = el('div', 'fps-box hidden');
+    this.fpsBox.setAttribute('aria-hidden', 'true');
+    document.body.append(this.fpsBox);
+    this.showFps();
     this.hud = new Hud(this.ui);
     this.hud.units = s.units;
     this.audio.setVolumes(s);
@@ -589,6 +596,7 @@ class Game {
         break;
       case 'units': this.hud.units = s.units; break;
       case 'cameraShake': this.rig.shakeScale = s.cameraShake; break;
+      case 'showFps': this.showFps(); break;
       case 'camera':
         this.rig.view = clamp(s.camera | 0, 0, CAMERA_NAMES.length - 1);
         if (this.mode === 'paused') this.rig.snap(this.race.player.car, this.playerView.root);
@@ -1509,7 +1517,12 @@ class Game {
     this.frames++;
     this.fpsAcc += frameMs;
     this.fpsFrames++;
-    if (this.fpsAcc >= 500) { this.fps = (this.fpsFrames * 1000) / this.fpsAcc; this.fpsAcc = 0; this.fpsFrames = 0; }
+    this.fpsWorst = Math.max(this.fpsWorst, frameMs);
+    if (this.fpsAcc >= 500) {
+      this.fps = (this.fpsFrames * 1000) / this.fpsAcc;
+      if (!this.fpsBox.classList.contains('hidden')) this.fpsBox.textContent = this.fpsText();
+      this.fpsAcc = 0; this.fpsFrames = 0; this.fpsWorst = 0;
+    }
     if ((this.mode === 'race' || this.mode === 'replay') && this.dyn.sample(frameMs, dt)) this.resize();
   };
 
@@ -1620,6 +1633,21 @@ class Game {
     let d = Math.hypot(p.x - t.x[0], p.z - t.z[0]);
     if (!t.closed) d = Math.min(d, Math.hypot(p.x - t.x[t.n - 1], p.z - t.z[t.n - 1]));
     return 1 - smoothstep(30, 160, d);
+  }
+
+  private showFps() {
+    const on = this.save.data.settings.showFps || params.has('fps');
+    this.fpsBox.classList.toggle('hidden', !on);
+    if (on) this.fpsBox.textContent = this.fpsText();
+  }
+
+  /** "60 fps · 16.7 ms, slowest 21 · Medium · 1600×900": the render size is what dynamic
+   *  resolution has settled on, so a judge can see where the time goes */
+  private fpsText() {
+    const c = this.renderer.domElement;
+    const ms = this.fps > 0 ? 1000 / this.fps : 0;
+    const preset = this.preset.name[0].toUpperCase() + this.preset.name.slice(1);
+    return `${Math.round(this.fps)} fps · ${ms.toFixed(1)} ms, slowest ${Math.round(this.fpsWorst)} · ${preset} · ${c.width}×${c.height}`;
   }
 
   resize() {

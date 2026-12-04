@@ -4,6 +4,9 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Frame-rate readout
+- **Settings → Graphics → Show frame rate** puts a small readout at the top of the screen: frames per second, the average and slowest frame time, the quality preset and the size the game is rendering at (dynamic resolution lowers it when the frame rate drops). Adding `?fps` to the address turns it on too. Off by default.
+
 ### Controller in the menus
 - Every menu now works with a controller: the d-pad or left stick moves to the nearest button that way, A chooses, B goes back (or resumes from the pause menu), the bumpers change tab and the right stick scrolls. A focused slider takes left and right. Pushing straight back returns to where you came from.
 - Once you use a controller, the title's help line, the race tips and the pause menu name its buttons ("Hold **A** to drift") instead of keys. The tips also follow your own key bindings now, not the defaults.

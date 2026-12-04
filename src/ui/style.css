@@ -27,6 +27,9 @@ body { font-family: var(--body); color: var(--paper); -webkit-font-smoothing: an
 body.racing.idle-mouse { cursor: none; }
 button { font: inherit; color: inherit; }
 .hidden { display: none !important; }
+.fps-box { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none; white-space: nowrap;
+  font: 600 12px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums;
+  color: #e9f2ee; background: rgba(10, 12, 18, .66); padding: 1px 8px; border-radius: 3px; }
 .layer { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .layer > * { pointer-events: auto; }
 
