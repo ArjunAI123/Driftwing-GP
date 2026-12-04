@@ -1,0 +1,243 @@
+// Terrain meshes around the active route: carved near chunks plus a coarse far ring.
+
+import * as THREE from 'three';
+import { naturalHeight, biomeAt, regionNoise } from './region';
+import type { Track } from './track';
+import { worldNormalGLSL } from '../render/shaderChunks';
+import { getTextures } from '../render/textures';
+
+export const worldUniforms = {
+  uTime: { value: 0 },
+  uWet: { value: 0 },
+  uLights: { value: 0 },
+  uNoise: { value: null as THREE.Texture | null },
+  uDetail: { value: null as THREE.Texture | null },
+};
+
+const C = (hex: string) => new THREE.Color(hex);
+const PAL = {
+  sand: C('#c9b48c'), wetSand: C('#8f7d60'), shallow: C('#4fa3a0'), deep: C('#1d4a5e'),
+  dryGrass: C('#9a9550'), olive: C('#6f7c3d'), green: C('#55703a'), forest: C('#3c4a2b'), needles: C('#5a4a33'),
+  limestone: C('#b8a78f'), granite: C('#6e6c69'), alpine: C('#738448'), snow: C('#e9eef2'), dirt: C('#7d6a52'),
+  cityGround: C('#6b6862'),
+};
+const tmp = new THREE.Color(), tmp2 = new THREE.Color();
+
+function colorFor(x: number, z: number, h: number, ny: number, roadDist: number, out: THREE.Color) {
+  const biome = biomeAt(x, z);
+  const n = regionNoise(x, z, 0.012) * 0.5 + 0.5;
+  if (h < -0.3) {
+    out.copy(PAL.shallow).lerp(PAL.deep, THREE.MathUtils.smoothstep(-h, 0.5, 14));
+    return out;
+  }
+  if (h < 2.2 && biome !== 'city') {
+    out.copy(PAL.wetSand).lerp(PAL.sand, THREE.MathUtils.smoothstep(h, 0.1, 1.6));
+    return out;
+  }
+  switch (biome) {
+    case 'forest': out.copy(PAL.forest).lerp(PAL.needles, n * 0.6); break;
+    case 'mountain': out.copy(PAL.alpine).lerp(PAL.forest, n * 0.5); break;
+    case 'city': out.copy(PAL.cityGround).lerp(PAL.olive, n * 0.3); break;
+    case 'harbour': out.copy(PAL.olive).lerp(PAL.dryGrass, n); break;
+    default: out.copy(PAL.dryGrass).lerp(PAL.olive, n * 0.8); break;
+  }
+  // rock on steep faces
+  const rock = THREE.MathUtils.smoothstep(1 - ny, 0.22, 0.42);
+  if (rock > 0) {
+    tmp.copy(biome === 'mountain' || biome === 'forest' ? PAL.granite : PAL.limestone);
+    tmp.multiplyScalar(0.85 + n * 0.3);
+    out.lerp(tmp, rock);
+  }
+  if (h > 430) out.lerp(PAL.snow, THREE.MathUtils.smoothstep(h + n * 60, 430, 520) * (1 - rock * 0.6));
+  // worn verges near the road
+  if (roadDist < 12) out.lerp(tmp2.copy(PAL.dirt), (1 - roadDist / 12) * 0.55);
+  return out;
+}
+
+interface ChunkSpec { x0: number; z0: number; size: number; segs: number; carve: boolean; hint: number; far: boolean }
+
+export interface TerrainBuild {
+  group: THREE.Group;
+  material: THREE.MeshStandardMaterial;
+  /** squared-distance coverage test for scenery and the far ring */
+  nearCovered: (x: number, z: number) => boolean;
+}
+
+export function createTerrainMaterial() {
+  const tex = getTextures();
+  worldUniforms.uNoise.value = tex.noise;
+  worldUniforms.uDetail.value = tex.detailNormal;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, worldUniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D uNoise; uniform sampler2D uDetail; uniform float uWet; uniform float uTime;
+varying vec3 vWPos;
+${worldNormalGLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  vec4 tn = texture2D(uNoise, vWPos.xz * 0.0023);
+  vec4 tn2 = texture2D(uNoise, vWPos.xz * 0.021);
+  float macro = tn.r * 0.55 + tn2.g * 0.45;
+  diffuseColor.rgb *= 0.74 + macro * 0.52;
+  float shoreK = smoothstep(1.4, 0.1, vWPos.y) * smoothstep(-1.4, -0.1, vWPos.y);
+  float wave = texture2D(uNoise, vWPos.xz * 0.04 + vec2(uTime * 0.015, uTime * 0.01)).b;
+  float foam = shoreK * smoothstep(0.5, 0.75, wave + 0.22 * sin(uTime * 1.2 + (vWPos.x + vWPos.z) * 0.06));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), foam * 0.75);
+  diffuseColor.rgb *= 1.0 - uWet * 0.32;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = mix(roughnessFactor, 0.4, uWet * 0.65);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  vec3 tdn = texture2D(uDetail, vWPos.xz * 0.16).xyz * 2.0 - 1.0;
+  vec3 tdn2 = texture2D(uDetail, vWPos.xz * 0.031).xyz * 2.0 - 1.0;
+  normal = dwPerturb(normal, tdn.xy * 0.6 + tdn2.xy * 0.6, 0.6);`);
+  };
+  return mat;
+}
+
+function buildChunk(spec: ChunkSpec, track: Track, nearCovered: (x: number, z: number) => boolean) {
+  const { x0, z0, size, segs } = spec;
+  const step = size / segs;
+  const N = segs + 3; // with a one-cell border for normals
+  const H = new Float32Array(N * N);
+  let allDeep = true;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = x0 + (i - 1) * step, z = z0 + (j - 1) * step;
+    let h: number;
+    if (spec.carve) h = track.terrainHeight(x, z);
+    else {
+      h = naturalHeight(x, z);
+      if (spec.far && nearCovered(x, z)) h -= 25; // tuck the far ring under the near terrain
+    }
+    H[j * N + i] = h;
+    if (h > -9) allDeep = false;
+  }
+  if (allDeep) return null;
+  const V = segs + 1;
+  const vCount = V * V + V * 4;
+  const pos = new Float32Array(vCount * 3), nor = new Float32Array(vCount * 3), col = new Float32Array(vCount * 3);
+  const c = new THREE.Color();
+  let p = 0;
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, cc: THREE.Color) => {
+    pos[p * 3] = x; pos[p * 3 + 1] = y; pos[p * 3 + 2] = z;
+    nor[p * 3] = nx; nor[p * 3 + 1] = ny; nor[p * 3 + 2] = nz;
+    col[p * 3] = cc.r; col[p * 3 + 1] = cc.g; col[p * 3 + 2] = cc.b;
+    p++;
+  };
+  for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
+    const gi = i + 1, gj = j + 1;
+    const h = H[gj * N + gi];
+    const hl = H[gj * N + gi - 1], hr = H[gj * N + gi + 1], hu = H[(gj - 1) * N + gi], hd = H[(gj + 1) * N + gi];
+    let nx = (hl - hr) / (2 * step), nz = (hu - hd) / (2 * step), ny = 1;
+    const l = Math.hypot(nx, ny, nz);
+    nx /= l; ny /= l; nz /= l;
+    const x = x0 + i * step, z = z0 + j * step;
+    let rd = 99;
+    if (spec.carve) {
+      const k = track.nearestGlobal(x, z);
+      if (k >= 0) rd = Math.max(0, Math.abs(track.project(x, z, k).lat) - track.halfW[k] - track.shoulder);
+    }
+    colorFor(x, z, h, ny, rd, c);
+    put(x, h, z, nx, ny, nz, c);
+  }
+  // skirts: copy the border ring 10 m down
+  const ring: number[] = [];
+  for (let i = 0; i < V; i++) ring.push(i); // top edge j=0
+  for (let j = 1; j < V; j++) ring.push(j * V + (V - 1));
+  for (let i = V - 2; i >= 0; i--) ring.push((V - 1) * V + i);
+  for (let j = V - 2; j >= 1; j--) ring.push(j * V);
+  const skirtStart = p;
+  for (const r of ring) {
+    c.setRGB(col[r * 3], col[r * 3 + 1], col[r * 3 + 2]);
+    put(pos[r * 3], pos[r * 3 + 1] - 10, pos[r * 3 + 2], nor[r * 3], nor[r * 3 + 1], nor[r * 3 + 2], c);
+  }
+  const idx: number[] = [];
+  for (let j = 0; j < segs; j++) for (let i = 0; i < segs; i++) {
+    const a = j * V + i, b = a + 1, d = a + V, e = d + 1;
+    idx.push(a, d, b, b, d, e);
+  }
+  for (let k = 0; k < ring.length; k++) {
+    const a = ring[k], b = ring[(k + 1) % ring.length];
+    const sa = skirtStart + k, sb = skirtStart + ((k + 1) % ring.length);
+    idx.push(a, b, sa, b, sb, sa, a, sa, b, b, sa, sb); // both windings: skirts seen from either side
+  }
+  return { pos: pos.subarray(0, p * 3), nor: nor.subarray(0, p * 3), col: col.subarray(0, p * 3), idx, count: p };
+}
+
+export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial, detail = 1): TerrainBuild {
+  const group = new THREE.Group();
+  group.name = 'terrain';
+  let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
+  for (let i = 0; i < track.n; i++) {
+    minx = Math.min(minx, track.x[i]); maxx = Math.max(maxx, track.x[i]);
+    minz = Math.min(minz, track.z[i]); maxz = Math.max(maxz, track.z[i]);
+  }
+  const sub: number[] = [];
+  for (let i = 0; i < track.n; i += 8) sub.push(i);
+  const distToRoute = (x: number, z: number) => {
+    let best = Infinity;
+    for (const i of sub) {
+      const d = (track.x[i] - x) ** 2 + (track.z[i] - z) ** 2;
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  };
+  const NEAR = 128;
+  const nearR = 820;
+  const nx0 = Math.floor((minx - nearR) / NEAR), nx1 = Math.floor((maxx + nearR) / NEAR);
+  const nz0 = Math.floor((minz - nearR) / NEAR), nz1 = Math.floor((maxz + nearR) / NEAR);
+  const covered = new Set<number>();
+  const specs: ChunkSpec[] = [];
+  for (let gx = nx0; gx <= nx1; gx++) for (let gz = nz0; gz <= nz1; gz++) {
+    const cx = (gx + 0.5) * NEAR, cz = (gz + 0.5) * NEAR;
+    const d = distToRoute(cx, cz) - NEAR * 0.71;
+    if (d > nearR) continue;
+    covered.add(gx * 100003 + gz);
+    const segs = d < 170 ? Math.round(32 * detail) : d < 480 ? 16 : 8;
+    specs.push({ x0: gx * NEAR, z0: gz * NEAR, size: NEAR, segs: Math.max(8, segs), carve: d < 70, hint: 0, far: false });
+  }
+  const nearCovered = (x: number, z: number) => covered.has(Math.floor(x / NEAR) * 100003 + Math.floor(z / NEAR));
+  // far ring
+  const FAR = 512, farR = 4200;
+  const fx0 = Math.floor((minx - farR) / FAR), fx1 = Math.floor((maxx + farR) / FAR);
+  const fz0 = Math.floor((minz - farR) / FAR), fz1 = Math.floor((maxz + farR) / FAR);
+  for (let gx = fx0; gx <= fx1; gx++) for (let gz = fz0; gz <= fz1; gz++) {
+    // skip far chunks fully covered by near chunks
+    let allCovered = true;
+    for (let a = 0; a < 4 && allCovered; a++) for (let b = 0; b < 4; b++) {
+      if (!nearCovered(gx * FAR + a * NEAR + 1, gz * FAR + b * NEAR + 1)) { allCovered = false; break; }
+    }
+    if (allCovered) continue;
+    specs.push({ x0: gx * FAR, z0: gz * FAR, size: FAR, segs: 16, carve: false, hint: 0, far: true });
+  }
+  // build and merge into ~512 m groups
+  const groups = new Map<string, { pos: number[]; nor: number[]; col: number[]; idx: number[]; count: number }>();
+  for (const s of specs) {
+    const ch = buildChunk(s, track, nearCovered);
+    if (!ch) continue;
+    const key = s.far ? `f${Math.floor(s.x0 / 1024)},${Math.floor(s.z0 / 1024)}` : `n${Math.floor(s.x0 / 512)},${Math.floor(s.z0 / 512)}`;
+    let g = groups.get(key);
+    if (!g) groups.set(key, (g = { pos: [], nor: [], col: [], idx: [], count: 0 }));
+    const base = g.count;
+    for (let i = 0; i < ch.pos.length; i++) { g.pos.push(ch.pos[i]); g.nor.push(ch.nor[i]); g.col.push(ch.col[i]); }
+    for (const k of ch.idx) g.idx.push(k + base);
+    g.count += ch.count;
+  }
+  for (const [key, g] of groups) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(g.col, 3));
+    geo.setIndex(g.count > 65535 ? new THREE.Uint32BufferAttribute(g.idx, 1) : new THREE.Uint16BufferAttribute(g.idx, 1));
+    geo.computeBoundingSphere();
+    geo.computeBoundingBox();
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.name = key;
+    mesh.receiveShadow = !key.startsWith('f');
+    group.add(mesh);
+  }
+  return { group, material, nearCovered };
+}

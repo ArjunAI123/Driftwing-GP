@@ -1,0 +1,672 @@
+// Route building: spline road, banking, width, walls, ramp pads, checkpoints,
+// racing line and speed profile. Pure TS (no three.js) so it runs in Node tests.
+
+import { naturalHeight } from './region';
+import { clamp, lerp, smoothstep } from '../core/math';
+
+export type BarrierKind = 'guardrail' | 'stone' | 'concrete' | 'wood' | 'none';
+export type Theme = 'cliff' | 'harbour' | 'headland' | 'forest' | 'mountain' | 'city';
+
+export interface RoutePoint {
+  x: number;
+  z: number;
+  /** absolute road height; omitted = follow the terrain */
+  y?: number;
+}
+
+export interface WingGateDef {
+  /** approximate world position where the ramp leaves the road */
+  launch: [number, number];
+  /** approximate world position of the landing zone */
+  land: [number, number];
+}
+
+export interface RouteDef {
+  id: string;
+  name: string;
+  area: string;
+  theme: Theme;
+  closed: boolean;
+  points: RoutePoint[];
+  width?: number;
+  shoulder?: number;
+  barrier: BarrierKind;
+  wingGates?: WingGateDef[];
+  checkpointSpacing?: number;
+  /** minimum road height above the sea */
+  minY?: number;
+  /** sample-distance zones that use a different barrier */
+  barrierZones?: { from: number; to: number; kind: BarrierKind }[];
+}
+
+export interface Wall {
+  x1: number; z1: number; x2: number; z2: number;
+  /** unit normal pointing into the drivable area */
+  nx: number; nz: number;
+  y: number; // base height
+  top: number; // height of the barrier above base
+}
+
+export interface Pad {
+  cx: number; cz: number; // start (on the road edge)
+  dx: number; dz: number; // unit direction
+  len: number;
+  halfW: number;
+  y0: number;
+  kickStart: number; // distance along the pad where the kicker starts
+  kickH: number;
+  gate: number; // index of the wing gate
+}
+
+export interface WingGate {
+  launch: number; // sample index where the pad leaves the road
+  land: number; // sample index of the landing zone centre
+  side: 1 | -1; // +1 = right side of the road
+  pad: Pad;
+  /** world-space point the glide assist aims for */
+  target: [number, number, number];
+  /** glide line length (m) */
+  span: number;
+  /** extra gap ranges in walls (sample index ranges and side) */
+  gaps: { from: number; to: number; side: 1 | -1 }[];
+}
+
+export interface GroundHit {
+  y: number;
+  nx: number; ny: number; nz: number;
+  surface: 'asphalt' | 'gravel' | 'grass' | 'water' | 'ramp';
+  onRoad: boolean; // inside the drivable corridor
+  index: number;
+  lat: number;
+}
+
+const DS = 2; // metres between road samples
+
+function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
+  const t2 = t * t, t3 = t2 * t;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
+
+export class Track {
+  def: RouteDef;
+  closed: boolean;
+  n = 0;
+  ds = DS;
+  length = 0;
+  // per-sample arrays
+  x!: Float32Array; y!: Float32Array; z!: Float32Array;
+  tx!: Float32Array; tz!: Float32Array; // horizontal unit tangent
+  rx!: Float32Array; rz!: Float32Array; // horizontal unit right
+  halfW!: Float32Array; // asphalt half width
+  bank!: Float32Array; // radians, positive raises the left edge (tilts into right-hand turns)
+  curv!: Float32Array; // signed curvature (1/m), positive = turning right
+  grade!: Float32Array;
+  bridge!: Uint8Array;
+  lineOff!: Float32Array; // racing line lateral offset
+  speed!: Float32Array; // target speed on the racing line (m/s)
+  shoulder: number;
+  walls: Wall[] = [];
+  pads: Pad[] = [];
+  gates: WingGate[] = [];
+  checkpoints: number[] = [];
+  startIndex = 0;
+  finishIndex = 0;
+  private grid = new Map<number, number[]>();
+  private wallGrid = new Map<number, number[]>();
+  private gridCell = 40;
+  private wallCell = 16;
+
+  constructor(def: RouteDef) {
+    this.def = def;
+    this.closed = def.closed;
+    this.shoulder = def.shoulder ?? 2.6;
+    this.build();
+  }
+
+  // ---------- building ----------
+
+  private build() {
+    const def = this.def;
+    const pts = def.points;
+    const m = pts.length;
+    const ctrlY = pts.map((p) => p.y ?? Math.max(naturalHeight(p.x, p.z), def.minY ?? 2.5));
+    // dense polyline through control points
+    const dense: number[] = [];
+    const segs = this.closed ? m : m - 1;
+    const get = (i: number) => {
+      if (this.closed) return pts[((i % m) + m) % m];
+      return pts[clamp(i, 0, m - 1)];
+    };
+    const getY = (i: number) => (this.closed ? ctrlY[((i % m) + m) % m] : ctrlY[clamp(i, 0, m - 1)]);
+    for (let i = 0; i < segs; i++) {
+      const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+      const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+      const steps = Math.max(4, Math.ceil(segLen / 0.5));
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps;
+        dense.push(
+          catmull(p0.x, p1.x, p2.x, p3.x, t),
+          catmull(getY(i - 1), getY(i), getY(i + 1), getY(i + 2), t),
+          catmull(p0.z, p1.z, p2.z, p3.z, t),
+        );
+      }
+    }
+    if (!this.closed) dense.push(pts[m - 1].x, ctrlY[m - 1], pts[m - 1].z);
+    // arc length resample (horizontal distance)
+    const dn = dense.length / 3;
+    const acc = new Float64Array(dn + 1);
+    for (let i = 1; i < dn; i++) {
+      acc[i] = acc[i - 1] + Math.hypot(dense[i * 3] - dense[(i - 1) * 3], dense[i * 3 + 2] - dense[(i - 1) * 3 + 2]);
+    }
+    let total = acc[dn - 1];
+    if (this.closed) {
+      total += Math.hypot(dense[0] - dense[(dn - 1) * 3], dense[2] - dense[(dn - 1) * 3 + 2]);
+      acc[dn] = total;
+    }
+    const n = Math.floor(total / DS) + (this.closed ? 0 : 1);
+    this.n = n;
+    this.ds = this.closed ? total / n : DS;
+    this.length = this.closed ? total : (n - 1) * DS;
+    this.x = new Float32Array(n); this.y = new Float32Array(n); this.z = new Float32Array(n);
+    let j = 0;
+    for (let i = 0; i < n; i++) {
+      const s = i * this.ds;
+      while (j < dn - 1 && acc[j + 1] < s) j++;
+      const a = j, b = this.closed ? (j + 1) % dn : Math.min(j + 1, dn - 1);
+      const segL = (this.closed && j === dn - 1 ? total : acc[j + 1]) - acc[j];
+      const f = segL > 0 ? clamp((s - acc[j]) / segL, 0, 1) : 0;
+      this.x[i] = lerp(dense[a * 3], dense[b * 3], f);
+      this.y[i] = lerp(dense[a * 3 + 1], dense[b * 3 + 1], f);
+      this.z[i] = lerp(dense[a * 3 + 2], dense[b * 3 + 2], f);
+    }
+    // gentle Laplacian smoothing of the plan view removes kinks
+    this.smoothXZ(3, 0.35);
+    this.computeFrames();
+    this.computeHeights();
+    this.computeFrames();
+    this.computeWidthAndBank();
+    this.computeGates();
+    this.computeWalls();
+    this.computeCheckpoints();
+    this.computeRacingLine();
+    this.buildGrid();
+  }
+
+  idx(i: number) {
+    const n = this.n;
+    if (this.closed) return ((i % n) + n) % n;
+    return clamp(i, 0, n - 1);
+  }
+
+  private smoothXZ(iter: number, k: number) {
+    const n = this.n;
+    const tx = new Float32Array(n), tz = new Float32Array(n);
+    for (let it = 0; it < iter; it++) {
+      for (let i = 0; i < n; i++) {
+        if (!this.closed && (i === 0 || i === n - 1)) { tx[i] = this.x[i]; tz[i] = this.z[i]; continue; }
+        const a = this.idx(i - 1), b = this.idx(i + 1);
+        tx[i] = lerp(this.x[i], (this.x[a] + this.x[b]) / 2, k);
+        tz[i] = lerp(this.z[i], (this.z[a] + this.z[b]) / 2, k);
+      }
+      this.x.set(tx); this.z.set(tz);
+    }
+  }
+
+  private computeFrames() {
+    const n = this.n;
+    this.tx = new Float32Array(n); this.tz = new Float32Array(n);
+    this.rx = new Float32Array(n); this.rz = new Float32Array(n);
+    this.curv = new Float32Array(n);
+    this.grade = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = this.idx(i - 1), b = this.idx(i + 1);
+      let dx = this.x[b] - this.x[a], dz = this.z[b] - this.z[a];
+      const l = Math.hypot(dx, dz) || 1;
+      dx /= l; dz /= l;
+      this.tx[i] = dx; this.tz[i] = dz;
+      // right of forward (dx, dz) in an x-east, z-south, y-up world
+      this.rx[i] = -dz; this.rz[i] = dx;
+      this.grade[i] = (this.y[b] - this.y[a]) / l;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = this.idx(i - 2), b = this.idx(i + 2);
+      const ha = Math.atan2(this.tz[a], this.tx[a]);
+      const hb = Math.atan2(this.tz[b], this.tx[b]);
+      let dh = hb - ha;
+      while (dh > Math.PI) dh -= 2 * Math.PI;
+      while (dh < -Math.PI) dh += 2 * Math.PI;
+      // heading measured from +x towards +z: increasing angle = turning right
+      const dist = this.ds * (this.closed || (i > 1 && i < n - 2) ? 4 : 2);
+      this.curv[i] = dh / dist;
+    }
+    // smooth curvature
+    const c = new Float32Array(n);
+    for (let it = 0; it < 4; it++) {
+      for (let i = 0; i < n; i++) c[i] = (this.curv[this.idx(i - 1)] + this.curv[i] * 2 + this.curv[this.idx(i + 1)]) / 4;
+      this.curv.set(c);
+    }
+  }
+
+  private computeHeights() {
+    const n = this.n;
+    const minY = this.def.minY ?? 2.5;
+    // moving-average smoothing (±24 m) then grade limiting
+    const src = Float32Array.from(this.y);
+    const w = Math.round(24 / this.ds);
+    for (let i = 0; i < n; i++) {
+      let sum = 0, cnt = 0;
+      for (let k = -w; k <= w; k++) {
+        if (!this.closed && (i + k < 0 || i + k >= n)) continue;
+        const wt = 1 - Math.abs(k) / (w + 1);
+        sum += src[this.idx(i + k)] * wt;
+        cnt += wt;
+      }
+      this.y[i] = Math.max(minY, sum / cnt);
+    }
+    const maxStep = 0.13 * this.ds;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 1; i < n; i++) this.y[i] = clamp(this.y[i], this.y[i - 1] - maxStep, this.y[i - 1] + maxStep);
+      for (let i = n - 2; i >= 0; i--) this.y[i] = clamp(this.y[i], this.y[i + 1] - maxStep, this.y[i + 1] + maxStep);
+    }
+    this.bridge = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const nat = naturalHeight(this.x[i], this.z[i]);
+      if (this.y[i] - nat > 7) this.bridge[i] = 1;
+    }
+    // close tiny bridge gaps so decks are continuous
+    for (let i = 0; i < n; i++) {
+      if (this.bridge[i]) continue;
+      let l = -1, r = -1;
+      for (let k = 1; k < 6; k++) { if (this.bridge[this.idx(i - k)]) { l = k; break; } }
+      for (let k = 1; k < 6; k++) { if (this.bridge[this.idx(i + k)]) { r = k; break; } }
+      if (l > 0 && r > 0) this.bridge[i] = 2;
+    }
+  }
+
+  private computeWidthAndBank() {
+    const n = this.n;
+    const base = (this.def.width ?? 13) / 2;
+    this.halfW = new Float32Array(n);
+    this.bank = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const k = Math.abs(this.curv[i]);
+      this.halfW[i] = base + clamp(k * 70, 0, 3); // corners get wider
+      this.bank[i] = clamp(this.curv[i] * 5, -0.07, 0.07);
+    }
+    // smooth both
+    const h = new Float32Array(n), b = new Float32Array(n);
+    for (let it = 0; it < 8; it++) {
+      for (let i = 0; i < n; i++) {
+        h[i] = (this.halfW[this.idx(i - 1)] + this.halfW[i] + this.halfW[this.idx(i + 1)]) / 3;
+        b[i] = (this.bank[this.idx(i - 1)] + this.bank[i] + this.bank[this.idx(i + 1)]) / 3;
+      }
+      this.halfW.set(h); this.bank.set(b);
+    }
+  }
+
+  private computeGates() {
+    this.gates = [];
+    this.pads = [];
+    (this.def.wingGates ?? []).forEach((g, gi) => {
+      const iL = this.nearestGlobal(g.launch[0], g.launch[1]);
+      const iT = this.nearestGlobal(g.land[0], g.land[1]);
+      const dx = this.tx[iL], dz = this.tz[iL];
+      // which side the straight line leaves on: opposite to the turn that follows
+      let turn = 0;
+      for (let k = 0; k < 30; k++) turn += this.curv[this.idx(iL + k)];
+      const side: 1 | -1 = turn < 0 ? 1 : -1;
+      const hw = this.halfW[iL];
+      const padLen = 34;
+      const pad: Pad = {
+        cx: this.x[iL] + this.rx[iL] * side * (hw * 0.15),
+        cz: this.z[iL] + this.rz[iL] * side * (hw * 0.15),
+        dx, dz, len: padLen, halfW: 5.5, y0: this.y[iL], kickStart: padLen - 14, kickH: 2.2, gate: gi,
+      };
+      this.pads.push(pad);
+      const tx = this.x[iT], tz = this.z[iT];
+      const span = Math.hypot(tx - pad.cx, tz - pad.cz);
+      const gaps = [
+        { from: iL - 2, to: iL + Math.ceil(padLen / this.ds) + 4, side },
+        { from: iT - 18, to: iT + 8, side: 1 as const },
+        { from: iT - 18, to: iT + 8, side: -1 as const },
+      ];
+      this.gates.push({ launch: iL, land: iT, side, pad, target: [tx, this.y[iT], tz], span, gaps });
+    });
+  }
+
+  inGap(i: number, side: 1 | -1) {
+    for (const g of this.gates) for (const gp of g.gaps) {
+      if (gp.side !== side) continue;
+      if (this.closed) {
+        const d = ((i - gp.from) % this.n + this.n) % this.n;
+        if (d <= gp.to - gp.from) return true;
+      } else if (i >= gp.from && i <= gp.to) return true;
+    }
+    return false;
+  }
+
+  barrierAt(i: number): BarrierKind {
+    const s = i * this.ds;
+    for (const z of this.def.barrierZones ?? []) if (s >= z.from && s <= z.to) return z.kind;
+    return this.def.barrier;
+  }
+
+  /** Lateral distance of the wall from the centreline at sample i. */
+  wallOffset(i: number) {
+    return this.halfW[i] + this.shoulder + 0.4;
+  }
+
+  private computeWalls() {
+    this.walls = [];
+    const n = this.n;
+    const last = this.closed ? n : n - 1;
+    for (const side of [1, -1] as const) {
+      for (let i = 0; i < last; i++) {
+        const a = i, b = this.idx(i + 1);
+        if (this.inGap(a, side) && this.inGap(b, side)) continue;
+        const oa = this.wallOffset(a) * side, ob = this.wallOffset(b) * side;
+        const x1 = this.x[a] + this.rx[a] * oa, z1 = this.z[a] + this.rz[a] * oa;
+        const x2 = this.x[b] + this.rx[b] * ob, z2 = this.z[b] + this.rz[b] * ob;
+        let nx = -(z2 - z1), nz = x2 - x1;
+        const l = Math.hypot(nx, nz) || 1;
+        nx /= l; nz /= l;
+        // point the normal towards the centreline
+        if (nx * (this.x[a] - x1) + nz * (this.z[a] - z1) < 0) { nx = -nx; nz = -nz; }
+        const y = Math.min(this.y[a], this.y[b]) + Math.tan(this.bank[a]) * -oa;
+        this.walls.push({ x1, z1, x2, z2, nx, nz, y, top: 1.25 });
+      }
+      // side walls of the ramp pads
+    }
+    for (const p of this.pads) {
+      const rx = -p.dz, rz = p.dx;
+      for (const s of [1, -1]) {
+        const ox = rx * p.halfW * s, oz = rz * p.halfW * s;
+        const x1 = p.cx + ox, z1 = p.cz + oz;
+        const x2 = p.cx + ox + p.dx * p.len, z2 = p.cz + oz + p.dz * p.len;
+        this.walls.push({ x1, z1, x2, z2, nx: -rx * s, nz: -rz * s, y: p.y0, top: 1.2 });
+      }
+    }
+    // spatial hash
+    this.wallGrid.clear();
+    this.walls.forEach((w, wi) => {
+      const minx = Math.floor(Math.min(w.x1, w.x2) / this.wallCell), maxx = Math.floor(Math.max(w.x1, w.x2) / this.wallCell);
+      const minz = Math.floor(Math.min(w.z1, w.z2) / this.wallCell), maxz = Math.floor(Math.max(w.z1, w.z2) / this.wallCell);
+      for (let gx = minx; gx <= maxx; gx++) for (let gz = minz; gz <= maxz; gz++) {
+        const k = gx * 73856093 ^ gz * 19349663;
+        let arr = this.wallGrid.get(k);
+        if (!arr) this.wallGrid.set(k, (arr = []));
+        arr.push(wi);
+      }
+    });
+  }
+
+  /** Is sample i inside a glide shortcut (no checkpoints allowed there)? */
+  inShortcut(i: number) {
+    for (const g of this.gates) {
+      const from = g.launch - 6, to = g.land + 6;
+      if (this.closed && to < from) { if (i >= from || i <= to) return true; }
+      else if (i >= from && i <= to) return true;
+    }
+    return false;
+  }
+
+  private computeCheckpoints() {
+    const spacing = this.def.checkpointSpacing ?? 320;
+    const step = Math.round(spacing / this.ds);
+    this.checkpoints = [];
+    if (this.closed) {
+      this.startIndex = 0;
+      this.finishIndex = 0;
+      for (let i = step; i < this.n - step / 2; i += step) {
+        let k = i;
+        while (this.inShortcut(k) && k < this.n - 1) k++;
+        if (k < this.n - step / 3) this.checkpoints.push(k);
+      }
+      this.checkpoints.push(0); // the line itself closes every lap
+    } else {
+      this.startIndex = Math.round(36 / this.ds);
+      this.finishIndex = this.n - 1 - Math.round(30 / this.ds);
+      for (let i = this.startIndex + step; i < this.finishIndex - step / 2; i += step) {
+        let k = i;
+        while (this.inShortcut(k) && k < this.finishIndex - 1) k++;
+        if (k < this.finishIndex - step / 3) this.checkpoints.push(k);
+      }
+      this.checkpoints.push(this.finishIndex);
+    }
+  }
+
+  private computeRacingLine() {
+    const n = this.n;
+    const off = new Float32Array(n);
+    const px = new Float32Array(n), pz = new Float32Array(n);
+    for (let it = 0; it < 220; it++) {
+      for (let i = 0; i < n; i++) { px[i] = this.x[i] + this.rx[i] * off[i]; pz[i] = this.z[i] + this.rz[i] * off[i]; }
+      for (let i = 0; i < n; i++) {
+        if (!this.closed && (i < 2 || i > n - 3)) continue;
+        const a = this.idx(i - 2), b = this.idx(i + 2);
+        const mx = (px[a] + px[b]) / 2 - px[i], mz = (pz[a] + pz[b]) / 2 - pz[i];
+        const d = mx * this.rx[i] + mz * this.rz[i];
+        const lim = this.halfW[i] - 2.2;
+        off[i] = clamp(off[i] + d * 0.5, -lim, lim);
+      }
+    }
+    this.lineOff = off;
+    // curvature of the line
+    const k = new Float32Array(n);
+    for (let i = 0; i < n; i++) { px[i] = this.x[i] + this.rx[i] * off[i]; pz[i] = this.z[i] + this.rz[i] * off[i]; }
+    for (let i = 0; i < n; i++) {
+      const a = this.idx(i - 3), b = this.idx(i + 3);
+      const ax = px[i] - px[a], az = pz[i] - pz[a];
+      const bx = px[b] - px[i], bz = pz[b] - pz[i];
+      const cross = ax * bz - az * bx;
+      const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz), lc = Math.hypot(px[b] - px[a], pz[b] - pz[a]);
+      k[i] = la * lb * lc > 1e-6 ? (2 * cross) / (la * lb * lc) : 0;
+    }
+    // speed profile (base grip 1.0; the AI scales it for weather and skill)
+    const g = 9.81, mu = 1.05;
+    const v = new Float32Array(n);
+    for (let i = 0; i < n; i++) v[i] = Math.min(95, Math.sqrt((mu * g) / Math.max(Math.abs(k[i]), 1e-4)));
+    const brake = 9.5, accel = 6;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = n - 2 + (this.closed ? 1 : 0); i >= 0; i--) {
+        const nxt = this.idx(i + 1);
+        v[i] = Math.min(v[i], Math.sqrt(v[nxt] * v[nxt] + 2 * brake * this.ds));
+      }
+      for (let i = 1; i < n + (this.closed ? 1 : 0); i++) {
+        const cur = this.idx(i), prv = this.idx(i - 1);
+        v[cur] = Math.min(v[cur], Math.sqrt(v[prv] * v[prv] + 2 * accel * this.ds));
+      }
+    }
+    this.speed = v;
+  }
+
+  private buildGrid() {
+    this.grid.clear();
+    for (let i = 0; i < this.n; i++) {
+      const k = this.cellKey(this.x[i], this.z[i]);
+      let arr = this.grid.get(k);
+      if (!arr) this.grid.set(k, (arr = []));
+      arr.push(i);
+    }
+  }
+
+  private cellKey(x: number, z: number) {
+    return Math.floor(x / this.gridCell) * 73856093 ^ Math.floor(z / this.gridCell) * 19349663;
+  }
+
+  // ---------- queries ----------
+
+  /** Nearest sample by searching the whole route (grid accelerated). */
+  nearestGlobal(x: number, z: number, y?: number): number {
+    let best = -1, bestD = Infinity;
+    const gx = Math.floor(x / this.gridCell), gz = Math.floor(z / this.gridCell);
+    for (let r = 0; r <= 4 && best < 0; r++) {
+      for (let ix = gx - r; ix <= gx + r; ix++) for (let iz = gz - r; iz <= gz + r; iz++) {
+        if (Math.max(Math.abs(ix - gx), Math.abs(iz - gz)) !== r) continue;
+        const arr = this.grid.get(ix * 73856093 ^ iz * 19349663);
+        if (!arr) continue;
+        for (const i of arr) {
+          let d = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2;
+          if (y !== undefined) d += Math.max(0, Math.abs(this.y[i] - y) - 4) ** 2 * 4;
+          if (d < bestD) { bestD = d; best = i; }
+        }
+      }
+      if (best >= 0 && r === 0) {
+        // also look one ring further to be safe at cell borders
+        continue;
+      }
+    }
+    if (best < 0) {
+      for (let i = 0; i < this.n; i++) {
+        const d = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2;
+        if (d < bestD) { bestD = d; best = i; }
+      }
+    }
+    return best;
+  }
+
+  /** Nearest sample searching around a hint (for things moving along the road). */
+  nearestLocal(x: number, z: number, hint: number, window = 14): number {
+    let best = hint, bestD = Infinity;
+    for (let k = -window; k <= window; k++) {
+      const i = this.idx(hint + k);
+      const d = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+
+  /** Decompose a point into (sample index, fraction to next sample, lateral offset). */
+  project(x: number, z: number, i: number) {
+    const dx = x - this.x[i], dz = z - this.z[i];
+    let along = (dx * this.tx[i] + dz * this.tz[i]) / this.ds;
+    let a = i;
+    if (along < 0 && (this.closed || i > 0)) { a = this.idx(i - 1); along += 1; }
+    const b = this.idx(a + 1);
+    const f = clamp(along, 0, 1);
+    const cx = lerp(this.x[a], this.x[b], f), cz = lerp(this.z[a], this.z[b], f);
+    const rx = lerp(this.rx[a], this.rx[b], f), rz = lerp(this.rz[a], this.rz[b], f);
+    const lat = (x - cx) * rx + (z - cz) * rz;
+    return { a, b, f, lat };
+  }
+
+  roadY(a: number, b: number, f: number, lat: number) {
+    const bank = lerp(this.bank[a], this.bank[b], f);
+    return lerp(this.y[a], this.y[b], f) - Math.tan(bank) * lat;
+  }
+
+  /** Terrain height including road carving (also used to build the terrain mesh). */
+  terrainHeight(x: number, z: number, i?: number): number {
+    const nat = naturalHeight(x, z);
+    const idx = i ?? this.nearestGlobal(x, z);
+    if (idx < 0) return nat;
+    const p = this.project(x, z, idx);
+    const dist = Math.abs(p.lat);
+    const along = Math.hypot(x - lerp(this.x[p.a], this.x[p.b], p.f), z - lerp(this.z[p.a], this.z[p.b], p.f));
+    if (along > Math.abs(p.lat) + 6) return nat; // beyond the end of an open route
+    const edge = this.halfW[p.a] + this.shoulder + 1.2;
+    const roadY = this.roadY(p.a, p.b, p.f, clamp(p.lat, -edge, edge)) - 0.25;
+    const isBridge = this.bridge[p.a] || this.bridge[p.b];
+    if (dist <= edge) {
+      if (isBridge && nat < roadY - 1.5) return nat; // leave the valley under bridges
+      return roadY;
+    }
+    const diff = Math.abs(nat - roadY);
+    // fills drop away steeply (cliff roads keep their cliffs); cuts lean back further
+    const fade = nat < roadY ? Math.min(3 + diff * 0.3, 16) : Math.min(5 + diff * 0.9, 45);
+    const t = smoothstep(edge, edge + fade, dist);
+    if (isBridge && nat < roadY) return nat;
+    return lerp(roadY, nat, t);
+  }
+
+  padHeight(p: Pad, x: number, z: number): number | null {
+    const lx = x - p.cx, lz = z - p.cz;
+    const along = lx * p.dx + lz * p.dz;
+    const lat = lx * -p.dz + lz * p.dx;
+    if (along < -2 || along > p.len || Math.abs(lat) > p.halfW) return null;
+    let y = p.y0;
+    if (along > p.kickStart) {
+      const t = (along - p.kickStart) / (p.len - p.kickStart);
+      y += p.kickH * t * t * 0.6 + p.kickH * t * 0.4;
+    }
+    return y;
+  }
+
+  ground(x: number, z: number, hint: number): GroundHit {
+    const i = this.nearestLocal(x, z, hint, 10);
+    const p = this.project(x, z, i);
+    const corridor = this.halfW[p.a] + this.shoulder;
+    const out: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 'asphalt', onRoad: true, index: i, lat: p.lat };
+    // ramp pads take priority where present
+    for (const pad of this.pads) {
+      const py = this.padHeight(pad, x, z);
+      if (py !== null) {
+        out.y = py; out.surface = 'ramp'; out.onRoad = true;
+        const t = this.padHeight(pad, x + pad.dx * 0.5, z + pad.dz * 0.5) ?? py;
+        const slope = (t - py) / 0.5;
+        const l = Math.hypot(slope, 1);
+        out.nx = -pad.dx * slope / l; out.ny = 1 / l; out.nz = -pad.dz * slope / l;
+        return out;
+      }
+    }
+    const along = Math.hypot(x - lerp(this.x[p.a], this.x[p.b], p.f), z - lerp(this.z[p.a], this.z[p.b], p.f));
+    const pastEnd = !this.closed && along > Math.abs(p.lat) + 3;
+    if (Math.abs(p.lat) <= corridor + 0.6 && !pastEnd) {
+      out.y = this.roadY(p.a, p.b, p.f, p.lat);
+      out.surface = Math.abs(p.lat) <= this.halfW[p.a] ? 'asphalt' : 'gravel';
+      // normal from grade and bank
+      const g = lerp(this.grade[p.a], this.grade[p.b], p.f);
+      const bank = lerp(this.bank[p.a], this.bank[p.b], p.f);
+      const tx = this.tx[p.a], tz = this.tz[p.a];
+      // tangent (tx, g, tz), right (rx, -tan(bank), rz)
+      const rX = -tz, rY = -Math.tan(bank), rZ = tx;
+      // n = right x tangent... choose ordering so ny > 0
+      let nx = rY * tz - rZ * g;
+      let ny = rZ * tx - rX * tz;
+      let nz = rX * g - rY * tx;
+      if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const l = Math.hypot(nx, ny, nz);
+      out.nx = nx / l; out.ny = ny / l; out.nz = nz / l;
+      return out;
+    }
+    out.onRoad = false;
+    const h = this.terrainHeight(x, z, i);
+    if (h < 0) {
+      out.y = 0; out.surface = 'water';
+      return out;
+    }
+    const e = 1.5;
+    const hx = this.terrainHeight(x + e, z, i), hz = this.terrainHeight(x, z + e, i);
+    const nx = -(hx - h) / e, nz = -(hz - h) / e;
+    const l = Math.hypot(nx, 1, nz);
+    out.y = h; out.nx = nx / l; out.ny = 1 / l; out.nz = nz / l;
+    out.surface = 'grass';
+    return out;
+  }
+
+  /** Walls near a point (indices into this.walls). */
+  wallsNear(x: number, z: number): number[] {
+    const gx = Math.floor(x / this.wallCell), gz = Math.floor(z / this.wallCell);
+    const out: number[] = [];
+    for (let ix = gx - 1; ix <= gx + 1; ix++) for (let iz = gz - 1; iz <= gz + 1; iz++) {
+      const arr = this.wallGrid.get(ix * 73856093 ^ iz * 19349663);
+      if (arr) for (const w of arr) if (!out.includes(w)) out.push(w);
+    }
+    return out;
+  }
+
+  /** Distance along the route from start to sample i (handles laps outside). */
+  sAt(i: number) {
+    return i * this.ds;
+  }
+
+  pointAt(i: number, lat = 0) {
+    const k = this.idx(i);
+    return {
+      x: this.x[k] + this.rx[k] * lat,
+      y: this.y[k] - Math.tan(this.bank[k]) * lat,
+      z: this.z[k] + this.rz[k] * lat,
+      heading: Math.atan2(this.tx[k], this.tz[k]),
+    };
+  }
+}

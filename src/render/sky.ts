@@ -1,0 +1,206 @@
+// Procedural sky dome (sun, moon, stars, clouds), the sun light with a shadow box that
+// follows the car, and image-based lighting re-baked from the sky as the time changes.
+
+import * as THREE from 'three';
+import type { Atmosphere } from './tod';
+import { getTextures } from './textures';
+
+const skyVert = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = normalize((modelMatrix * vec4(position, 0.0)).xyz);
+  vec4 p = projectionMatrix * viewMatrix * vec4((modelMatrix * vec4(position, 1.0)).xyz, 1.0);
+  gl_Position = p.xyww;
+}`;
+
+const skyFrag = /* glsl */ `
+uniform vec3 uSunDir, uMoonDir, uZenith, uHorizon, uGround, uSunColor, uFog, uCloudLit, uCloudShade;
+uniform float uCloudCover, uStars, uTime, uGlow, uSunSize, uEnv;
+uniform sampler2D uNoise;
+varying vec3 vDir;
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main() {
+  vec3 dir = normalize(vDir);
+  float y = dir.y;
+  float up = max(y, 0.0);
+  vec3 col = mix(uHorizon, uZenith, pow(up, 0.55));
+  // warm band towards the sun near the horizon
+  float sd = max(dot(dir, uSunDir), 0.0);
+  float horizonBand = exp(-abs(y) * 9.0);
+  col += uSunColor * horizonBand * pow(sd, 3.0) * 0.55 * uGlow;
+  col += uSunColor * (pow(sd, 10.0) * 0.35 + pow(sd, 120.0) * 1.2) * uGlow;
+  // below the horizon: haze into the ground colour
+  if (y < 0.0) col = mix(mix(uHorizon, uFog, 0.6), uGround, smoothstep(0.0, -0.22, y));
+  // stars
+  if (uStars > 0.01 && y > 0.0) {
+    vec2 suv = vec2(atan(dir.z, dir.x) * 2.0, y * 3.2) * 70.0;
+    vec2 id = floor(suv);
+    vec2 f = fract(suv) - 0.5;
+    float h = hash12(id);
+    vec2 off = vec2(hash12(id + 7.1), hash12(id + 3.3)) - 0.5;
+    float s = step(0.965, h) * smoothstep(0.12, 0.0, length(f - off * 0.6));
+    float tw = 0.65 + 0.35 * sin(uTime * (1.5 + h * 3.0) + h * 40.0);
+    col += vec3(0.85, 0.9, 1.0) * s * tw * uStars * smoothstep(0.0, 0.25, y) * (0.5 + 2.5 * fract(h * 91.0));
+  }
+  // moon
+  float md = max(dot(dir, uMoonDir), 0.0);
+  col += vec3(0.75, 0.82, 1.0) * (smoothstep(0.9993, 0.9996, md) * 3.0 + pow(md, 300.0) * 0.25) * uStars;
+  // sun disk
+  float disk = smoothstep(uSunSize - 0.00012, uSunSize, sd) * smoothstep(-0.03, 0.02, uSunDir.y);
+  // clouds
+  float cloud = 0.0;
+  if (y > -0.02) {
+    vec2 cuv = dir.xz / (max(y, 0.0) + 0.09) * 0.11;
+    cuv += vec2(uTime * 0.0035, uTime * 0.0012);
+    float n = texture2D(uNoise, cuv).r * 0.55 + texture2D(uNoise, cuv * 2.7 + 0.31).g * 0.3 + texture2D(uNoise, cuv * 6.3 + 0.7).b * 0.15;
+    float th = mix(0.74, 0.18, uCloudCover);
+    cloud = smoothstep(th, th + 0.2, n) * smoothstep(-0.02, 0.16, y);
+    float dens = smoothstep(th, th + 0.45, n);
+    vec3 cc = mix(uCloudLit, uCloudShade, dens * 0.85);
+    cc += uSunColor * pow(sd, 4.0) * (1.0 - dens) * 0.9 * uGlow;
+    cc = mix(cc, uFog, 1.0 - smoothstep(0.0, 0.25, y));
+    col = mix(col, cc, cloud * 0.96);
+  }
+  col += uSunColor * disk * 28.0 * (1.0 - cloud);
+  // horizon haze matching the fog
+  col = mix(col, uFog, exp(-max(y + 0.01, 0.0) * 18.0) * 0.65);
+  gl_FragColor = vec4(col * uEnv, 1.0);
+}`;
+
+export class Sky {
+  mesh: THREE.Mesh;
+  material: THREE.ShaderMaterial;
+  sun: THREE.DirectionalLight;
+  private envScene = new THREE.Scene();
+  private envMesh: THREE.Mesh;
+  private envMaterial: THREE.ShaderMaterial;
+  private cubeRT: THREE.WebGLCubeRenderTarget;
+  private cubeCam: THREE.CubeCamera;
+  private pmrem: THREE.PMREMGenerator;
+  private envRT: THREE.WebGLCubeRenderTarget | null = null;
+  private lastBake = -1e9;
+  bakeInterval = 1.0;
+  shadowExtent = 70;
+  private shadowTexel = 0;
+
+  constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, cubeSize = 128) {
+    const tex = getTextures();
+    const uniforms = {
+      uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
+      uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
+      uSunColor: { value: new THREE.Color() }, uFog: { value: new THREE.Color() },
+      uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
+      uCloudCover: { value: 0.3 }, uStars: { value: 0 }, uTime: { value: 0 }, uGlow: { value: 1 },
+      uSunSize: { value: 0.99965 }, uEnv: { value: 1 }, uNoise: { value: tex.noise },
+    };
+    this.material = new THREE.ShaderMaterial({
+      uniforms, vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false,
+    });
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.material);
+    this.mesh.scale.setScalar(4000);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -10;
+    scene.add(this.mesh);
+
+    // env scene uses a copy with its own uniform objects (no sun disk blowout in reflections)
+    this.envMaterial = this.material.clone();
+    this.envMaterial.uniforms = THREE.UniformsUtils.clone(uniforms);
+    this.envMaterial.uniforms.uNoise.value = tex.noise;
+    this.envMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), this.envMaterial);
+    this.envMesh.scale.setScalar(100);
+    this.envScene.add(this.envMesh);
+    this.cubeRT = new THREE.WebGLCubeRenderTarget(cubeSize, { type: THREE.HalfFloatType, generateMipmaps: false });
+    this.cubeCam = new THREE.CubeCamera(1, 1000, this.cubeRT);
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+
+    this.sun = new THREE.DirectionalLight(0xffffff, 3);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.04;
+    this.setShadowExtent(70);
+    scene.add(this.sun);
+    scene.add(this.sun.target);
+  }
+
+  setShadowExtent(ext: number, mapSize?: number) {
+    this.shadowExtent = ext;
+    const cam = this.sun.shadow.camera;
+    cam.left = -ext; cam.right = ext; cam.top = ext; cam.bottom = -ext;
+    cam.near = 1; cam.far = 600;
+    cam.updateProjectionMatrix();
+    if (mapSize && mapSize !== this.sun.shadow.mapSize.x) {
+      this.sun.shadow.mapSize.set(mapSize, mapSize);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.shadowTexel = (ext * 2) / this.sun.shadow.mapSize.x;
+  }
+
+  private apply(u: Record<string, THREE.IUniform>, a: Atmosphere, time: number, forEnv: boolean) {
+    u.uSunDir.value.copy(a.sunDir);
+    u.uMoonDir.value.copy(a.moonDir);
+    u.uZenith.value.copy(a.zenith);
+    u.uHorizon.value.copy(a.horizon);
+    u.uGround.value.copy(a.ground);
+    u.uSunColor.value.copy(a.sunColor).multiplyScalar(forEnv ? 0.6 : 1);
+    u.uFog.value.copy(a.fogColor);
+    u.uCloudLit.value.copy(a.cloudLit);
+    u.uCloudShade.value.copy(a.cloudShade);
+    u.uCloudCover.value = a.cloudCover;
+    u.uStars.value = forEnv ? a.stars * 0.3 : a.stars;
+    u.uTime.value = time;
+    u.uGlow.value = a.glow;
+    u.uSunSize.value = forEnv ? 0.9995 : 0.99965;
+    u.uEnv.value = 1;
+  }
+
+  update(a: Atmosphere, time: number, camera: THREE.Camera, focus: THREE.Vector3, forceBake = false) {
+    this.apply(this.material.uniforms, a, time, false);
+    this.mesh.position.copy(camera.position);
+    // the light follows the moon at night
+    const night = a.sunDir.y < 0.02;
+    const dir = night ? a.moonDir : a.sunDir;
+    const elevFade = THREE.MathUtils.smoothstep(a.sunDir.y, -0.02, 0.08);
+    if (night) {
+      this.sun.color.setRGB(0.55, 0.65, 1.0);
+      this.sun.intensity = 0.35 + 0.15 * a.stars;
+    } else {
+      this.sun.color.copy(a.sunColor);
+      this.sun.intensity = a.sunIntensity * elevFade;
+    }
+    // stable shadow box: snap the focus to shadow texels in light space
+    const d = this.sun.position.copy(dir).multiplyScalar(250);
+    const t = this.sun.target.position;
+    const texel = this.shadowTexel || 0.05;
+    const lightRot = new THREE.Matrix4().lookAt(new THREE.Vector3(), dir.clone().negate(), new THREE.Vector3(0, 1, 0));
+    const inv = lightRot.clone().invert();
+    const f = focus.clone().applyMatrix4(inv);
+    f.x = Math.round(f.x / texel) * texel;
+    f.y = Math.round(f.y / texel) * texel;
+    f.applyMatrix4(lightRot);
+    t.copy(f);
+    d.add(f);
+    this.sun.target.updateMatrixWorld();
+    (this.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = a.envIntensity;
+    if (forceBake || time - this.lastBake > this.bakeInterval) {
+      this.bake(a, time);
+      this.lastBake = time;
+    }
+  }
+
+  bake(a: Atmosphere, time: number) {
+    this.apply(this.envMaterial.uniforms, a, time, true);
+    this.cubeCam.update(this.renderer, this.envScene);
+    this.envRT = this.pmrem.fromCubemap(this.cubeRT.texture, this.envRT);
+    this.scene.environment = this.envRT.texture;
+  }
+
+  dispose() {
+    this.cubeRT.dispose();
+    this.envRT?.dispose();
+    this.pmrem.dispose();
+    this.material.dispose();
+    this.envMaterial.dispose();
+  }
+}
