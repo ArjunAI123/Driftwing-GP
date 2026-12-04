@@ -43,6 +43,10 @@ export const PICTURES: Picture[] = [
     prompt: `Greywater Pines, a mountain road winding through tall pine forest in the hills above the sea, passing the head of a deep granite gorge with a dark green river far below, switchbacks climbing a ridge, low golden sun slanting through the trunks. ${POSTER} ${NO_TEXT}`,
   },
   {
+    id: 'postcard_halvard', w: 1024, h: 640, use: 'event card for Halvard Pass',
+    prompt: `Halvard Pass, a mountain road climbing in hairpins out of dark conifer woods, above a small dark tarn and past bare granite to a little granite chapel with a slate roof on a high col, beneath a snow-capped peak, first light coming over the ridge. ${POSTER} ${NO_TEXT}`,
+  },
+  {
     id: 'postcard_porto', w: 1024, h: 640, use: 'event card for Porto Lume',
     prompt: `Porto Lume, a pastel-coloured Mediterranean harbour town at dusk with a waterfront road along the quay, wooden fishing boats, warm string lights and lit windows. ${POSTER} ${NO_TEXT}`,
   },
