@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CarDef, Station } from './carDefs';
 import type { CarSetup } from '../core/save';
-import { getTextures } from '../render/textures';
+import { canvasTexture, getTextures } from '../render/textures';
 
 export interface WheelVisual {
   pivot: THREE.Group; // steers
@@ -111,6 +111,30 @@ function windowRanges(st: Station[]) {
   const cabStart = st[Math.max(0, firstIdx - 1)][0];
   const cabEnd = st[Math.min(st.length - 1, lastIdx + 1)][0];
   return { cabStart, frontFull: firstFull[0], rearFull: lastFull[0], cabEnd, maxRoof };
+}
+
+/** Shared grille mesh: a diamond lattice of dark plastic that tiles (uv in GRILLE_CELL metres). */
+const GRILLE_CELL = 0.045;
+let grilleTex: THREE.Texture | null = null;
+function getGrilleTexture() {
+  if (grilleTex) return grilleTex;
+  grilleTex = canvasTexture(64, 64, (g) => {
+    g.fillStyle = '#040506';
+    g.fillRect(0, 0, 64, 64);
+    // the bars, then a pale edge along the top of each so the mesh catches the light
+    for (const [w, c, dy] of [[9, '#2c3036', 0], [2, 'rgba(170,178,190,0.45)', -3.5]] as const) {
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.beginPath();
+      for (const o of [-64, 0, 64]) {
+        g.moveTo(o, dy); g.lineTo(o + 64, 64 + dy);
+        g.moveTo(o + 64, dy); g.lineTo(o, 64 + dy);
+      }
+      g.stroke();
+    }
+  });
+  grilleTex.wrapS = grilleTex.wrapT = THREE.RepeatWrapping;
+  return grilleTex;
 }
 
 /** Shared soft shadow texture: a rounded rectangle with feathered edges. */
@@ -295,16 +319,23 @@ function buildBody(def: CarDef) {
   // end caps
   const capStart = pos.length / 3;
   const addCap = (s: number, front: boolean) => {
-    let cy = 0;
-    for (let j = 0; j < RING; j++) cy += pos[(s * RING + j) * 3 + 1];
+    let cy = 0, hx = 1e-6;
+    for (let j = 0; j < RING; j++) {
+      cy += pos[(s * RING + j) * 3 + 1];
+      hx = Math.max(hx, Math.abs(pos[(s * RING + j) * 3]));
+    }
     cy /= RING;
     const z = pos[(s * RING) * 3 + 2];
     const center = pos.length / 3;
+    // The livery is mapped flat across the cap, its centre line down the middle, so stripes over
+    // the top run on down the nose and tail (a fan of v round the ring smeared them into a ring).
+    // v stays inside 0.12..0.88, clear of the darker sills.
+    const capV = (x: number) => 0.5 + (0.38 * x) / hx;
     pos.push(0, cy, z); uv.push(us[s], 0.5); col.push(1, 1, 1);
     const first = pos.length / 3;
     for (let j = 0; j < RING; j++) {
       const k = (s * RING + j) * 3;
-      pos.push(pos[k], pos[k + 1], pos[k + 2]); uv.push(us[s], j / (RING - 1)); col.push(1, 1, 1);
+      pos.push(pos[k], pos[k + 1], pos[k + 2]); uv.push(us[s], capV(pos[k])); col.push(1, 1, 1);
     }
     for (let j = 0; j < RING - 1; j++) {
       if (front) groups[0].push(center, first + j, first + j + 1);
@@ -444,7 +475,16 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   const interior = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.9 });
   const carbon = new THREE.MeshPhysicalMaterial({ color: 0x101216, roughness: 0.42, metalness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.6 });
   const wingGlow = new THREE.MeshStandardMaterial({ color: 0x0a2a33, emissive: 0x33e1ff, emissiveIntensity: 2.4, roughness: 0.3 });
-  const materials: THREE.Material[] = [paint, glass, trim, chrome, rubber, rimMat, discMat, caliperMat, headMat, tailMat, interior, carbon, wingGlow];
+  // Lamp housings, grilles and light strips lie a few millimetres off the paint. Where the body
+  // curves between their vertices the paint would poke through in jagged flecks, so they're
+  // drawn a little nearer the camera than they are.
+  const decal = <M extends THREE.Material>(m: M) => { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; };
+  const trimDecal = decal(trim.clone());
+  const grilleMat = decal(new THREE.MeshStandardMaterial({ map: getGrilleTexture(), roughness: 0.5, metalness: 0.35 }));
+  decal(headMat);
+  decal(tailMat);
+  const mirrorGlass = new THREE.MeshStandardMaterial({ color: 0x9aa4b0, roughness: 0.05, metalness: 1, envMapIntensity: 1.2 });
+  const materials: THREE.Material[] = [paint, glass, trim, chrome, rubber, rimMat, discMat, caliperMat, headMat, tailMat, interior, carbon, wingGlow, trimDecal, grilleMat, mirrorGlass];
 
   const bodyMesh = new THREE.Mesh(bodyGeo, [paint, glass, trim]);
   bodyMesh.castShadow = true;
@@ -457,6 +497,17 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     mesh.castShadow = shadow;
     body.add(mesh);
     return mesh;
+  };
+  /** A painted add-on (mirror, scoop) takes the paint's colour: every uv on a spot of the livery
+   *  that no decal reaches, and full vertex colour (the paint reads it as arch occlusion; a part
+   *  without it would be black). */
+  const paintPart = (g: THREE.BufferGeometry) => {
+    const n = g.getAttribute('position').count;
+    const uvs = new Float32Array(n * 2);
+    for (let k = 0; k < n; k++) { uvs[k * 2] = 0.15; uvs[k * 2 + 1] = 0.4; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+    return g;
   };
 
   // interior block so the cabin never looks hollow
@@ -491,22 +542,50 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   const ray = new THREE.Raycaster();
   const rayO = new THREE.Vector3(), rayD = new THREE.Vector3();
   const frontZ = zOf(0) + 1, backZ = zOf(1) - 1;
-  const onSurface = (x: number, y: number, fromFront: boolean) => {
+  const onSurface = (x: number, y: number, fromFront: boolean, probe = fromFront ? probeFront : probeBack) => {
     ray.set(rayO.set(x, y, fromFront ? frontZ : backZ), rayD.set(0, 0, fromFront ? -1 : 1));
-    const hit = ray.intersectObject(fromFront ? probeFront : probeBack, false)[0];
+    const hit = ray.intersectObject(probe, false)[0];
     if (!hit?.face) return null;
     const n = hit.face.normal.clone();
     if (n.z * (fromFront ? 1 : -1) < 0) n.negate();
     return { p: hit.point.clone(), n };
   };
-  /** A thin patch on the body: x0..x1 across, y0..y1 up, lifted off the paint by `lift`. */
-  const patch = (x0: number, x1: number, y0: number, y1: number, fromFront: boolean, lift: number, cols = 14, rows = 2) => {
+  /** The triangles of one end whose outline, seen along z, overlaps a box: all a patch's rays
+   *  can hit (a ray at x, y only meets a triangle whose outline holds that point). */
+  const regionProbe = (end: THREE.Mesh, x0: number, x1: number, y0: number, y1: number) => {
+    const src = end.geometry.getIndex()!;
+    const tri: number[] = [];
+    for (let t = 0; t < src.count; t += 3) {
+      const a = src.getX(t), b = src.getX(t + 1), c = src.getX(t + 2);
+      const ax = bodyPos.getX(a), bx = bodyPos.getX(b), cx = bodyPos.getX(c);
+      if (Math.max(ax, bx, cx) < x0 - 0.002 || Math.min(ax, bx, cx) > x1 + 0.002) continue;
+      const ay = bodyPos.getY(a), by = bodyPos.getY(b), cy = bodyPos.getY(c);
+      if (Math.max(ay, by, cy) < y0 - 0.002 || Math.min(ay, by, cy) > y1 + 0.002) continue;
+      tri.push(a, b, c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', bodyPos);
+    g.setIndex(tri);
+    const m = new THREE.Mesh(g, probeMat);
+    m.updateMatrixWorld(true);
+    return m;
+  };
+  /** A thin patch on the body: x0..x1 across, y0..y1 up, lifted off the paint by `lift`. Its uv
+   *  runs 0..1 across and up, or in units of `metres` if given (for a tiling texture). */
+  const patch = (x0: number, x1: number, y0: number, y1: number, fromFront: boolean, lift: number, cols = 14, rows = 4, metres = 0) => {
+    // Pieces of 2 cm at most, so the patch follows the body round its bends: a straight piece
+    // across a bend dips into the paint by up to a quarter of its length (times the bend's sine),
+    // which the lift of 5 mm or more covers. With fewer, housings looked torn where the nose
+    // turns into the bonnet.
+    cols = Math.max(cols, Math.ceil(Math.abs(x1 - x0) / 0.02));
+    rows = Math.max(rows, Math.ceil(Math.abs(y1 - y0) / 0.02));
+    const probe = regionProbe(fromFront ? probeFront : probeBack, Math.min(x0, x1), Math.max(x0, x1), Math.min(y0, y1), Math.max(y0, y1));
     const pos: number[] = [], uv: number[] = [], idx: number[] = [], col: number[] = [];
     for (let c = 0; c <= cols; c++) {
       const x = x0 + (x1 - x0) * (c / cols);
       const hits = [];
       for (let r = 0; r <= rows; r++) {
-        const h = onSurface(x, y0 + (y1 - y0) * (r / rows), fromFront);
+        const h = onSurface(x, y0 + (y1 - y0) * (r / rows), fromFront, probe);
         if (!h) break;
         hits.push(h);
       }
@@ -515,7 +594,8 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
       for (let r = 0; r <= rows; r++) {
         const { p, n } = hits[r];
         pos.push(p.x + n.x * lift, p.y + n.y * lift, p.z + n.z * lift);
-        uv.push(c / cols, r / rows);
+        if (metres) uv.push((x - x0) / metres, ((y1 - y0) * r) / rows / metres);
+        else uv.push(c / cols, r / rows);
       }
     }
     for (let c = 0; c < cols; c++) {
@@ -544,18 +624,18 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   const hlW = nose[6] * HW;
   if (def.lights === 'bar') {
     // a dark visor across the nose holding a light strip, with wider lamps at the corners
-    addPatch(patch(-hlW * 0.96, hlW * 0.96, hlY - 0.05, hlY + 0.055, true, 0.003, 18), trim);
-    addPatch(patch(-hlW * 0.9, hlW * 0.9, hlY + 0.022, hlY + 0.04, true, 0.006, 18, 1), headMat);
+    addPatch(patch(-hlW * 0.96, hlW * 0.96, hlY - 0.05, hlY + 0.055, true, 0.005, 18), trimDecal);
+    addPatch(patch(-hlW * 0.9, hlW * 0.9, hlY + 0.022, hlY + 0.04, true, 0.009, 18, 1), headMat);
     for (const sd of [-1, 1]) {
       const [a, b] = sd < 0 ? [-hlW * 0.93, -hlW * 0.56] : [hlW * 0.56, hlW * 0.93];
-      addPatch(patch(a, b, hlY - 0.03, hlY + 0.012, true, 0.006, 8, 1), headMat);
+      addPatch(patch(a, b, hlY - 0.03, hlY + 0.012, true, 0.009, 8, 1), headMat);
     }
   } else {
     const rad = def.lights === 'round' ? 0.085 : 0.07;
     for (const sd of [-1, 1]) {
       // housing first, then lamps set into it
       const [a, b] = sd < 0 ? [-hlW * 0.95, -hlW * 0.38] : [hlW * 0.38, hlW * 0.95];
-      addPatch(patch(a, b, hlY - rad - 0.025, hlY + rad + 0.025, true, 0.003, 10), trim);
+      addPatch(patch(a, b, hlY - rad - 0.025, hlY + rad + 0.025, true, 0.005, 10), trimDecal);
       const spots = def.lights === 'pods' ? [[0.8, rad], [0.53, rad * 0.8]] : [[0.68, rad]];
       for (const [fx, r] of spots) {
         const h = onSurface(sd * hlW * fx, hlY, true);
@@ -581,9 +661,32 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
       add(rl, headMat, false);
     }
   }
-  // grille / intake below the lights
+  // grille / intake below the lights: a mesh in a dark surround
   const grTop = hlY - (def.lights === 'bar' ? 0.075 : 0.11);
-  if (grTop - (nose[1] + 0.06) > 0.035) addPatch(patch(-hlW * 0.72, hlW * 0.72, nose[1] + 0.06, grTop, true, 0.003, 14), trim);
+  const grBot = nose[1] + 0.06;
+  if (grTop - grBot > 0.035) {
+    addPatch(patch(-hlW * 0.72, hlW * 0.72, grBot, grTop, true, 0.005, 14), trimDecal);
+    const rim = Math.min(0.018, (grTop - grBot) * 0.18);
+    addPatch(patch(-hlW * 0.72 + rim, hlW * 0.72 - rim, grBot + rim, grTop - rim, true, 0.008, 14, 4, GRILLE_CELL), grilleMat);
+  }
+  // the maker's badge, a small chrome wing: on the nose above the light bar or between the
+  // lamps, and on the tail under the lights
+  const badge = (y: number, fromFront: boolean) => {
+    const h = onSurface(0, y, fromFront);
+    if (!h) return;
+    const w = new THREE.Shape();
+    w.moveTo(0, -0.02);
+    w.lineTo(0.075, 0.018); w.lineTo(0.05, 0.022); w.lineTo(0, 0.002);
+    w.lineTo(-0.05, 0.022); w.lineTo(-0.075, 0.018);
+    w.closePath();
+    const g = new THREE.ExtrudeGeometry(w, { depth: 0.006, bevelEnabled: false });
+    // turned to face back first, so tilting it onto the tail keeps it the right way up
+    if (!fromFront) g.rotateY(Math.PI);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, fromFront ? 1 : -1), h.n));
+    g.translate(h.p.x + h.n.x * 0.002, h.p.y + h.n.y * 0.002, h.p.z + h.n.z * 0.002);
+    add(g, chrome, false);
+  };
+  badge(def.lights === 'bar' ? hlY + 0.08 : hlY, true);
   // splitter
   const sp = new THREE.BoxGeometry(HW * 1.9 * nose[6], 0.025, 0.28);
   sp.translate(0, nose[1] + 0.005, noseZ - 0.08);
@@ -594,12 +697,13 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   const tailZ = zOf(1) - 0.012;
   const tlY = tail[2] + (tail[3] - tail[2]) * 0.55;
   const tlW = tail[6] * HW;
-  addPatch(patch(-tlW * 0.95, tlW * 0.95, tlY - 0.05, tlY + 0.04, false, 0.003, 18), trim);
-  addPatch(patch(-tlW * 0.88, tlW * 0.88, tlY - 0.012, tlY + 0.012, false, 0.006, 18, 1), tailMat);
+  addPatch(patch(-tlW * 0.95, tlW * 0.95, tlY - 0.05, tlY + 0.04, false, 0.005, 18), trimDecal);
+  addPatch(patch(-tlW * 0.88, tlW * 0.88, tlY - 0.012, tlY + 0.012, false, 0.009, 18, 1), tailMat);
   for (const sd of [-1, 1]) {
     const [a, b] = sd < 0 ? [-tlW * 0.92, -tlW * 0.64] : [tlW * 0.64, tlW * 0.92];
-    addPatch(patch(a, b, tlY - 0.04, tlY + 0.03, false, 0.006, 6, 1), tailMat);
+    addPatch(patch(a, b, tlY - 0.04, tlY + 0.03, false, 0.009, 6, 1), tailMat);
   }
+  badge(tlY - 0.09, false);
   // diffuser
   const dif = new THREE.BoxGeometry(tail[6] * HW * 1.6, 0.16, 0.35);
   dif.translate(0, tail[1] + 0.02, zOf(0.96));
@@ -619,19 +723,27 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     exhaustPos.push(new THREE.Vector3(x, tail[1] + 0.09, tailZ - 0.06));
   }
 
-  // mirrors
+  // mirrors: a rounded housing in body colour on a short black arm, the glass facing back
   let mirrorPos: THREE.Vector3 | null = null;
   if (win) {
     const mu = win.cabStart + (win.frontFull - win.cabStart) * 0.55;
     const ms = sampleAt(mu);
-    mirrorPos = new THREE.Vector3(ms[6] * HW + 0.15, ms[3] + 0.09, zOf(mu));
+    const mx = ms[6] * HW + 0.085, my = ms[3] + 0.1, mz = zOf(mu);
+    mirrorPos = new THREE.Vector3(mx + 0.095, my, mz);
     for (const s of [-1, 1]) {
-      const m = new THREE.BoxGeometry(0.16, 0.08, 0.1);
-      m.translate(s * (ms[6] * HW + 0.07), ms[3] + 0.09, zOf(mu));
-      add(m, paint);
-      const stalk = new THREE.BoxGeometry(0.1, 0.02, 0.04);
-      stalk.translate(s * (ms[6] * HW * 0.93 + 0.02), ms[3] + 0.06, zOf(mu));
-      add(stalk, trim, false);
+      // the front half of an ellipsoid (SphereGeometry's phi 0..pi is its +z half), rounded into the wind
+      const shell = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI);
+      shell.scale(0.095, 0.05, 0.08);
+      shell.translate(s * mx, my, mz);
+      add(paintPart(shell), paint);
+      const pane = new THREE.CircleGeometry(1, 20);
+      pane.scale(0.086, 0.042, 1);
+      pane.rotateY(Math.PI);
+      pane.translate(s * mx, my, mz + 0.003);
+      add(pane, mirrorGlass, false);
+      const arm = new THREE.BoxGeometry(0.1, 0.02, 0.035);
+      arm.translate(s * (ms[6] * HW + 0.015), my - 0.025, mz + 0.025);
+      add(arm, trim, false);
     }
   }
   if (def.roofScoop && win) {
@@ -639,7 +751,11 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     const rs = sampleAt(ru);
     const g = new THREE.BoxGeometry(0.42, 0.08, 0.36);
     g.translate(0, rs[5] + 0.03, zOf(ru) - 0.1);
-    add(g, paint);
+    add(paintPart(g), paint);
+    // its mouth, dark
+    const mouth = new THREE.PlaneGeometry(0.36, 0.05);
+    mouth.translate(0, rs[5] + 0.035, zOf(ru) - 0.1 + 0.181);
+    add(mouth, interior, false);
   }
   // rear wing
   if (def.wing === 'big' || def.wing === 'swan') {
