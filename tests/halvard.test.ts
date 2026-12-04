@@ -10,6 +10,7 @@ import { Race, type EventDef } from '../src/game/race';
 import { defaultCarSetup } from '../src/core/save';
 import { placeProps, PROP_SIZE } from '../src/world/propsLayout';
 import { buildProps } from '../src/world/props';
+import { placeScenery, corridorDistance, type SceneryKind } from '../src/world/sceneryLayout';
 
 // Pins for Halvard Pass, the mountain hillclimb: the numbers its design was measured with.
 const t = new Track(ROUTES.halvard());
@@ -185,6 +186,26 @@ describe('Halvard Pass: past the finish', () => {
     expect(landed).toBeLessThan(200);
     expect(roll, 'roll (rad)').toBeLessThan(Math.PI / 2);
     expect(car.speed, 'at rest').toBeLessThan(0.5);
+  });
+});
+
+describe('Halvard Pass: the look', () => {
+  // what grows at density 0.75 (Medium), with where along the road each item stands
+  const items = placeScenery(t, 0.75, placeProps(t)).map((it) => ({
+    ...it, along: metres(t.nearestGlobal(it.x, it.z)), road: corridorDistance(t, it.x, it.z),
+  }));
+  /** The items within 40 m of the corridor between `from` and `to` m along the road. */
+  const roadside = (from: number, to: number) => items.filter((it) => it.road <= 40 && it.along >= from && it.along < to);
+  const share = (list: typeof items, kind: SceneryKind) => list.filter((it) => it.kind === kind).length / list.length;
+
+  it('is wooded below the treeline: conifers on the Flats and the Rim, and on to the Wall', () => {
+    expect(share(roadside(272, 870), 'conifer'), '272-870 m').toBeGreaterThanOrEqual(0.4);
+    expect(share(roadside(870, 1500), 'conifer'), '870-1500 m').toBeGreaterThanOrEqual(0.2);
+  });
+
+  it('keeps its pines in the forest: none beside the road past 300 m, none in the mountains', () => {
+    expect(roadside(300, Infinity).filter((it) => it.kind === 'pine')).toEqual([]);
+    expect(items.filter((it) => it.kind === 'pine' && biomeAt(it.x, it.z) === 'mountain')).toEqual([]);
   });
 });
 

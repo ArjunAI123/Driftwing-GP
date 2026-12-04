@@ -43,7 +43,13 @@ function colorFor(x: number, z: number, h: number, ny: number, roadDist: number,
   kind.veg = biome === 'city' ? 0.3 : 1;
   switch (biome) {
     case 'forest': out.copy(PAL.forest).lerp(PAL.needles, n * 0.6); break;
-    case 'mountain': out.copy(PAL.alpine).lerp(PAL.forest, n * 0.5); break;
+    case 'mountain': {
+      out.copy(PAL.alpine).lerp(PAL.forest, n * 0.5);
+      // the forest floor fades into alpine grass over 1700-1900 m inland, so the biome line isn't a seam
+      const f = 1 - THREE.MathUtils.smoothstep(shoreZ(x) - z, 1700, 1900);
+      if (f > 0) out.lerp(tmp2.copy(PAL.forest).lerp(PAL.needles, n * 0.6), f);
+      break;
+    }
     case 'city': out.copy(PAL.cityGround).lerp(PAL.olive, n * 0.3); break;
     case 'harbour': out.copy(PAL.olive).lerp(PAL.dryGrass, n); break;
     default: out.copy(PAL.dryGrass).lerp(PAL.olive, n * 0.8); break;

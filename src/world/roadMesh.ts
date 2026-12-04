@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Track, BarrierKind } from './track';
+import type { Track, BarrierKind, Theme } from './track';
 import { worldUniforms } from './terrainMesh';
 import { worldNormalGLSL } from '../render/shaderChunks';
 import { canvasTexture } from '../render/textures';
@@ -135,10 +135,11 @@ ${worldNormalGLSL}`)
   return mat;
 }
 
-function barrierMaterial(kind: BarrierKind) {
+function barrierMaterial(kind: BarrierKind, theme: Theme) {
   switch (kind) {
     case 'stone': {
-      const m = new THREE.MeshStandardMaterial({ color: 0xd8c8ad, roughness: 0.92 });
+      // granite up in the mountains, warm limestone on the coast
+      const m = new THREE.MeshStandardMaterial({ color: theme === 'mountain' ? 0xb9b6ae : 0xd8c8ad, roughness: 0.92 });
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, worldUniforms);
         sh.vertexShader = sh.vertexShader
@@ -303,7 +304,7 @@ export function buildRoad(track: Track): RoadBuild {
     g.setAttribute('aWall', new THREE.Float32BufferAttribute(b.wall, 2));
     g.setIndex(b.idx);
     g.computeVertexNormals();
-    const m = barrierMaterial(kind);
+    const m = barrierMaterial(kind, track.def.theme);
     materials.push(m);
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = kind !== 'guardrail';

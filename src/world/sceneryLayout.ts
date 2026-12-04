@@ -211,18 +211,24 @@ function pickKind(biome: Biome, x: number, z: number, h: number, slope: number, 
       wRock = 0.05 + rocky * 0.4;
       wNone = 0.6;
       break;
-    case 'mountain':
-      wCon = 0.5 * trees * (1 - smoothstep(380, 470, h));
-      wBush = 0.15;
-      wRock = 0.15 + rocky * 0.6;
-      wNone = 1.2;
+    case 'mountain': {
+      // below the treeline the pass is wooded like the forest (conifers, no pines); where the trees thin
+      // out (treeDensity) or the ground climbs past 380-470 m it turns to rock and grass
+      const alpine = smoothstep(380, 470, h);
+      const wood = smoothstep(0, 0.5, trees) * (1 - alpine);
+      wCon = 1.4 * trees * (1 - alpine);
+      wBush = lerp(0.15, 0.3, wood);
+      wRock = lerp(0.15 + rocky * 0.6, 0.08 + rocky * 0.3, wood);
+      wNone = lerp(1.2, 0.6, wood);
       break;
+    }
     case 'city':
       wCyp = 0.2; wOlive = 0.15; wBush = 0.2; wNone = 3;
       break;
   }
-  // steep ground: only rocks and the odd bush; beaches: rocks only
-  if (slope > 0.45) { wPine = wCyp = wOlive = wCon = 0; wBush *= 0.3; }
+  // steep ground: only rocks and the odd bush (mountain conifers cling on to 0.8, where colorFor
+  // turns to granite); beaches: rocks only
+  if (slope > (biome === 'mountain' ? 0.8 : 0.45)) { wPine = wCyp = wOlive = wCon = 0; wBush *= 0.3; }
   if (h < 2.4) { wPine = wCyp = wOlive = wCon = wBush = 0; wRock *= 0.6; wNone += 1; }
   const total = wPine + wCyp + wOlive + wCon + wBush + wRock + wNone;
   let u = r * total;
