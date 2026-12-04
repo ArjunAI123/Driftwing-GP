@@ -4,6 +4,11 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Start lights and harbour quays
+- **Start/finish gantry:** a steel gantry now spans the start line of every route, signed "Driftwing GP" and the route's name, with amber light strips on its legs. Sprints get a second one at the finish line.
+- **Start lights:** three pods hang under the start gantry. One more turns red on each beat of 3-2-1, all go green on GO, and they go dark two seconds into the race. Replays play them back with the race. The countdown number moved down the screen so it doesn't cover them.
+- **Porto Lume's quays:** the harbour now has a stone wall where it meets the land, with coping stones, paving, iron bollards and a pier head at each end. Lamp posts along it light warm pools on the paving after dark.
+
 ### Wing gates on every circuit
 Until now only the Corniche Alta had wing gates, so 11 of the 16 events gave the wing nothing to do. Now every route has one:
 - **Porto Lume:** the harbour now opens onto the bay. The waterfront road swings round its quays, and the gate jumps the harbour mouth over the moored boats. The start line moved to the town road, away from the first corner.

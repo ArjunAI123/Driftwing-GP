@@ -6,13 +6,17 @@ import { worldUniforms } from './terrainMesh';
 import { worldNormalGLSL } from '../render/shaderChunks';
 import { canvasTexture } from '../render/textures';
 import { naturalHeight } from './region';
+import { buildGantry, setStartLights, type GantryKind } from './gantry';
 
 export interface RoadBuild {
   group: THREE.Group;
   gateBarriers: THREE.Mesh[]; // one per wing gate (holographic barrier)
   gateUniforms: { uOpen: { value: number }; uRaise: { value: number }; uTime: { value: number } }[];
+  /** checkpoint flags and gantries; a holder whose userData.bands is set blocks replay cameras by those */
   checkpointMarkers: THREE.Object3D[];
   materials: THREE.Material[];
+  /** Set the start lights from the race clock (negative during the countdown). */
+  startLights(t: number): void;
   dispose(): void;
 }
 
@@ -421,13 +425,13 @@ export function buildRoad(track: Track): RoadBuild {
     gateUniforms.push(u);
   });
 
-  // chequered texture for the start/finish flags and painted lines
-  const chequer = canvasTexture(256, 64, (g) => {
-    for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#f4f1ea' : '#15171b'; g.fillRect(x * 16, y * 16, 16, 16); }
+  // chequered paint for the start and finish lines: two squares across, four along, repeated
+  const chequer = canvasTexture(64, 128, (g) => {
+    for (let x = 0; x < 2; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#f4f1ea' : '#15171b'; g.fillRect(x * 32, y * 32, 32, 32); }
   });
+  chequer.wrapS = THREE.RepeatWrapping;
   const lineMatPaint = new THREE.MeshStandardMaterial({ map: chequer, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
-  const lineFlagMat = new THREE.MeshStandardMaterial({ map: chequer, roughness: 0.6, side: THREE.DoubleSide });
-  materials.push(lineMatPaint, lineFlagMat);
+  materials.push(lineMatPaint);
 
   // ---- checkpoint flags and start/finish towers (always outside the corridor + 4 m) ----
   const checkpointMarkers: THREE.Object3D[] = [];
@@ -435,29 +439,50 @@ export function buildRoad(track: Track): RoadBuild {
   materials.push(flagMat);
   const cpList = [...track.checkpoints];
   if (!track.closed) cpList.unshift(track.startIndex);
+  const gantryTextures: THREE.Texture[] = [];
+  const redraws: (() => void)[] = [];
+  let lamps: THREE.MeshBasicMaterial[] | null = null;
   cpList.forEach((ci, k) => {
-    const isLine = (track.closed && ci === 0) || ci === track.finishIndex || (!track.closed && k === 0);
+    const kind: GantryKind | null = track.closed ? (ci === 0 ? 'line' : null) : k === 0 ? 'start' : ci === track.finishIndex ? 'finish' : null;
+    if (kind) {
+      const g = buildGantry(track, ci, kind, pylonMat, track.def.name);
+      g.holder.userData.bands = g.bands;
+      materials.push(...g.materials);
+      gantryTextures.push(...g.textures);
+      redraws.push(g.redraw);
+      lamps ??= g.lamps;
+      group.add(g.holder);
+      checkpointMarkers.push(g.holder);
+      return;
+    }
     const holder = new THREE.Group();
     for (const s of [-1, 1]) {
       const off = (track.wallOffset(ci) + 4.6) * s;
       const p = track.pointAt(ci, off);
       const ground = Math.max(track.terrainHeight(p.x, p.z, ci), p.y - 1);
-      const h = isLine ? 7.5 : 4.2;
+      const h = 4.2;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, h, 6), pylonMat);
       pole.position.set(p.x, ground + h / 2, p.z);
       holder.add(pole);
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(isLine ? 2.4 : 1.4, isLine ? 3.4 : 1.8), isLine ? lineFlagMat : flagMat);
-      flag.position.set(p.x - track.rx[ci] * s * (isLine ? 1.3 : 0.8), ground + h - (isLine ? 1.8 : 1.0), p.z - track.rz[ci] * s * (isLine ? 1.3 : 0.8));
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.8), flagMat);
+      flag.position.set(p.x - track.rx[ci] * s * 0.8, ground + h - 1.0, p.z - track.rz[ci] * s * 0.8);
       flag.rotation.y = p.heading;
       holder.add(flag);
     }
     group.add(holder);
     checkpointMarkers.push(holder);
   });
+  // the signs are set in the game's own type: draw them again once it has loaded
+  let disposed = false;
+  void document.fonts?.load(`italic 800 40px 'Barlow Condensed'`).then(() => { if (!disposed) redraws.forEach((r) => r()); }, () => undefined);
   const lines = track.closed ? [0] : [track.startIndex, track.finishIndex];
   for (const li of lines) {
     const w = track.halfW[li] * 2;
     const g = new THREE.PlaneGeometry(w, 2.4);
+    // squares of 0.6 m: the texture holds two across
+    const across = Math.max(2, Math.round(w / 0.6 / 2) * 2) / 2;
+    const uvs = g.getAttribute('uv');
+    for (let v = 0; v < uvs.count; v++) uvs.setX(v, uvs.getX(v) * across);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, lineMatPaint);
     const p = track.pointAt(li);
@@ -469,7 +494,12 @@ export function buildRoad(track: Track): RoadBuild {
 
   return {
     group, gateBarriers, gateUniforms, checkpointMarkers, materials,
+    startLights(t: number) {
+      if (lamps) setStartLights(lamps, t);
+    },
     dispose() {
+      disposed = true;
+      for (const t of gantryTextures) t.dispose();
       group.traverse((o) => { if ((o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose(); });
       for (const m of materials) {
         const mm = m as THREE.MeshStandardMaterial;

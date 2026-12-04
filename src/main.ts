@@ -959,6 +959,8 @@ class Game {
     const box = new THREE.Box3();
     const marks: BandLike[] = [];
     for (const holder of this.world.road.checkpointMarkers) {
+      // a gantry says which parts of it block a view (its beam would be one huge box)
+      if (holder.userData.bands) { marks.push(...(holder.userData.bands as BandLike[])); continue; }
       holder.updateMatrixWorld(true);
       for (const part of holder.children) {
         box.setFromObject(part);
@@ -1413,6 +1415,8 @@ class Game {
     if (this.ghost && (this.showroom || this.mode === 'photo' || replay)) this.ghost.vis.root.visible = false;
     this.updateCamera(dt);
     this.focus.copy(this.focusView.root.position);
+    // the start lights follow the race clock (the tape's in a replay); dark on the title and in the garage
+    this.world.road.startLights(replay ? this.replayT : this.mode === 'title' || this.showroom ? -10 : race.state === 'countdown' ? -race.countdown : race.time);
     this.world.update(this.worldClock, this.rig.camera, this.focus, this.forceBake);
     this.forceBake = false;
     this.updateEffects();

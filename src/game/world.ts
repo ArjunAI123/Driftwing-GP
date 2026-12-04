@@ -11,6 +11,7 @@ import { buildScenery, createSceneryMaterial, type SceneryBuild } from '../world
 import { placeScenery, type SceneryItem } from '../world/sceneryLayout';
 import { placeProps, type PropItem } from '../world/propsLayout';
 import { buildProps, type PropsBuild } from '../world/props';
+import { buildQuays, type QuaysBuild } from '../world/quays';
 import { loadAssetIndexes } from '../core/assets';
 import type { Track } from '../world/track';
 import type { QualityPreset } from '../render/quality';
@@ -29,6 +30,8 @@ export class World {
   /** landmarks and billboards: placed before the trees so the trees keep clear of them */
   props: PropItem[];
   propsBuild: PropsBuild;
+  /** harbour quay walls, paving and lamps (only on routes past a harbour) */
+  quays: QuaysBuild | null;
   atm: Atmosphere = createAtmosphere();
   fog: THREE.FogExp2;
   private glow = new THREE.Color();
@@ -50,6 +53,8 @@ export class World {
     scene.add(this.terrain.group);
     this.road = buildRoad(track);
     scene.add(this.road.group);
+    this.quays = buildQuays(track, preset.shadowMap > 0);
+    if (this.quays) scene.add(this.quays.group);
     this.props = placeProps(track);
     this.propsBuild = buildProps(this.props, preset.shadowMap > 0);
     scene.add(this.propsBuild.group);
@@ -90,6 +95,7 @@ export class World {
     this.water.update(camera);
     this.scenery.update(camera, this.sceneryDistance);
     this.propsBuild.update(time, a.lights);
+    this.quays?.update(a.lights);
     this.fog.color.copy(a.fogColor);
     this.fog.density = a.fogDensity;
     // matches the sky's horizon haze (sky.ts) so land melts into the horizon
@@ -111,6 +117,7 @@ export class World {
     this.terrain.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.terrainMaterial.dispose();
     this.road.dispose();
+    this.quays?.dispose();
     this.scenery.dispose();
     this.propsBuild.dispose();
     this.sceneryMaterial.dispose();

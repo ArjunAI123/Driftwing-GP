@@ -32,6 +32,32 @@ export const BASINS: Cove[] = [
   { x: 322, z: WATERFRONT_Z + 20, rx: 50, rz: 42, rot: 0 },
 ];
 
+/** The quays round a basin: paved at QUAY_Y, flat for QUAY_FLAT metres beyond the wall, then
+ *  blending back into the land over ten more. */
+export const QUAY_Y = 3;
+export const QUAY_FLAT = 12;
+
+/** Where a point lies against a basin: its angle round the ellipse and its distance beyond the
+ *  edge in metres (negative inside), measured along the line from the centre. */
+export function basinPolar(b: Cove, x: number, z: number) {
+  const dx = x - b.x, dz = z - b.z;
+  let a = Math.atan2(dz / b.rz, dx / b.rx);
+  if (a < Math.PI / 2) a += Math.PI * 2; // [pi/2, 5pi/2): the inland side (north, pi*1.5) in the middle
+  const r = Math.hypot(dx / b.rx, dz / b.rz);
+  const dist = Math.hypot(dx, dz);
+  return { a, out: r > 1e-6 ? dist - dist / r : -Math.min(b.rx, b.rz) };
+}
+
+/** The stretch of each basin's edge that meets the land, as angles [from, to]: the quay walls
+ *  run along it. Found from the shoreline before the basin was cut. */
+export const QUAY_ARCS: [number, number][] = BASINS.map((b) => {
+  const land = (a: number) => shoreZ(b.x + b.rx * Math.cos(a)) - (b.z + b.rz * Math.sin(a)) > -5;
+  let from = Math.PI * 1.5, to = Math.PI * 1.5;
+  while (from > Math.PI / 2 && land(from - 0.01)) from -= 0.01;
+  while (to < Math.PI * 2.5 && land(to + 0.01)) to += 0.01;
+  return [from, to];
+});
+
 /** z coordinate of the shoreline at x. */
 export function shoreZ(x: number): number {
   return (
@@ -104,10 +130,18 @@ export function naturalHeight(x: number, z: number): number {
       h = lerp(h, -6, k);
     }
   }
-  // harbour basin: flat water with quay walls
-  for (const b of BASINS) {
+  // harbour basins: along the stretch that meets the land, a flat quay round a sheer drop (the
+  // step sits under the quay's paving, behind its wall); elsewhere a soft edge to the bay
+  for (let k = 0; k < BASINS.length; k++) {
+    const b = BASINS[k];
     const r = coveDepth(b, x, z);
-    if (r < 1.3) h = lerp(h, -4, 1 - smoothstep(0.95, 1.05, r));
+    if (r > 2) continue;
+    const { a, out } = basinPolar(b, x, z);
+    const [from, to] = QUAY_ARCS[k];
+    const quayed = smoothstep(from - 0.12, from + 0.02, a) * (1 - smoothstep(to - 0.02, to + 0.12, a));
+    h = lerp(h, QUAY_Y, quayed * (1 - smoothstep(QUAY_FLAT, QUAY_FLAT + 10, out)));
+    const basin = lerp(1 - smoothstep(0.95, 1.05, r), 1 - smoothstep(0, 3.5, out), quayed);
+    h = lerp(h, -4, basin);
   }
   // the city sits on reclaimed flat land
   const cityK = smoothstep(1900, 2150, x) * smoothstep(-20, 30, d);
