@@ -172,6 +172,31 @@ const PROFILES: Record<Exclude<BarrierKind, 'none'>, [number, number][]> = {
   wood: [[-0.02, 0.5], [-0.02, 0.72], [0.14, 0.72], [0.14, 0.5]],
 };
 
+/** Snow poles on mountain walls: red and white, every 16 m along the road. */
+export const SNOW_POLE = { every: 16, height: 1.6, radius: 0.04 };
+
+/** Where a mountain route's snow poles stand: upright on the middle of the stone wall's top, on
+ *  both sides, at every 16 m mark (none in a wing gate's gap). Each matrix places a pole's centre. */
+export function snowPoles(track: Track): THREE.Matrix4[] {
+  const out: THREE.Matrix4[] = [];
+  if (track.def.theme !== 'mountain') return out;
+  // the wall's top in its profile: how high, and the middle of how wide
+  const top = Math.max(...PROFILES.stone.map(([, h]) => h));
+  const flat = PROFILES.stone.filter(([, h]) => h === top).map(([o]) => o);
+  const mid = (Math.min(...flat) + Math.max(...flat)) / 2;
+  const step = Math.max(1, Math.round(SNOW_POLE.every / track.ds));
+  for (let i = 0; i < track.n; i += step) {
+    if (track.barrierAt(i) !== 'stone') continue;
+    for (const side of [1, -1] as const) {
+      if (track.inGap(i, side)) continue;
+      const w = track.wallOffset(i), q = track.pointAt(i, (w + mid) * side);
+      // the wall stands on the road's height at its foot, as buildRoad builds it
+      out.push(placeAt(q.x, track.pointAt(i, w * side).y + top + SNOW_POLE.height / 2, q.z));
+    }
+  }
+  return out;
+}
+
 export function buildRoad(track: Track): RoadBuild {
   const group = new THREE.Group();
   group.name = 'road';
@@ -318,6 +343,23 @@ export function buildRoad(track: Track): RoadBuild {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 1, 0.16), postMat, posts.length);
     posts.forEach((m, k) => im.setMatrixAt(k, m));
     im.castShadow = true;
+    group.add(im);
+  }
+  const snow = snowPoles(track);
+  if (snow.length) {
+    // four bands up the pole, red at the top: a 1×4 texture along its height (v = 0 at the foot)
+    const W = [240, 238, 232, 255], R = [200, 42, 36, 255];
+    const bands = new THREE.DataTexture(new Uint8Array([...W, ...R, ...W, ...R]), 1, 4);
+    bands.colorSpace = THREE.SRGBColorSpace;
+    bands.needsUpdate = true;
+    const snowMat = new THREE.MeshStandardMaterial({ map: bands, roughness: 0.55 });
+    materials.push(snowMat);
+    // 16 triangles a pole, all in one draw; no shadow, which would cost a draw of its own
+    const r = SNOW_POLE.radius;
+    const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(r, r, SNOW_POLE.height, 8, 1, true), snowMat, snow.length);
+    snow.forEach((m, k) => im.setMatrixAt(k, m));
+    im.receiveShadow = true;
+    im.name = 'snow-poles';
     group.add(im);
   }
 

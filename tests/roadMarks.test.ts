@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
-import { placeAt, partBand, twoSided } from '../src/world/roadMesh';
+import { placeAt, partBand, twoSided, snowPoles, SNOW_POLE } from '../src/world/roadMesh';
 
 /** Reference: a part as a mesh of its own in a checkpoint's holder, and the band makePlanner measured
  *  from it (its world box, 0.2 m bigger all round). */
@@ -72,5 +72,48 @@ describe('two-sided sheets (the checkpoint flags)', () => {
   it('takes up the same space, so replay cameras see round it as before', () => {
     const m = placeAt(12, 3.2, -40, 0.7);
     expect(partBand(twoSided(new THREE.PlaneGeometry(1.4, 1.8)), m)).toEqual(partBand(new THREE.PlaneGeometry(1.4, 1.8), m));
+  });
+});
+
+describe('snow poles on the mountain walls', () => {
+  const t = new Track(ROUTES.halvard());
+  const poles = snowPoles(t).map((m) => {
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    m.decompose(p, q, s);
+    return { p, q, s };
+  });
+  // the stone wall's top (buildRoad's stone profile): 0.98 m above the road at the wall's foot,
+  // from the wall line to 0.55 m beyond it
+  const TOP = 0.98, WIDTH = 0.55;
+
+  it('stand upright on the middle of the wall top at every 16 m mark with a stone wall, on both sides', () => {
+    let marks = 0;
+    for (let i = 0; i < t.n; i += 16 / t.ds) {
+      if (t.barrierAt(i) !== 'stone') continue;
+      for (const side of [1, -1] as const) {
+        const foot = t.pointAt(i, t.wallOffset(i) * side); // where the wall meets the shoulder
+        const here = poles.filter(({ p }) => Math.hypot(p.x - foot.x, p.z - foot.z) < WIDTH + 0.5);
+        if (t.inGap(i, side)) { expect(here, `gap at ${t.sAt(i)} m`).toEqual([]); continue; }
+        marks++;
+        expect(here.length, `${t.sAt(i)} m, side ${side}`).toBe(1);
+        const { p, q, s } = here[0];
+        const { lat } = t.project(p.x, p.z, i);
+        // on the wall top, clear of its edges: never over the road
+        expect(Math.abs(lat) - SNOW_POLE.radius).toBeGreaterThan(t.wallOffset(i));
+        expect(Math.abs(lat) + SNOW_POLE.radius).toBeLessThan(t.wallOffset(i) + WIDTH);
+        expect(Math.sign(lat)).toBe(side);
+        expect(p.y - SNOW_POLE.height / 2).toBeCloseTo(foot.y + TOP, 6);
+        expect(q.angleTo(new THREE.Quaternion())).toBeLessThan(1e-6);
+        expect(s.toArray()).toEqual([1, 1, 1]);
+      }
+    }
+    expect(poles.length).toBe(marks);
+    expect(marks).toBeGreaterThan(240);
+    expect(marks).toBeLessThan(300);
+    expect(SNOW_POLE.height).toBe(1.6);
+  });
+
+  it('stand on no other route, though Gull Point and Porto Lume have stone walls too', () => {
+    for (const id of Object.keys(ROUTES).filter((id) => id !== 'halvard')) expect(snowPoles(new Track(ROUTES[id]())), id).toEqual([]);
   });
 });
