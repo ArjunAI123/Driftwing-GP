@@ -1,5 +1,5 @@
 // Team radio: short lines from Tess, your crew chief, and the odd jab from a rival.
-// Every line has a stable id; scripts/gen-voice.mjs bakes public/voice/<id>.mp3 from
+// Every line has a stable id; scripts/gen-voice.ts bakes public/voice/<id>.mp3 from
 // this list ahead of time, and the game plays the file when it exists. Subtitles
 // always show, so the game reads the same with or without the voice files.
 

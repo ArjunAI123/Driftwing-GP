@@ -17,7 +17,7 @@ export const worldUniforms = {
 const C = (hex: string) => new THREE.Color(hex);
 const PAL = {
   sand: C('#c9b48c'), wetSand: C('#8f7d60'), shallow: C('#4fa3a0'), deep: C('#1d4a5e'),
-  dryGrass: C('#9a9550'), olive: C('#6f7c3d'), green: C('#55703a'), forest: C('#3c4a2b'), needles: C('#5a4a33'),
+  dryGrass: C('#a39a5c'), olive: C('#67713f'), green: C('#55703a'), forest: C('#3c4a2b'), needles: C('#5a4a33'),
   limestone: C('#b8a78f'), granite: C('#6e6c69'), alpine: C('#738448'), snow: C('#e9eef2'), dirt: C('#7d6a52'),
   cityGround: C('#6b6862'),
 };
@@ -111,7 +111,11 @@ ${worldNormalGLSL}`)
   vec3 wn = normalize(vWNor);
   float steep = 1.0 - wn.y;
   dwRock = max(vKind.y, smoothstep(0.3, 0.46, steep + (nC.b - 0.5) * 0.22)) * step(1.2, vWPos.y);
-  float strata = texture2D(uNoise, vec2(vWPos.y * 0.09, dot(vWPos.xz, vec2(0.0031, 0.0047)))).r;
+  // layered stone: bands a few metres apart, warped so they never line up like contours, and
+  // softened with distance (at mountain scale even bands read as stripes)
+  float warp = nA.g * 9.0 + nB.r * 2.5;
+  float strata = texture2D(uNoise, vec2((vWPos.y + warp) * 0.045, dot(vWPos.xz, vec2(0.0019, 0.0027)))).r;
+  strata = mix(strata, 0.5, smoothstep(120.0, 600.0, distance(vWPos, cameraPosition)) * 0.75);
   vec3 ax = abs(wn);
   float tri = texture2D(uNoise, vWPos.zy * 0.21).g * ax.x + texture2D(uNoise, vWPos.xy * 0.21).g * ax.z + nD.g * ax.y;
   tri /= ax.x + ax.y + ax.z;

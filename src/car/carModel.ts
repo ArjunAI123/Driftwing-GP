@@ -225,18 +225,32 @@ function buildBody(def: CarDef) {
       const half = j < H ? j : RING - 1 - j; // index into half ring
       const side = j < H ? 1 : -1;
       let [lat, y] = r[half];
+      let vz = z;
       let dark = 1;
       if (half <= 9 && lat > HW * 0.45) {
         for (const wz of wheelsZ) {
-          const dz = z - wz, dy = y - archY;
-          const d = Math.hypot(dz, dy);
+          let dz = vz - wz, dy = y - archY;
+          let d = Math.hypot(dz, dy);
+          // round the cut: vertices near the arch edge move onto its circle (radially over
+          // the wheel, along the body below the axle so the sill line stays straight)
+          if (Math.abs(d - archR) < 0.05) {
+            const target = d < archR ? archR - 0.004 : archR + 0.004;
+            if (dy > 0) {
+              const k = target / Math.max(d, 1e-4);
+              dz *= k;
+              dy *= k;
+            } else if (Math.abs(dy) < target) dz = Math.sign(dz || 1) * Math.sqrt(target * target - dy * dy);
+            vz = wz + dz;
+            y = archY + dy;
+            d = Math.hypot(dz, dy);
+          }
           if (d < archR) {
             lat = Math.min(lat, HW * 0.6);
             dark = 0.05;
-          } else if (d < archR + 0.025) dark = Math.min(dark, 0.5);
+          } else if (d < archR + 0.03) dark = Math.min(dark, 0.45);
         }
       }
-      pos.push(lat * side, y, z);
+      pos.push(lat * side, y, vz);
       uv.push(us[s], j / (RING - 1));
       col.push(dark, dark, dark);
     }
@@ -251,13 +265,29 @@ function buildBody(def: CarDef) {
     if (half === 10 || half === 11) return u > win.frontFull + 0.015 && u < win.rearFull - 0.012;
     return false;
   };
+  // Triangles inside a wheel arch use their own copies of their vertices, so the arch walls
+  // don't bend the normals of the paint around them (that made a pale band by every arch).
+  const inArch = (v: number) => col[v * 3] < 0.1;
+  const copies = new Map<number, number>();
+  const archCopy = (v: number) => {
+    let n = copies.get(v);
+    if (n === undefined) {
+      n = pos.length / 3;
+      pos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
+      uv.push(uv[v * 2], uv[v * 2 + 1]);
+      const k = Math.min(col[v * 3], 0.12); // the walls are as dark as the arch inside
+      col.push(k, k, k);
+      copies.set(v, n);
+    }
+    return n;
+  };
   for (let s = 0; s < NS; s++) {
     for (let j = 0; j < RING - 1; j++) {
       const a = s * RING + j, b = (s + 1) * RING + j, c = a + 1, d = b + 1;
       const half = j < H - 1 ? j : RING - 2 - j; // segment index in half ring
       const um = (us[s] + us[s + 1]) / 2;
       const gIdx = half <= 1 ? 2 : glassAt(um, half) ? 1 : 0;
-      groups[gIdx].push(a, b, c, c, b, d);
+      for (const tri of [[a, b, c], [c, b, d]]) groups[gIdx].push(...(tri.some(inArch) ? tri.map(archCopy) : tri));
     }
   }
   // end caps
@@ -281,7 +311,6 @@ function buildBody(def: CarDef) {
   };
   addCap(0, true);
   addCap(NS, false);
-  void capStart;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -297,7 +326,7 @@ function buildBody(def: CarDef) {
   geo.computeVertexNormals();
   // the cap normals: flatten so the nose and tail read crisply
   const nor = geo.getAttribute('normal') as THREE.BufferAttribute;
-  const capF = (NS + 1) * RING;
+  const capF = capStart;
   for (let k = capF; k < capF + RING + 1; k++) nor.setXYZ(k, 0, 0.15, 1);
   for (let k = capF + RING + 1; k < capF + 2 * (RING + 1); k++) nor.setXYZ(k, 0, 0.15, -1);
   nor.needsUpdate = true;
@@ -382,6 +411,22 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     clearcoat: 1, clearcoatRoughness: 0.035, normalMap: flake, normalScale: new THREE.Vector2(0.12, 0.12),
     envMapIntensity: 1.35,
   });
+  // The body's vertex colour darkens the wheel arches; use it as occlusion for reflections
+  // too, or the clearcoat in the arches mirrors the bright sky as a white haze.
+  paint.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      #ifdef USE_COLOR
+        float archOcc = vColor.r;
+        reflectedLight.indirectDiffuse *= archOcc;
+        reflectedLight.indirectSpecular *= archOcc;
+        reflectedLight.directSpecular *= archOcc;
+        #ifdef USE_CLEARCOAT
+          clearcoatSpecularIndirect *= archOcc;
+          clearcoatSpecularDirect *= archOcc;
+        #endif
+      #endif`);
+  };
+  paint.customProgramCacheKey = () => 'dw-paint-arch-occlusion';
   const glass = new THREE.MeshPhysicalMaterial({
     color: 0x0a0e13, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.86,
     envMapIntensity: 1.8, clearcoat: 1, clearcoatRoughness: 0.02,
@@ -421,64 +466,137 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     add(ib, interior, false);
   }
 
+  // Lamps, grille and tail lights are laid on the real body surface: rays find it, so they sit
+  // flush on any nose or tail shape instead of hiding inside the bodywork.
+  // (rays test every triangle they are given, so each end gets only its own fifth of the body)
+  const probeMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const bodyPos = bodyGeo.getAttribute('position');
+  const bodyIdx = bodyGeo.getIndex()!;
+  const endProbe = (keep: (z: number) => boolean) => {
+    const tri: number[] = [];
+    for (let t = 0; t < bodyIdx.count; t += 3) {
+      const a = bodyIdx.getX(t), b = bodyIdx.getX(t + 1), c = bodyIdx.getX(t + 2);
+      if (keep(bodyPos.getZ(a)) || keep(bodyPos.getZ(b)) || keep(bodyPos.getZ(c))) tri.push(a, b, c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', bodyPos);
+    g.setIndex(tri);
+    const m = new THREE.Mesh(g, probeMat);
+    m.updateMatrixWorld(true);
+    return m;
+  };
+  const probeFront = endProbe((z) => z > zOf(0.2)), probeBack = endProbe((z) => z < zOf(0.8));
+  const ray = new THREE.Raycaster();
+  const rayO = new THREE.Vector3(), rayD = new THREE.Vector3();
+  const frontZ = zOf(0) + 1, backZ = zOf(1) - 1;
+  const onSurface = (x: number, y: number, fromFront: boolean) => {
+    ray.set(rayO.set(x, y, fromFront ? frontZ : backZ), rayD.set(0, 0, fromFront ? -1 : 1));
+    const hit = ray.intersectObject(fromFront ? probeFront : probeBack, false)[0];
+    if (!hit?.face) return null;
+    const n = hit.face.normal.clone();
+    if (n.z * (fromFront ? 1 : -1) < 0) n.negate();
+    return { p: hit.point.clone(), n };
+  };
+  /** A thin patch on the body: x0..x1 across, y0..y1 up, lifted off the paint by `lift`. */
+  const patch = (x0: number, x1: number, y0: number, y1: number, fromFront: boolean, lift: number, cols = 14, rows = 2) => {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [], col: number[] = [];
+    for (let c = 0; c <= cols; c++) {
+      const x = x0 + (x1 - x0) * (c / cols);
+      const hits = [];
+      for (let r = 0; r <= rows; r++) {
+        const h = onSurface(x, y0 + (y1 - y0) * (r / rows), fromFront);
+        if (!h) break;
+        hits.push(h);
+      }
+      if (hits.length !== rows + 1) { col.push(-1); continue; }
+      col.push(pos.length / 3);
+      for (let r = 0; r <= rows; r++) {
+        const { p, n } = hits[r];
+        pos.push(p.x + n.x * lift, p.y + n.y * lift, p.z + n.z * lift);
+        uv.push(c / cols, r / rows);
+      }
+    }
+    for (let c = 0; c < cols; c++) {
+      const a = col[c], b = col[c + 1];
+      if (a < 0 || b < 0) continue;
+      for (let r = 0; r < rows; r++) {
+        // wound to face whoever looks at this end of the car
+        if (fromFront) idx.push(a + r, b + r, a + r + 1, b + r, b + r + 1, a + r + 1);
+        else idx.push(a + r, a + r + 1, b + r, b + r, a + r + 1, b + r + 1);
+      }
+    }
+    if (!idx.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  const addPatch = (g: THREE.BufferGeometry | null, m: THREE.Material) => { if (g) add(g, m, false); };
+
   // headlights
   const nose = sampleAt(0.04);
   const noseZ = zOf(0.04) + 0.01;
   const hlY = (nose[2] + nose[3]) / 2 + 0.01;
   const hlW = nose[6] * HW;
   if (def.lights === 'bar') {
-    const bar = new THREE.BoxGeometry(hlW * 1.7, 0.03, 0.05);
-    bar.translate(0, hlY + 0.035, noseZ - 0.03);
-    add(bar, headMat, false);
-    for (const s of [-1, 1]) {
-      const eye = new THREE.BoxGeometry(0.32, 0.055, 0.12);
-      eye.rotateY(s * 0.42);
-      eye.translate(s * hlW * 0.82, hlY, noseZ - 0.09);
-      add(eye, headMat, false);
+    // a dark visor across the nose holding a light strip, with wider lamps at the corners
+    addPatch(patch(-hlW * 0.96, hlW * 0.96, hlY - 0.05, hlY + 0.055, true, 0.003, 18), trim);
+    addPatch(patch(-hlW * 0.9, hlW * 0.9, hlY + 0.022, hlY + 0.04, true, 0.006, 18, 1), headMat);
+    for (const sd of [-1, 1]) {
+      const [a, b] = sd < 0 ? [-hlW * 0.93, -hlW * 0.56] : [hlW * 0.56, hlW * 0.93];
+      addPatch(patch(a, b, hlY - 0.03, hlY + 0.012, true, 0.006, 8, 1), headMat);
     }
   } else {
-    for (const s of [-1, 1]) {
-      const rad = def.lights === 'round' ? 0.085 : 0.07;
-      const lamp = new THREE.CylinderGeometry(rad, rad, 0.06, 18);
-      lamp.rotateX(Math.PI / 2);
-      lamp.translate(s * hlW * 0.68, hlY, noseZ - 0.02);
-      add(lamp, headMat, false);
-      if (def.lights === 'pods') {
-        const l2 = new THREE.CylinderGeometry(rad * 0.8, rad * 0.8, 0.06, 16);
-        l2.rotateX(Math.PI / 2);
-        l2.translate(s * hlW * 0.42, hlY, noseZ - 0.01);
-        add(l2, headMat, false);
+    const rad = def.lights === 'round' ? 0.085 : 0.07;
+    for (const sd of [-1, 1]) {
+      // housing first, then lamps set into it
+      const [a, b] = sd < 0 ? [-hlW * 0.95, -hlW * 0.38] : [hlW * 0.38, hlW * 0.95];
+      addPatch(patch(a, b, hlY - rad - 0.025, hlY + rad + 0.025, true, 0.003, 10), trim);
+      const spots = def.lights === 'pods' ? [[0.8, rad], [0.53, rad * 0.8]] : [[0.68, rad]];
+      for (const [fx, r] of spots) {
+        const h = onSurface(sd * hlW * fx, hlY, true);
+        if (!h) continue;
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), h.n);
+        const lamp = new THREE.CylinderGeometry(r, r, 0.03, 20);
+        lamp.rotateX(Math.PI / 2);
+        lamp.applyQuaternion(q);
+        lamp.translate(h.p.x + h.n.x * 0.006, h.p.y + h.n.y * 0.006, h.p.z + h.n.z * 0.006);
+        add(lamp, headMat, false);
+        const bezel = new THREE.TorusGeometry(r + 0.006, 0.009, 6, 24);
+        bezel.applyQuaternion(q);
+        bezel.translate(h.p.x + h.n.x * 0.012, h.p.y + h.n.y * 0.012, h.p.z + h.n.z * 0.012);
+        add(bezel, chrome, false);
       }
     }
   }
   if (def.rallyLights) {
-    for (const s of [-1, -0.35, 0.35, 1]) {
+    for (const sx of [-1, -0.35, 0.35, 1]) {
       const rl = new THREE.CylinderGeometry(0.065, 0.065, 0.07, 14);
       rl.rotateX(Math.PI / 2);
-      rl.translate(s * hlW * 0.55, nose[1] + 0.16, noseZ + 0.03);
+      rl.translate(sx * hlW * 0.55, nose[1] + 0.16, noseZ + 0.03);
       add(rl, headMat, false);
     }
   }
   // grille / intake below the lights
-  const gr = new THREE.BoxGeometry(hlW * 1.5, (hlY - nose[1]) * 0.55, 0.04);
-  gr.translate(0, nose[1] + (hlY - nose[1]) * 0.42, noseZ - 0.02);
-  add(gr, trim, false);
+  const grTop = hlY - (def.lights === 'bar' ? 0.075 : 0.11);
+  if (grTop - (nose[1] + 0.06) > 0.035) addPatch(patch(-hlW * 0.72, hlW * 0.72, nose[1] + 0.06, grTop, true, 0.003, 14), trim);
   // splitter
   const sp = new THREE.BoxGeometry(HW * 1.9 * nose[6], 0.025, 0.28);
   sp.translate(0, nose[1] + 0.005, noseZ - 0.08);
   add(sp, carbon);
 
-  // tail light bar
+  // tail lights: a dark band with a light bar across it and taller blocks at the ends
   const tail = sampleAt(0.985);
   const tailZ = zOf(1) - 0.012;
   const tlY = tail[2] + (tail[3] - tail[2]) * 0.55;
-  const tl = new THREE.BoxGeometry(tail[6] * HW * 1.72, 0.045, 0.04);
-  tl.translate(0, tlY, tailZ);
-  add(tl, tailMat, false);
-  for (const s of [-1, 1]) {
-    const blk = new THREE.BoxGeometry(0.26, 0.09, 0.05);
-    blk.translate(s * tail[6] * HW * 0.78, tlY - 0.005, tailZ - 0.004);
-    add(blk, tailMat, false);
+  const tlW = tail[6] * HW;
+  addPatch(patch(-tlW * 0.95, tlW * 0.95, tlY - 0.05, tlY + 0.04, false, 0.003, 18), trim);
+  addPatch(patch(-tlW * 0.88, tlW * 0.88, tlY - 0.012, tlY + 0.012, false, 0.006, 18, 1), tailMat);
+  for (const sd of [-1, 1]) {
+    const [a, b] = sd < 0 ? [-tlW * 0.92, -tlW * 0.64] : [tlW * 0.64, tlW * 0.92];
+    addPatch(patch(a, b, tlY - 0.04, tlY + 0.03, false, 0.006, 6, 1), tailMat);
   }
   // diffuser
   const dif = new THREE.BoxGeometry(tail[6] * HW * 1.6, 0.16, 0.35);

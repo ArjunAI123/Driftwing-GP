@@ -122,8 +122,10 @@ export class Sky {
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.04;
+    // About 3 cm of depth bias over the 600 m shadow range: a larger one lifts the shadow off
+    // the road under each car (and stripes it where the gap and the bias nearly match).
+    // The normal bias, which keeps slopes free of acne, follows the texel size below.
+    this.sun.shadow.bias = -0.00005;
     this.setShadowExtent(70);
     scene.add(this.sun);
     scene.add(this.sun.target);
@@ -141,6 +143,7 @@ export class Sky {
       this.sun.shadow.map = null;
     }
     this.shadowTexel = (ext * 2) / this.sun.shadow.mapSize.x;
+    this.sun.shadow.normalBias = Math.max(0.035, this.shadowTexel * 0.75);
   }
 
   private apply(u: Record<string, THREE.IUniform>, a: Atmosphere, time: number, forEnv: boolean) {
