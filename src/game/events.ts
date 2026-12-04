@@ -171,7 +171,7 @@ export const EVENTS: EventDef[] = [
     id: 'halvard-first-light', name: 'First Light over Halvard', type: 'sprint', route: 'halvard', laps: 1,
     sweep: { from: 5.0, to: 6.85, weather: MIST, sunYaw: -1.09, baseCloud: 0.3 },
     rivals: ['mags', 'celeste', 'nyx', 'dario', 'rook'],
-    targets: [0, 0, 0, 91000], reward: 9000,
+    targets: [0, 0, 0, 90500], reward: 9000,
     blurb: 'Start in the dark under the pines and climb out of the mist. The sun comes over the ridge as you round the chapel; the col hairpins decide it.',
   }, ALL),
   ev({
