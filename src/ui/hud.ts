@@ -301,7 +301,7 @@ export class Hud {
     this.chain.classList.toggle('show', showChain);
     if (showChain) {
       setText(this.chainPts, fmtPoints(race.chain));
-      setText(this.chainMult, race.mult > 1 ? `×${race.mult}` : '');
+      setText(this.chainMult, race.mult > 1 ? `×${race.mult.toFixed(1)}` : '');
       const kind = car.drifting ? 'Drift' : car.airborne || car.glideGate ? 'Air' : 'Chain';
       if (kind !== this.lastChainKind) { setText(this.chainLabel, kind); this.lastChainKind = kind; }
       this.chainTimer.style.width = `${Math.max(0, Math.min(1, race.chainTimer / 3.2)) * 100}%`;

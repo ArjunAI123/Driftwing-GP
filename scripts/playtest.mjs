@@ -141,6 +141,8 @@ try {
   await page.click('.btn-drive');
   await page.waitForFunction(() => window.__dw.race.state === 'racing', null, { timeout: 120000 });
   const toRacing = Date.now() - tClick;
+  // the most smoke in the air at once from here on
+  await page.evaluate(() => { window.__fxMax = 0; const tick = () => { window.__fxMax = Math.max(window.__fxMax, window.__dw.tyreFx.puffs); requestAnimationFrame(tick); }; tick(); });
   check('one click on Drive reaches racing', true, { wallMs: toRacing, note: 'software rendering; includes the 3 s countdown' });
   const pt = await page.evaluate(() => window.__pt);
   check('audio starts only after the click', !pt.audioBeforeInput, pt);
@@ -150,6 +152,8 @@ try {
   let s = await state(page);
   await page.screenshot({ path: path.join(out, '2-driving.png') });
   check('the car drives', s.speed > 40, { kmh: Math.round(s.speed) });
+  const fx = await page.evaluate(() => ({ markPieces: window.__dw.tyreFx.marks.mesh.geometry.drawRange.count / 6, mostPuffs: window.__fxMax }));
+  check('the launch leaves skid marks and tyre smoke', fx.markPieces > 0 && fx.mostPuffs > 0, fx);
 
   // ---------- 2. respawn (R) ----------
   // wrap the game's respawn to see when the key reaches it and where it puts the car

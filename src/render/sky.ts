@@ -35,7 +35,7 @@ void main() {
   col += uSunColor * horizonBand * pow(sd, 6.0) * 0.4 * uGlow;
   col += uSunColor * (pow(sd, 12.0) * 0.28 + pow(sd, 160.0) * 0.9 + pow(sd, 1400.0) * 2.5) * uGlow;
   // below the horizon: haze into the ground colour
-  if (y < 0.0) col = mix(mix(hz, fogc, 0.6), uGround, smoothstep(0.0, -0.22, y));
+  if (y < 0.0) col = mix(mix(hz, fogc, 0.6), uGround, 1.0 - smoothstep(-0.22, 0.0, y));
   // stars
   if (uStars > 0.01 && y > 0.0) {
     vec2 suv = vec2(atan(dir.z, dir.x) * 2.0, y * 3.2) * 70.0;
@@ -43,7 +43,7 @@ void main() {
     vec2 f = fract(suv) - 0.5;
     float h = hash12(id);
     vec2 off = vec2(hash12(id + 7.1), hash12(id + 3.3)) - 0.5;
-    float s = step(0.965, h) * smoothstep(0.12, 0.0, length(f - off * 0.6));
+    float s = step(0.965, h) * (1.0 - smoothstep(0.0, 0.12, length(f - off * 0.6)));
     float tw = 0.65 + 0.35 * sin(uTime * (1.5 + h * 3.0) + h * 40.0);
     col += vec3(0.85, 0.9, 1.0) * s * tw * uStars * smoothstep(0.0, 0.25, y) * (0.5 + 2.5 * fract(h * 91.0));
   }

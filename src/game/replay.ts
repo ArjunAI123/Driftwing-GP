@@ -15,8 +15,9 @@ export const REPLAY_AFTER_FINISH = 30;
 export const C = {
   X: 0, Y: 1, Z: 2, HEADING: 3, PITCH: 4, ROLL: 5, STEER: 6, WING: 7, SPEED: 8, RPM: 9, THROTTLE: 10, SLIP: 11,
   FLAGS: 12, C0: 13, C1: 14, C2: 15, C3: 16, POSITION: 17, GROUND: 18, OMEGA_F: 19, OMEGA_R: 20, INDEX: 21,
+  SLIP_F: 22, SLIP_R: 23, SCRAPE: 24,
 } as const;
-export const CAR_STRIDE = 22;
+export const CAR_STRIDE = 25;
 
 export const FLAG = {
   BRAKE: 1, BOOST: 2, GLIDE: 4, DRIFT: 8, AIR: 16, OFFROAD: 32, CONTACT: 64, FINISHED: 128,
@@ -27,6 +28,9 @@ export interface TapeCar {
   x: number; y: number; z: number; heading: number; pitch: number; roll: number; steer: number;
   wingDeploy: number; speed: number; rpm: number; throttle: number; brake: number; handbrake: boolean;
   boost: number; glideGate: unknown; drifting: boolean; airborne: boolean; surface: string; index: number;
+  /** metres right of the road's centre line (which wall a scrape is on) */
+  lat: number;
+  events: { scrape: number };
   wheels: { compress: number; slip: number; groundY: number; omega: number; contact: boolean }[];
 }
 
@@ -46,6 +50,10 @@ export interface CarSample {
   vx: number; vy: number; vz: number;
   heading: number; pitch: number; roll: number;
   steer: number; wing: number; speed: number; rpm: number; throttle: number; slip: number;
+  /** the front and the rear tyres' slip (smoke) */
+  slipF: number; slipR: number;
+  /** sliding speed along a wall, signed by the side: + right, - left (sparks) */
+  scrape: number;
   flags: number;
   compress: [number, number, number, number];
   position: number;
@@ -59,7 +67,7 @@ export interface CarSample {
 export function emptySample(): CarSample {
   return {
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heading: 0, pitch: 0, roll: 0, steer: 0, wing: 0, speed: 0, rpm: 0, throttle: 0,
-    slip: 0, flags: 0, compress: [0, 0, 0, 0], position: 1, ground: 0, omegaF: 0, omegaR: 0, index: 0, jumped: false,
+    slip: 0, slipF: 0, slipR: 0, scrape: 0, flags: 0, compress: [0, 0, 0, 0], position: 1, ground: 0, omegaF: 0, omegaR: 0, index: 0, jumped: false,
   };
 }
 
@@ -118,9 +126,17 @@ export class ReplayTape {
       arr[o + C.HEADING] = c.heading; arr[o + C.PITCH] = c.pitch; arr[o + C.ROLL] = c.roll;
       arr[o + C.STEER] = c.steer; arr[o + C.WING] = c.wingDeploy; arr[o + C.SPEED] = c.speed;
       arr[o + C.RPM] = c.rpm; arr[o + C.THROTTLE] = c.throttle;
-      let slip = 0, ground = 0;
-      for (const wh of w) { slip = Math.max(slip, wh.contact ? wh.slip : 0); ground += wh.groundY; }
+      let slip = 0, ground = 0, slipF = 0, slipR = 0;
+      w.forEach((wh, q) => {
+        const s = wh.contact ? wh.slip : 0;
+        slip = Math.max(slip, s);
+        if (q < 2) slipF = Math.max(slipF, s); else slipR = Math.max(slipR, s);
+        ground += wh.groundY;
+      });
       arr[o + C.SLIP] = slip;
+      arr[o + C.SLIP_F] = slipF;
+      arr[o + C.SLIP_R] = slipR;
+      arr[o + C.SCRAPE] = c.events.scrape * (c.lat < 0 ? -1 : 1);
       arr[o + C.FLAGS] =
         (c.brake > 0.1 || c.handbrake ? FLAG.BRAKE : 0) | (c.boost > 0 ? FLAG.BOOST : 0) | (c.glideGate ? FLAG.GLIDE : 0) |
         (c.drifting ? FLAG.DRIFT : 0) | (c.airborne ? FLAG.AIR : 0) | (c.surface === 'grass' || c.surface === 'gravel' ? FLAG.OFFROAD : 0) |
@@ -255,12 +271,15 @@ export class ReplayTape {
     out.rpm = lin(C.RPM);
     out.throttle = lin(C.THROTTLE);
     out.slip = lin(C.SLIP);
+    out.slipF = lin(C.SLIP_F);
+    out.slipR = lin(C.SLIP_R);
     out.ground = lin(C.GROUND);
     out.omegaF = lin(C.OMEGA_F);
     out.omegaR = lin(C.OMEGA_R);
     for (let q = 0; q < 4; q++) out.compress[q] = lin(C.C0 + q);
     const near = u < 0.5 ? o1 : o2;
     out.flags = a[near + C.FLAGS];
+    out.scrape = a[near + C.SCRAPE];
     out.position = a[near + C.POSITION];
     out.index = a[near + C.INDEX];
     return out;

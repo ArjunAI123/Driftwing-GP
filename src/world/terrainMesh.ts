@@ -123,7 +123,7 @@ ${worldNormalGLSL}`)
   stone = mix(stone, diffuseColor.rgb, vKind.y * 0.45);
   c = mix(c, stone, dwRock);
   diffuseColor.rgb = c;
-  float shoreK = smoothstep(1.4, 0.1, vWPos.y) * smoothstep(-1.4, -0.1, vWPos.y);
+  float shoreK = (1.0 - smoothstep(0.1, 1.4, vWPos.y)) * smoothstep(-1.4, -0.1, vWPos.y);
   float wave = texture2D(uNoise, vWPos.xz * 0.04 + vec2(uTime * 0.015, uTime * 0.01)).b;
   float foam = shoreK * smoothstep(0.5, 0.75, wave + 0.22 * sin(uTime * 1.2 + (vWPos.x + vWPos.z) * 0.06));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), foam * 0.75);

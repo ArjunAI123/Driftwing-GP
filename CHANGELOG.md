@@ -4,6 +4,16 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Tyre effects
+- Sliding and spinning tyres leave skid marks and smoke; grass and gravel throw up dust; scraping a wall throws sparks. Every car does it, and the smoke takes the colour of the light.
+- They follow the 120 Hz physics, so they look the same at any frame rate.
+- Replays show each mark appear when the car made it, and puff the smoke again. A rewind takes back the marks from the future that never happened.
+- Lower quality presets make fewer puffs.
+
+### Fixes
+- The chain multiplier showed long decimals (×3.1100000000000003); it now shows one (×3.1).
+- Three shaders no longer rely on `smoothstep` with reversed edges, which some graphics drivers handle differently.
+
 ### Replay
 - The whole race is recorded, every car, 20 times a second. **Replay** on the results plays it from the grid; **Watch replay** in the pause menu shows the last 20 seconds while the race waits.
 - **TV director:** it cuts between trackside cameras (planned so a tree, a flag or a hill never hides the car), chase, lead, helicopter, fly-around and onboard shots, and never misses a glide. You can also pick one kind of camera.
@@ -59,7 +69,7 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
   - first frame, Drive, respawn, restart and pause;
   - photo mode, the replay and window resizing;
   - that no pop-ups open and no requests leave the machine.
-- 60 unit tests.
+- 73 unit tests.
 
 ## 3 December 2026
 

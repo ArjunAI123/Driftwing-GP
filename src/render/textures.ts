@@ -69,6 +69,7 @@ export interface TextureSet {
   flake: THREE.DataTexture; // car paint metallic flakes
   soft: THREE.Texture; // radial soft sprite
   spark: THREE.Texture;
+  puff: THREE.Texture; // a lumpy billow of smoke
 }
 
 let cached: TextureSet | null = null;
@@ -105,7 +106,7 @@ export function getTextures(): TextureSet {
   const flake = dataTex(fd, F);
   flake.minFilter = THREE.LinearMipmapLinearFilter;
 
-  cached = { noise, detailNormal, waterNormal, flake, soft: radialSprite(false), spark: radialSprite(true) };
+  cached = { noise, detailNormal, waterNormal, flake, soft: radialSprite(false), spark: radialSprite(true), puff: puffSprite() };
   return cached;
 }
 
@@ -125,6 +126,38 @@ function radialSprite(hard: boolean) {
   }
   g.fillStyle = grd;
   g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** A puff of smoke: soft lumps of slightly different greys inside a circle that fades to nothing,
+ * so overlapping puffs (each turned its own way) billow instead of stacking up as discs. */
+function puffSprite() {
+  const n = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d')!;
+  const r = mulberry32(17);
+  for (let k = 0; k < 16; k++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * n * 0.2;
+    const x = n / 2 + Math.cos(a) * d, y = n / 2 + Math.sin(a) * d, rad = n * (0.15 + r() * 0.16);
+    const v = Math.round(222 + r() * 33);
+    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+    grd.addColorStop(0, `rgba(${v},${v},${v},0.45)`);
+    grd.addColorStop(0.6, `rgba(${v},${v},${v},0.2)`);
+    grd.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    g.fillStyle = grd;
+    g.fillRect(0, 0, n, n);
+  }
+  // keep it inside a circle that fades out, so no edge ever shows
+  g.globalCompositeOperation = 'destination-in';
+  const edge = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  edge.addColorStop(0, 'rgba(255,255,255,1)');
+  edge.addColorStop(0.55, 'rgba(255,255,255,0.85)');
+  edge.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = edge;
+  g.fillRect(0, 0, n, n);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

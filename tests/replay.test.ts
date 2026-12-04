@@ -17,6 +17,7 @@ function makeCar(): TapeCar {
   return {
     x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, steer: 0, wingDeploy: 0, speed: 0, rpm: 900, throttle: 0, brake: 0,
     handbrake: false, boost: 0, glideGate: null, drifting: false, airborne: false, surface: 'asphalt', index: 0,
+    lat: 0, events: { scrape: 0 },
     wheels: [0, 1, 2, 3].map(() => ({ compress: 0.05, slip: 0, groundY: 0, omega: 0, contact: true })),
   };
 }
@@ -191,6 +192,26 @@ describe('replay tape', () => {
     expect(laps.length).toBe(2);
     expect(laps[0]).toBeCloseTo(10 / 3, 1);
     expect(laps[1]).toBeCloseTo(20 / 3, 1);
+  });
+
+  it('records the front and rear tyres\' slip and which wall a scrape is on', () => {
+    const race = makeRace(1);
+    const tape = new ReplayTape(1, 2);
+    tape.capture(race);
+    drive(tape, race, 3, (car, k, t) => {
+      straight(car, k, t);
+      // a drift (the rear slides more), then a scrape along the left wall
+      car.wheels.forEach((w, q) => { w.slip = t < 1 ? (q < 2 ? 0.3 : 0.9) : 0; });
+      car.lat = t > 2 ? -5 : 2;
+      car.events.scrape = t > 2 ? 7 : 0;
+    });
+    const s = tape.sample(0, 0.5);
+    expect(s.slipF).toBeCloseTo(0.3, 5);
+    expect(s.slipR).toBeCloseTo(0.9, 5);
+    expect(s.slip).toBeCloseTo(0.9, 5);
+    expect(tape.sample(0, 1.5).slipR).toBe(0);
+    expect(tape.sample(0, 1.5).scrape).toBe(0);
+    expect(tape.sample(0, 2.5).scrape).toBe(-7);
   });
 });
 

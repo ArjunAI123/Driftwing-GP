@@ -41,6 +41,7 @@ import { TvPlanner, buildBlockers, type BandLike } from './game/tvCams';
 import { FLAG, emptySample, type CarSample } from './game/replay';
 import { ReplayAudioCar } from './game/replayAudio';
 import { sweepHour, sweepWeather } from './render/tod';
+import { TyreFx, type FxCar, type FxWheel } from './render/tyreFx';
 import { money } from './ui/menu';
 import { el } from './ui/dom';
 import { clamp, easeInOutSine, lerp, smoothstep } from './core/math';
@@ -94,6 +95,11 @@ class Game {
   readonly replayBar: ReplayBar;
   /** trackside camera spots for replays, worked out a little each frame (one per route) */
   private planner: TvPlanner | null = null;
+  private tyreFx: TyreFx;
+  private fxCars: FxCar[] = [];
+  private fxLight = new THREE.Color();
+  private fxTmp = new THREE.Color();
+  private fxSample = emptySample();
   private director: Director | null = null;
   private replayFrom: 'results' | 'paused' = 'results';
   private replayStart = 0;
@@ -184,6 +190,7 @@ class Game {
     const forced = params.get('quality') as QualityName | null;
     const name: QualityName = forced && PRESETS[forced] ? forced : s.quality === 'auto' ? s.autoPreset ?? this.gpuGuess : s.quality;
     this.preset = PRESETS[name];
+    this.tyreFx = new TyreFx(this.preset.particles);
     this.dyn = new DynamicResolution(this.preset);
     this.dyn.enabled = s.dynamicResolution && !forced;
     this.rig = new CameraRig(innerWidth / innerHeight, this.preset.far);
@@ -329,6 +336,7 @@ class Game {
     this.planner = null;
     this.track = new Track(ROUTES[route]());
     this.world = new World(this.renderer, this.track, this.preset);
+    this.world.scene.add(this.tyreFx.group);
     this.post = new PostFX(this.renderer, this.world.scene, this.rig.camera, this.preset);
     this.forceBake = true;
   }
@@ -368,6 +376,7 @@ class Game {
     const s = this.save.data.settings, p = this.save.data.progress;
     const race = new Race(def, this.track);
     race.difficulty = s.difficulty;
+    this.tyreFx.clear();
     def.rivals.forEach((id, k) => {
       const r = RIVAL_BY_ID[id];
       race.addRacer(r.id, r.short, CAR_BY_ID[rivalCar(r, def.classes)], defaultCarSetup(r.colour), r.colour, r.style, k);
@@ -979,7 +988,7 @@ class Game {
     if ((from !== 'results' && from !== 'paused') || this.page || !this.canReplay()) return;
     const race = this.race, tape = race.tape!;
     this.replayFrom = from;
-    if (race.rewinding) race.endRewind();
+    if (race.rewinding) { race.endRewind(); this.tyreFx.cut(race.time); }
     this.savedRaise = this.track.kickRaise.slice();
     this.results.setVisible(false);
     this.pauseMenu.hide();
@@ -990,6 +999,7 @@ class Game {
     this.director.setMode(REPLAY_CAMS[this.replayCamIdx].id);
     this.replaySamples = race.racers.map(() => emptySample());
     this.replayAudio = race.racers.map((r) => new ReplayAudioCar(r.car.def));
+    this.tyreFx.clearAir();
     this.replayStart = tape.start - REPLAY_PREROLL;
     this.replayT = from === 'paused' ? Math.max(this.replayStart, tape.end - INSTANT_REPLAY) : this.replayStart;
     this.replayPlaying = true;
@@ -1023,6 +1033,7 @@ class Game {
     this.forceBake = true;
     this.audio.setPlayerCar(this.race.player.car.def);
     this.rig.camera.up.set(0, 1, 0);
+    this.tyreFx.clearAir();
     const lights = this.world.atm.lights;
     for (const v of this.views) {
       v.snap();
@@ -1097,7 +1108,10 @@ class Game {
   replaySeek(t: number) {
     if (this.mode !== 'replay') return;
     const to = clamp(t, this.replayStart, this.race.tape?.end ?? 0);
-    if (Math.abs(to - this.replayT) > 0.25) this.director?.seek();
+    if (Math.abs(to - this.replayT) > 0.25) {
+      this.director?.seek();
+      this.tyreFx.clearAir();
+    }
     this.replayT = to;
     this.replayBar.wake();
   }
@@ -1220,6 +1234,7 @@ class Game {
     if (race.rewinding) {
       race.endRewind();
       for (const v of this.views) v.snap();
+      this.tyreFx.cut(race.time); // marks from the future that never happened go for good
     }
     const input = this.mode === 'race' ? this.input.drive() : NO_INPUT;
     this.acc += dt;
@@ -1228,6 +1243,7 @@ class Game {
       race.step(input);
       for (const v of this.views) v.capture();
       for (const e of race.events) this.onRaceEvent(e);
+      this.tyreStep();
       this.acc -= DT;
       steps++;
     }
@@ -1385,6 +1401,7 @@ class Game {
     const lights = this.world.atm.lights;
     if (replay) this.poseReplay(this.replayStep, lights);
     else for (const v of this.views) v.sync(alpha, lights);
+    this.updateTyreFx(dt, replay);
     if (this.showroom) {
       // the garage turntable
       this.playerView.root.rotation.y += this.clock * 0.32;
@@ -1428,6 +1445,101 @@ class Game {
     if ((this.mode === 'race' || this.mode === 'replay') && this.dyn.sample(frameMs, dt)) this.resize();
   };
 
+  /** Skid marks and smoke follow every physics step, so they look the same at any frame rate. */
+  private tyreStep() {
+    const race = this.race;
+    if (race.state === 'countdown') return;
+    race.racers.forEach((r, k) => {
+      const c = this.fxFromCar(k, r.car);
+      this.tyreFx.lay(k, c, race.time, DT);
+      this.tyreFx.emit(k, c, DT);
+    });
+  }
+
+  /** Move the smoke and sparks on; in a replay, puff them from the tape. */
+  private updateTyreFx(dt: number, replay: boolean) {
+    const fx = this.tyreFx, race = this.race, atm = this.world.atm;
+    // daylight on the smoke: the sun's colour, plus the sky's
+    const light = this.fxLight.copy(atm.sunColor).multiplyScalar(Math.min(1, atm.sunIntensity / 3.6) * 0.8)
+      .add(this.fxTmp.copy(atm.fogColor).multiplyScalar(0.45));
+    // halfway to grey: smoke at sunset is warm, not orange
+    const lum = light.r * 0.2126 + light.g * 0.7152 + light.b * 0.0722;
+    light.lerp(this.fxTmp.setRGB(lum, lum, lum), 0.5);
+    if (replay) {
+      const step = this.mode === 'replay' ? this.replayStep : 0, tape = race.tape;
+      if (step > 0 && tape) {
+        // puff from in-between moments too, so a long frame or fast forward still leaves a trail
+        const n = Math.min(8, Math.ceil(step * 60 - 1e-6));
+        for (let i = 1; i <= n; i++) {
+          race.racers.forEach((r, k) => {
+            const s = i === n ? this.replaySamples[k] : tape.sample(k, this.replayT - step + (step * i) / n, this.fxSample);
+            fx.emit(k, this.fxFromSample(k, s, r.car), step / n);
+          });
+        }
+      }
+      fx.update(step, light, this.replayT);
+      return;
+    }
+    // while rewinding, the marks laid after race.time hide themselves (the shader compares times)
+    if (race.rewinding) fx.clearAir();
+    const live = (this.mode === 'race' || this.mode === 'results') && race.state !== 'countdown' && !race.rewinding;
+    fx.update(live ? dt : 0, light, race.time);
+  }
+
+  private fxCar(k: number) {
+    let c = this.fxCars[k];
+    if (!c) {
+      const wheels: FxWheel[] = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0, slip: 0, contact: false, surface: 'asphalt' }));
+      c = { wheels, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, heading: 0, halfWidth: 1, halfLength: 2.2, tyreWidth: 0.26, scrape: 0, scrapeSide: 1 };
+      this.fxCars[k] = c;
+    }
+    return c;
+  }
+
+  /** A car's tyres as the physics has them now (wheel offsets: x to the left, z forward). */
+  private fxFromCar(k: number, v: Vehicle) {
+    const c = this.fxCar(k), d = v.def;
+    const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
+    v.wheels.forEach((w, q) => {
+      const o = c.wheels[q];
+      if (!o) return;
+      o.x = v.x + ch * w.x + sh * w.z;
+      o.z = v.z - sh * w.x + ch * w.z;
+      o.y = w.groundY;
+      o.slip = w.slip;
+      o.contact = w.contact;
+      o.surface = w.surface;
+    });
+    c.x = v.x; c.y = v.y; c.z = v.z; c.vx = v.vx; c.vy = v.vy; c.vz = v.vz; c.speed = v.speed; c.heading = v.heading;
+    c.halfWidth = d.width / 2; c.halfLength = d.length / 2; c.tyreWidth = d.tyreW;
+    c.scrape = v.events.scrape;
+    c.scrapeSide = v.lat < 0 ? -1 : 1;
+    return c;
+  }
+
+  /** The same from the replay tape: front and rear slip, one surface for the car. */
+  private fxFromSample(k: number, s: CarSample, v: Vehicle) {
+    const c = this.fxCar(k), d = v.def;
+    const ch = Math.cos(s.heading), sh = Math.sin(s.heading);
+    const contact = (s.flags & FLAG.CONTACT) !== 0 && (s.flags & FLAG.AIR) === 0;
+    const surface = (s.flags & FLAG.OFFROAD) !== 0 ? 'grass' : 'asphalt';
+    v.wheels.forEach((w, q) => {
+      const o = c.wheels[q];
+      if (!o) return;
+      o.x = s.x + ch * w.x + sh * w.z;
+      o.z = s.z - sh * w.x + ch * w.z;
+      o.y = s.ground;
+      o.slip = q < 2 ? s.slipF : s.slipR;
+      o.contact = contact;
+      o.surface = surface;
+    });
+    c.x = s.x; c.y = s.y; c.z = s.z; c.vx = s.vx; c.vy = s.vy; c.vz = s.vz; c.speed = s.speed; c.heading = s.heading;
+    c.halfWidth = d.width / 2; c.halfLength = d.length / 2; c.tyreWidth = d.tyreW;
+    c.scrape = Math.abs(s.scrape);
+    c.scrapeSide = s.scrape < 0 ? -1 : 1;
+    return c;
+  }
+
   /** 1 near the start or finish line, fading to 0 by 160 m: the crowd's ambience. */
   private crowdNear() {
     const t = this.track, p = this.focus;
@@ -1447,6 +1559,7 @@ class Game {
   applyPreset(p: QualityPreset) {
     this.preset = p;
     this.world.applyPreset(p);
+    this.tyreFx.setDensity(p.particles);
     this.planner = null; // the trees may stand elsewhere now
     this.post.build(p);
     this.dyn.reset(p);
