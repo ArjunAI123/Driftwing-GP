@@ -8,7 +8,7 @@ import { createAtmosphere, evaluate, type Atmosphere, type SkySweep, type Weathe
 import { buildTerrain, createTerrainMaterial, worldUniforms, type TerrainBuild } from '../world/terrainMesh';
 import { buildRoad, type RoadBuild } from '../world/roadMesh';
 import { buildScenery, createSceneryMaterial, type SceneryBuild } from '../world/scenery';
-import { placeScenery } from '../world/sceneryLayout';
+import { placeScenery, type SceneryItem } from '../world/sceneryLayout';
 import { placeProps, type PropItem } from '../world/propsLayout';
 import { buildProps, type PropsBuild } from '../world/props';
 import { loadAssetIndexes } from '../core/assets';
@@ -24,6 +24,8 @@ export class World {
   terrain: TerrainBuild;
   road: RoadBuild;
   scenery: SceneryBuild;
+  /** where every tree and rock stands (replay cameras keep a clear view past them) */
+  sceneryItems: SceneryItem[] = [];
   /** landmarks and billboards: placed before the trees so the trees keep clear of them */
   props: PropItem[];
   propsBuild: PropsBuild;
@@ -58,7 +60,8 @@ export class World {
 
   private makeScenery(p: QualityPreset) {
     this.sceneryDensity = p.scenery;
-    const s = buildScenery(placeScenery(this.track, Math.min(1, p.scenery), this.props), this.sceneryMaterial, p.shadowMap > 0);
+    this.sceneryItems = placeScenery(this.track, Math.min(1, p.scenery), this.props);
+    const s = buildScenery(this.sceneryItems, this.sceneryMaterial, p.shadowMap > 0);
     this.scene.add(s.group);
     return s;
   }

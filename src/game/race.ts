@@ -10,6 +10,7 @@ import { GLIDE, type Track } from '../world/track';
 import type { SkySweep, WeatherKey } from '../render/tod';
 import { sweepHour, sweepWeather } from '../render/tod';
 import { clamp, lerp, smoothstep, wrapAngle } from '../core/math';
+import { ReplayTape } from './replay';
 
 export type EventType = 'sprint' | 'circuit' | 'drift' | 'timeattack' | 'sunset';
 
@@ -127,6 +128,8 @@ export class Race {
   finalLapAnnounced = false;
   sunsetHit = false;
   autopilot: AIDriver | null = null;
+  /** every car, for the replay (made on the first step, once the grid is full) */
+  tape: ReplayTape | null = null;
   rubberBand = 1;
   difficulty: 'easy' | 'normal' | 'hard' = 'normal';
 
@@ -190,6 +193,7 @@ export class Race {
         for (const r of this.racers) r.car.frozen = false;
       }
       this.updateGhost(dt);
+      this.recordTape();
       return;
     }
     this.time += dt;
@@ -244,7 +248,13 @@ export class Race {
       this.pushSnapshot();
     }
     this.updateGhost(dt);
+    this.recordTape();
     void lerp;
+  }
+
+  private recordTape() {
+    this.tape ??= new ReplayTape(this.racers.length, this.track.gates.length);
+    this.tape.capture(this);
   }
 
   private leaderProgress() {
@@ -616,8 +626,9 @@ export class Race {
     this.meter = s.meter;
     this.track.kickRaise.set(s.raise);
     this.score = s.score; this.chain = s.chain; this.mult = s.mult;
-    // the ghost recording follows the rewind
+    // the ghost recording and the replay follow the rewind
     while (this.ghost.length && this.ghost[this.ghost.length - 1].t > this.time) this.ghost.pop();
+    this.tape?.truncate(this.time);
     return this.snaps.length > 1;
   }
 

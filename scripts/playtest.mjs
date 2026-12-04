@@ -12,8 +12,11 @@
 //   - pausing stops the race and blocks driving input;
 //   - F opens photo mode (the race stands still), Save photo downloads a PNG at least 1920 px
 //     wide, and Escape goes back to the race;
+//   - Watch replay (pause menu) plays the race back while the race waits, Space pauses it, and
+//     Escape returns to the pause menu with the race clock unchanged;
 //   - rendering stops while the tab is hidden, and the canvas follows window resizes;
-//   - the autopilot finishes a full race and the results sheet appears (skipped with --quick);
+//   - the autopilot finishes a full race, the results sheet appears, and its Replay button plays
+//     the race back and Escape returns to the sheet (skipped with --quick);
 //   - frame rate per quality preset (skipped with --quick).
 // Software rendering here draws about two frames a second, so the pages run with ?maxdt=1 (the
 // game advances by real elapsed time) and frame rates only compare presets with each other.
@@ -121,6 +124,10 @@ const waitFrames = async (page, n) => {
   const f0 = await page.evaluate(() => window.__dw.frames);
   await page.waitForFunction((t) => window.__dw.frames >= t, f0 + n, { timeout: 60000 });
 };
+const replayState = (page) => page.evaluate(() => {
+  const g = window.__dw;
+  return { mode: g.mode, time: g.race.time, t: g.replayT, playing: g.replayPlaying, bar: !!document.querySelector('.replay:not(.hidden)'), shot: g.director?.label ?? '' };
+});
 
 try {
   // ---------- 1. boot, first frame, one click to racing ----------
@@ -246,6 +253,33 @@ try {
   const ph3 = await photoState();
   check('Escape leaves photo mode and the race goes on', ph2.mode === 'race' && !ph2.panel && !ph2.dof && ph3.time > ph2.time, { mode: ph2.mode, panel: ph2.panel, time: [ph2.time, ph3.time] });
 
+  // ---------- 4c. instant replay from the pause menu ----------
+  await page.keyboard.press('Escape');
+  await waitFrames(page, 1);
+  await page.getByRole('button', { name: 'Watch replay' }).click();
+  await waitFrames(page, 2);
+  const r0 = await replayState(page);
+  await waitFrames(page, 3);
+  const r1 = await replayState(page);
+  await page.screenshot({ path: path.join(out, '3c-replay.png') });
+  check('Watch replay plays the race back while the race waits', r0.mode === 'replay' && r0.bar && r1.t > r0.t && r1.time === r0.time,
+    { mode: r0.mode, bar: r0.bar, shot: r1.shot, replayT: [+r0.t.toFixed(2), +r1.t.toFixed(2)], raceT: [r0.time, r1.time] });
+  // back to the grid and playing: the short tape plays out in a few software-rendered frames, and
+  // at the end Space starts it again instead of pausing
+  await page.evaluate(() => { const g = window.__dw; g.replaySeek(g.replayStart); g.replayPlaying = true; });
+  await page.keyboard.press('Space');
+  await waitFrames(page, 2);
+  const r2 = await replayState(page);
+  await waitFrames(page, 2);
+  const r3 = await replayState(page);
+  check('Space pauses the replay', !r2.playing && r3.t === r2.t, { playing: r2.playing, replayT: [r2.t, r3.t] });
+  await page.keyboard.press('Escape');
+  await waitFrames(page, 2);
+  const r4 = await replayState(page);
+  check('Escape leaves the replay for the pause menu; the race clock is unchanged', r4.mode === 'paused' && !r4.bar && r4.time === r0.time, { mode: r4.mode, bar: r4.bar, raceT: [r0.time, r4.time] });
+  await page.keyboard.press('Escape');
+  await waitFrames(page, 1);
+
   // ---------- 5. hidden tab, resize ----------
   const hidden = await page.evaluate(async () => {
     const g = window.__dw;
@@ -286,6 +320,21 @@ try {
     const fin = await ap.evaluate(() => { const r = window.__dw.race; return { timeS: +(r.player.finishMs / 1000).toFixed(2), position: r.player.position }; });
     check('the autopilot finishes a race', !!last?.finished, { wallS: Math.round((Date.now() - t0) / 1000), ...fin });
     check('the results sheet appears', sheet);
+    if (sheet) {
+      await ap.getByRole('button', { name: 'Replay', exact: true }).click();
+      await waitFrames(ap, 2);
+      const a0 = await replayState(ap);
+      await waitFrames(ap, 3);
+      const a1 = await replayState(ap);
+      await ap.screenshot({ path: path.join(out, '4b-replay.png') });
+      await ap.keyboard.press('Escape');
+      await waitFrames(ap, 2);
+      const a2 = await replayState(ap);
+      const back = await ap.evaluate(() => [...document.querySelectorAll('.overlay')].some((o) => !o.classList.contains('hidden') && o.querySelector('.medals')));
+      // from the grid (t < 0 at first; software rendering takes a few seconds a frame)
+      check('the results Replay plays from the grid, and Escape returns to the results', a0.mode === 'replay' && a0.t < 10 && a1.t > a0.t && a2.mode === 'results' && back,
+        { mode: [a0.mode, a2.mode], shot: a1.shot, replayT: [+a0.t.toFixed(2), +a1.t.toFixed(2)], sheet: back });
+    }
     await ap.context().close();
   }
 

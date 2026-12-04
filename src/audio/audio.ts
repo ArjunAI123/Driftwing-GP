@@ -6,6 +6,13 @@
 
 import * as THREE from 'three';
 import type { Vehicle } from '../car/physics';
+
+/** What the sound needs from a car: a physics car, or a car in a replay. */
+export type AudibleCar = Pick<Vehicle, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'speed' | 'rpm' | 'throttle' | 'frozen' | 'def' | 'wetness' | 'surface'> & {
+  glideGate: unknown;
+  events: Pick<Vehicle['events'], 'shift' | 'backfire' | 'scrape'>;
+  wheels: Pick<Vehicle['wheels'][number], 'contact' | 'surface' | 'slip'>[];
+};
 import type { CarDef } from '../car/carDefs';
 import type { RaceEvent } from '../game/race';
 import { clamp, smoothstep } from '../core/math';
@@ -247,7 +254,7 @@ export class AudioEngine {
   private noiseBuf!: AudioBuffer;
   private player: EngineVoice | null = null;
   private playerDef: CarDef | null = null;
-  private rivals: { voice: EngineVoice; def: CarDef; pan: StereoPannerNode; car: Vehicle | null }[] = [];
+  private rivals: { voice: EngineVoice; def: CarDef; pan: StereoPannerNode; car: AudibleCar | null }[] = [];
   private wind!: NoiseBed;
   private tyre!: NoiseBed;
   private tyreTone!: NoiseBed;
@@ -357,7 +364,7 @@ export class AudioEngine {
   }
 
   /** Engines of the nearest rivals (two voices, reassigned as cars come and go). */
-  private rivalVoice(slot: number, car: Vehicle) {
+  private rivalVoice(slot: number, car: AudibleCar) {
     const ctx = this.ctx!;
     let r = this.rivals[slot];
     if (r && r.def !== car.def) { r.voice.stop(); r.pan.disconnect(); r = undefined!; }
@@ -372,7 +379,8 @@ export class AudioEngine {
   }
 
   /** Per frame. listener: the camera. */
-  update(dt: number, car: Vehicle, others: Vehicle[], listener: THREE.Camera, opts: { paused: boolean; rain: number; racing: boolean; coast: number }) {
+  /** opts.engine scales the followed car's engine and tyres (a replay camera far from the car). */
+  update(dt: number, car: AudibleCar, others: AudibleCar[], listener: THREE.Camera, opts: { paused: boolean; rain: number; racing: boolean; coast: number; engine?: number }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const ctx = this.ctx;
     const paused = opts.paused;
@@ -380,7 +388,7 @@ export class AudioEngine {
     const rpmFrac = car.rpm / car.def.physics.redline;
     // player engine
     if (this.player) {
-      this.engineLevel = paused ? 0 : 0.42;
+      this.engineLevel = paused ? 0 : 0.42 * (opts.engine ?? 1);
       const lifted = this.player.set(car.rpm, rpmFrac, car.frozen ? 0.15 : car.throttle, this.engineLevel, 1, dt);
       if (lifted > 0.55 && this.player.turbo) this.blowOff(lifted);
       if (car.events.shift) this.player.shiftCut(this.engineLevel);
@@ -389,7 +397,7 @@ export class AudioEngine {
     // tyres: squeal from the worst-slipping wheel, plus drift
     let slip = 0;
     for (const w of car.wheels) if (w.contact && w.surface !== 'grass' && w.surface !== 'gravel') slip = Math.max(slip, w.slip);
-    const squeal = paused ? 0 : smoothstep(0.22, 0.75, slip) * smoothstep(3, 14, speed) * (car.wetness > 0.4 ? 0.45 : 1);
+    const squeal = paused ? 0 : smoothstep(0.22, 0.75, slip) * smoothstep(3, 14, speed) * (car.wetness > 0.4 ? 0.45 : 1) * (opts.engine ?? 1);
     this.tyre.set(squeal * 0.22, 1000 + slip * 500 + Math.sin(ctx.currentTime * 7) * 60);
     this.tyreTone.set(squeal * 0.1, 2100 + slip * 700);
     // wind and glide whoosh

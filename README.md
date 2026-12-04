@@ -24,7 +24,10 @@ Open the built game (`dist/index.html` served by any static web server), click *
 | Restart the event | Enter | View / Select |
 | Change camera | C | Y / triangle |
 | Pause | Esc or P | Menu / Start |
+| Photo mode | F | |
 | Hide the HUD | H | |
+
+**Replays.** Pick **Replay** on the results, or **Watch replay** in the pause menu for the last 20 seconds. Space plays or pauses, ← and → skip 5 s, ↑ and ↓ change the speed, Tab follows the next car, C changes the camera, F takes a photo, H hides the bar and Esc leaves. On a controller: A plays or pauses, the bumpers skip, the triggers change the speed, X follows the next car and B leaves.
 
 ## Develop
 

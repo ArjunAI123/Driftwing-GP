@@ -4,6 +4,13 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Replay
+- The whole race is recorded, every car, 20 times a second. **Replay** on the results plays it from the grid; **Watch replay** in the pause menu shows the last 20 seconds while the race waits.
+- **TV director:** it cuts between trackside cameras (planned so a tree, a flag or a hill never hides the car), chase, lead, helicopter, fly-around and onboard shots, and never misses a glide. You can also pick one kind of camera.
+- Trackside shots zoom like a real camera operator's, with a long lens's shallow focus.
+- Controls: play and pause, skip 5 s, scrub the timeline (glides, laps and the finish are marked), speeds from ¼× to 4×, and follow any car. A controller works too.
+- The engines play back at normal speed; other speeds are silent. Photo mode works from a replay.
+
 ### Photo mode
 - **F**, or Photo mode in the pause menu or on the results, freezes the race and hands you the camera.
 - Controls: drag to swing around, right-drag to look around, the wheel to go closer, WASD and Q/E to move. A controller works too. The camera stays above the ground, outside the car and within 40 m of it.
@@ -50,9 +57,9 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
   - the build is over its size budgets.
 - `scripts/playtest.mjs` plays the build offline in a muted headless browser. It checks:
   - first frame, Drive, respawn, restart and pause;
-  - photo mode and window resizing;
+  - photo mode, the replay and window resizing;
   - that no pop-ups open and no requests leave the machine.
-- 43 unit tests.
+- 60 unit tests.
 
 ## 3 December 2026
 

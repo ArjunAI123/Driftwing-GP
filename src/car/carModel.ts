@@ -32,6 +32,8 @@ export interface CarVisual {
   wingTipL: THREE.Object3D;
   wingTipR: THREE.Object3D;
   exhaustPos: THREE.Vector3[];
+  /** the right-hand wing mirror's outer edge (car space; mirror x for the left one), if it has mirrors */
+  mirrorPos: THREE.Vector3 | null;
   /** soft dark patch under the car that grounds it (fades as the car leaves the ground) */
   contact: THREE.Mesh;
   setSetup(setup: CarSetup, number?: number): void;
@@ -618,9 +620,11 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   }
 
   // mirrors
+  let mirrorPos: THREE.Vector3 | null = null;
   if (win) {
     const mu = win.cabStart + (win.frontFull - win.cabStart) * 0.55;
     const ms = sampleAt(mu);
+    mirrorPos = new THREE.Vector3(ms[6] * HW + 0.15, ms[3] + 0.09, zOf(mu));
     for (const s of [-1, 1]) {
       const m = new THREE.BoxGeometry(0.16, 0.08, 0.1);
       m.translate(s * (ms[6] * HW + 0.07), ms[3] + 0.09, zOf(mu));
@@ -771,7 +775,7 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
 
   const visual: CarVisual = {
     def, root, body, wheels, wingL: wl.pivot, wingR: wr.pivot, paint, headMat, tailMat, wingGlow,
-    headLightPos, tailLightPos, wingTipL: wl.tip, wingTipR: wr.tip, exhaustPos, contact,
+    headLightPos, tailLightPos, wingTipL: wl.tip, wingTipR: wr.tip, exhaustPos, mirrorPos, contact,
     setSetup(s: CarSetup, num = number) {
       const g = liveryCanvas.getContext('2d')!;
       paintLivery(g, liveryCanvas.width, liveryCanvas.height, s, num, intakeU);

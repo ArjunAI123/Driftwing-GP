@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Vehicle } from '../car/physics';
 import type { CarVisual } from '../car/carModel';
 import { lerp, wrapAngle } from '../core/math';
+import { FLAG, type CarSample } from './replay';
 
 export class CarView {
   private prev = new Float64Array(6);
@@ -12,6 +13,8 @@ export class CarView {
   root: THREE.Group;
   /** headlight beam for the player's car at dusk and night */
   beam: THREE.SpotLight | null = null;
+  /** wheel angles while a replay drives the model */
+  private spin = [0, 0, 0, 0];
 
   constructor(public vis: CarVisual, public car: Vehicle) {
     this.root = vis.root;
@@ -57,17 +60,42 @@ export class CarView {
       wv.pivot.position.y = wv.radius + ws.compress;
     }
     v.setDeploy(car.wingDeploy);
-    // contact shadow: stays on the ground under the car and fades as it leaves it
     let gy = 0;
     for (const w of car.wheels) gy += w.groundY;
-    const above = Math.max(0, r.position.y - gy / car.wheels.length);
+    this.shadow(r.position.y - gy / car.wheels.length);
+    const braking = car.brake > 0.1 || car.handbrake;
+    v.setLights(lights, braking);
+    if (this.beam) this.beam.intensity = lights * 60;
+  }
+
+  /** Replays: pose the model from a recorded sample instead of the physics car. */
+  pose(s: CarSample, lights: number, playDt: number) {
+    const r = this.root, v = this.vis;
+    r.position.set(s.x, s.y, s.z);
+    r.rotation.set(-s.pitch, s.heading, s.roll);
+    r.updateMatrixWorld();
+    for (let k = 0; k < 4; k++) {
+      const wv = v.wheels[k];
+      if (!wv) continue;
+      if (wv.front) wv.pivot.rotation.y = -s.steer;
+      this.spin[k] = (this.spin[k] + (k < 2 ? s.omegaF : s.omegaR) * playDt) % (Math.PI * 2);
+      wv.spin.rotation.x = this.spin[k];
+      wv.pivot.position.y = wv.radius + s.compress[k];
+    }
+    v.setDeploy(s.wing);
+    this.shadow(s.y - s.ground);
+    v.setLights(lights, (s.flags & FLAG.BRAKE) !== 0);
+    if (this.beam) this.beam.intensity = lights * 60;
+  }
+
+  /** contact shadow: stays on the ground under the car and fades as it leaves it */
+  private shadow(height: number) {
+    const v = this.vis;
+    const above = Math.max(0, height);
     const cm = v.contact.material as THREE.MeshBasicMaterial;
     cm.opacity = 0.62 * Math.max(0, 1 - above / 2.5);
     v.contact.visible = cm.opacity > 0.01;
     v.contact.position.y = 0.02 - above;
-    const braking = car.brake > 0.1 || car.handbrake;
-    v.setLights(lights, braking);
-    if (this.beam) this.beam.intensity = lights * 60;
   }
 
   dispose() {

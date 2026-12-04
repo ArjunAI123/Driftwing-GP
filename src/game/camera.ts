@@ -68,8 +68,14 @@ export class CameraRig {
     this.height = s.height;
     this.pos.set(root.position.x - Math.sin(this.yaw) * s.dist, root.position.y + s.height, root.position.z - Math.cos(this.yaw) * s.dist);
     this.look.set(root.position.x + Math.sin(this.yaw) * s.lookAhead, root.position.y + s.lookUp, root.position.z + Math.cos(this.yaw) * s.lookAhead);
+    // undo whatever a replay or photo mode left: a rolled up vector, a long lens
+    this.camera.up.set(0, 1, 0);
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.look);
+    if (this.camera.fov !== this.fovNow) {
+      this.camera.fov = this.fovNow;
+      this.camera.updateProjectionMatrix();
+    }
     this.impact = 0;
     this.applyShift();
   }

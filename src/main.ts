@@ -35,6 +35,12 @@ import { GaragePage } from './ui/garage';
 import { SettingsPage, keyName } from './ui/settings';
 import { PhotoPanel, defaultPhotoSettings, composePhoto, canvasBlob, downloadBlob, type PhotoSettings } from './ui/photo';
 import { CreditsPage } from './ui/credits';
+import { ReplayBar, type ReplayInfo, type ReplayState } from './ui/replay';
+import { Director, REPLAY_CAMS, type Subject } from './game/director';
+import { TvPlanner, buildBlockers, type BandLike } from './game/tvCams';
+import { FLAG, emptySample, type CarSample } from './game/replay';
+import { ReplayAudioCar } from './game/replayAudio';
+import { sweepHour, sweepWeather } from './render/tod';
 import { money } from './ui/menu';
 import { el } from './ui/dom';
 import { clamp, easeInOutSine, lerp, smoothstep } from './core/math';
@@ -46,13 +52,21 @@ const TEST = params.has('test');
 const MAX_DT = TEST && params.has('maxdt') ? Math.min(1, Math.max(0.02, Number(params.get('maxdt')) || 0.1)) : 0.1;
 const MAX_STEPS = Math.ceil(MAX_DT / DT) + 2;
 
-type Mode = 'title' | 'race' | 'paused' | 'results' | 'photo';
+type Mode = 'title' | 'race' | 'paused' | 'results' | 'photo' | 'replay';
 type PageName = 'career' | 'garage' | 'settings' | 'credits';
 
 /** Relative GPU cost of each preset against High, to read a benchmark taken at any preset. */
 const PRESET_COST: Record<QualityName, number> = { low: 0.42, medium: 0.7, high: 1, ultra: 1.6 };
 
 const NO_INPUT: DriveInput = { throttle: 0, brake: 0, steer: 0, handbrake: false, wing: false, analogSteer: false };
+
+/** Replay speeds (↑ ↓ step through them). */
+const REPLAY_SPEEDS = [0.25, 0.5, 1, 2, 4];
+/** The replay opens on the grid this long before the green light. */
+const REPLAY_PREROLL = 2.5;
+/** From the pause menu the replay starts this far back: an instant replay. */
+const INSTANT_REPLAY = 20;
+const ONBOARD_SHOTS = new Set(['hood', 'bumper', 'door', 'tail']);
 
 class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -77,9 +91,33 @@ class Game {
   readonly creditsPage: CreditsPage;
   readonly photoPanel: PhotoPanel;
   readonly photo: PhotoDriver;
+  readonly replayBar: ReplayBar;
+  /** trackside camera spots for replays, worked out a little each frame (one per route) */
+  private planner: TvPlanner | null = null;
+  private director: Director | null = null;
+  private replayFrom: 'results' | 'paused' = 'results';
+  private replayStart = 0;
+  replayT = 0;
+  replayPlaying = true;
+  private replaySpeedIdx = 2;
+  /** replay seconds the current frame advanced (0 when paused) */
+  private replayStep = 0;
+  /** the racer the replay follows */
+  replayCar = 0;
+  private replayCamIdx = 0;
+  private replayDof = false;
+  private replayHour = 12;
+  private replaySamples: CarSample[] = [];
+  private replayAudio: ReplayAudioCar[] = [];
+  private replayOthers: ReplayAudioCar[] = [];
+  private replaySubject: Subject | null = null;
+  private savedRaise: Float32Array | null = null;
+  private replayPadPrev: boolean[] = [];
   /** photo mode's settings (one object for the session: the panel holds it) */
   readonly photoSettings: PhotoSettings = defaultPhotoSettings();
-  private photoFrom: 'race' | 'paused' | 'results' = 'race';
+  private photoFrom: 'race' | 'paused' | 'results' | 'replay' = 'race';
+  /** the car photo mode frames: the player's, or the one a replay follows */
+  private photoView!: CarView;
   private photoBox: CarBox | null = null;
   private photoSaving = false;
   private photoBakeDue = false;
@@ -203,11 +241,13 @@ class Game {
       restart: () => this.restart(),
       menu: () => this.toTitle(),
       photo: () => this.enterPhoto(),
+      replay: () => this.enterReplay(),
     });
     this.pauseMenu = new PauseMenu(this.ui, {
       resume: () => this.resume(),
       restart: () => this.restart(),
       camera: () => { this.cycleCamera(); this.pauseMenu.setCamera(CAMERA_NAMES[this.rig.view]); },
+      replay: () => this.enterReplay(),
       photo: () => this.enterPhoto(),
       settings: () => this.openPage('settings'),
       title: () => this.toTitle(),
@@ -224,6 +264,16 @@ class Game {
       save: () => void this.savePhoto(),
       back: () => this.exitPhoto(),
       keyFor: (a) => keyName(this.save.data.settings.keys[a][0] ?? ''),
+    });
+    this.replayBar = new ReplayBar(this.ui, {
+      togglePlay: () => this.replayToggle(),
+      seek: (t) => this.replaySeek(t),
+      skip: (sec) => this.replaySeek(this.replayT + sec),
+      speed: (dir) => this.replaySpeed(dir, true),
+      camera: () => this.replayCamera(),
+      car: (dir) => this.replayFollow(dir),
+      photo: () => this.enterPhoto(),
+      exit: () => this.exitReplay(),
     });
     // the first event the Drive button starts
     this.eventId = this.pickDriveEvent();
@@ -276,6 +326,7 @@ class Game {
       this.world.dispose();
     }
     this.routeId = route;
+    this.planner = null;
     this.track = new Track(ROUTES[route]());
     this.world = new World(this.renderer, this.track, this.preset);
     this.post = new PostFX(this.renderer, this.world.scene, this.rig.camera, this.preset);
@@ -389,6 +440,7 @@ class Game {
     this.input.consume(); // drop keys pressed on the way in (Enter on a button)
     document.body.classList.toggle('racing', m === 'race');
     document.body.classList.toggle('photo-mode', m === 'photo');
+    document.body.classList.toggle('replay-mode', m === 'replay');
   }
 
   /** Title → racing: the one click a judge needs. */
@@ -497,7 +549,7 @@ class Game {
       this.rig.shift = 0;
     }
     if (this.pageFrom === 'pause' && this.mode === 'paused') {
-      this.pauseMenu.show(CAMERA_NAMES[this.rig.view]);
+      this.pauseMenu.show(CAMERA_NAMES[this.rig.view], this.canReplay());
       return;
     }
     // a new car, or "Open all events", can change what Drive starts
@@ -550,7 +602,7 @@ class Game {
     if (this.mode !== 'race') return;
     this.setMode('paused');
     if (this.race.rewinding) this.race.endRewind();
-    this.pauseMenu.show(CAMERA_NAMES[this.rig.view]);
+    this.pauseMenu.show(CAMERA_NAMES[this.rig.view], this.canReplay());
   }
 
   private resume() {
@@ -715,6 +767,24 @@ class Game {
       }
       return;
     }
+    if (this.mode === 'replay') {
+      for (const a of acts) {
+        switch (a) {
+          case 'pause': this.exitReplay(); return;
+          case 'photo': this.enterPhoto(); return;
+          case 'hud': this.replayBar.toggleClean(); break;
+          case 'camera': this.replayCamera(); break;
+          case 'handbrake': this.replayToggle(); break;
+          case 'left': this.replaySeek(this.replayT - 5); break;
+          case 'right': this.replaySeek(this.replayT + 5); break;
+          case 'throttle': this.replaySpeed(1, false); break;
+          case 'brake': this.replaySpeed(-1, false); break;
+          default: break;
+        }
+      }
+      this.replayPad();
+      return;
+    }
     if (this.mode !== 'race') {
       if (this.mode === 'paused' && !this.page && acts.includes('pause')) this.resume();
       else if ((this.mode === 'paused' || this.mode === 'results') && !this.page && acts.includes('photo')) this.enterPhoto();
@@ -735,10 +805,10 @@ class Game {
 
   // ---------- photo mode ----------
 
-  /** F, or Photo mode in the pause menu or on the results: the race stands still. */
+  /** F, or Photo mode in the pause menu, on the results or in a replay: the race stands still. */
   enterPhoto() {
     const from = this.mode;
-    if ((from !== 'race' && from !== 'paused' && from !== 'results') || this.page) return;
+    if ((from !== 'race' && from !== 'paused' && from !== 'results' && from !== 'replay') || this.page) return;
     this.photoFrom = from;
     if (this.race.rewinding) {
       this.race.endRewind();
@@ -746,20 +816,25 @@ class Game {
     }
     this.pauseMenu.hide();
     this.results.setVisible(false);
+    this.replayBar.hide();
     this.hud.hide();
+    // a replay keeps its moment: the car it follows, posed as it was, in that light
+    const replay = from === 'replay';
+    this.photoView = replay ? this.views[this.replayCar] : this.playerView;
     const s = this.photoSettings;
     this.hourBeforePhoto = this.hourOverride;
-    s.hour = (((this.hourOverride ?? this.race.hour) % 24) + 24) % 24;
+    s.hour = (((this.hourOverride ?? (replay ? this.replayHour : this.race.hour)) % 24) + 24) % 24;
     s.roll = 0;
     this.hourOverride = s.hour;
-    this.playerView.sync(1, this.world.atm.lights);
-    this.photoBox = localBox(this.playerView.root);
-    this.playerView.root.localToWorld(this.carCentre.set(0, 0.55, 0));
+    if (!replay) this.playerView.sync(1, this.world.atm.lights);
+    this.rig.camera.up.set(0, 1, 0);
+    this.photoBox = localBox(this.photoView.root);
+    this.photoView.root.localToWorld(this.carCentre.set(0, 0.55, 0));
     this.photo.begin(this.rig.camera, this.carCentre);
     s.fov = Math.round(this.photo.cam.fov);
     this.photo.cam.fov = s.fov;
     this.photo.cam.roll = 0;
-    if (s.dof) this.post.setDepthOfField(true);
+    this.post.setDepthOfField(s.dof);
     this.setMode('photo');
     this.photoPanel.show();
   }
@@ -772,11 +847,17 @@ class Game {
     this.photoBox = null;
     this.hourOverride = this.hourBeforePhoto;
     this.forceBake = true;
-    this.post.setDepthOfField(false);
+    this.post.setDepthOfField(this.photoFrom === 'replay' && this.replayDof);
     this.post.setVignette(0.5);
     this.post.state.exposure = 1;
     this.post.state.filter = 0;
     const car = this.race.player.car;
+    if (this.photoFrom === 'replay') {
+      this.setMode('replay');
+      this.replayBar.show(this.replayInfo());
+      this.syncReplayPad();
+      return;
+    }
     if (this.photoFrom === 'results') {
       this.setMode('results');
       this.results.setVisible(true);
@@ -786,7 +867,7 @@ class Game {
     this.hud.show();
     if (this.photoFrom === 'paused') {
       this.setMode('paused');
-      this.pauseMenu.show(CAMERA_NAMES[this.rig.view]);
+      this.pauseMenu.show(CAMERA_NAMES[this.rig.view], this.canReplay());
     } else {
       this.setMode('race');
       this.last = -1;
@@ -844,6 +925,288 @@ class Game {
     }
   }
 
+  // ---------- replay ----------
+
+  private canReplay() {
+    const tape = this.race.tape;
+    return !!tape && tape.duration >= 1;
+  }
+
+  /** The cars are posed from the replay tape (in a replay, or in a photo taken from one). */
+  private get replayShown() {
+    return this.mode === 'replay' || (this.mode === 'photo' && this.photoFrom === 'replay');
+  }
+
+  /** The car the camera, the shadows and the crowd's sound centre on. */
+  private get focusView() {
+    if (this.mode === 'photo') return this.photoView;
+    return this.mode === 'replay' ? this.views[this.replayCar] : this.playerView;
+  }
+
+  private makePlanner() {
+    // the checkpoint flags and the start towers block a view too
+    const box = new THREE.Box3();
+    const marks: BandLike[] = [];
+    for (const holder of this.world.road.checkpointMarkers) {
+      holder.updateMatrixWorld(true);
+      for (const part of holder.children) {
+        box.setFromObject(part);
+        const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + 0.2;
+        marks.push({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r, y0: box.min.y - 0.2, y1: box.max.y + 0.2 });
+      }
+    }
+    // and so do the wing gates' holographic walls: a camera behind one films the race through a
+    // red haze. Each wall is a strip of (bottom, top) vertex pairs along the road edge.
+    const lo = new THREE.Vector3(), hi = new THREE.Vector3();
+    for (const bar of this.world.road.gateBarriers) {
+      bar.updateMatrixWorld(true);
+      const pos = bar.geometry.getAttribute('position');
+      for (let a = 0; a + 1 < pos.count; a += 2) {
+        lo.fromBufferAttribute(pos, a).applyMatrix4(bar.matrixWorld);
+        hi.fromBufferAttribute(pos, a + 1).applyMatrix4(bar.matrixWorld);
+        marks.push({ x: lo.x, z: lo.z, r: 1.4, y0: lo.y - 0.2, y1: hi.y + 0.3 });
+      }
+    }
+    const p = new TvPlanner(this.track, buildBlockers(this.world.sceneryItems, this.world.props, marks));
+    p.prioritize(this.track.startIndex);
+    return p;
+  }
+
+  /** Replay on the results or in the pause menu: the race again, cut like television. The live
+   * race waits where it was. From the pause menu it starts 20 s back (an instant replay). */
+  enterReplay() {
+    const from = this.mode;
+    if ((from !== 'results' && from !== 'paused') || this.page || !this.canReplay()) return;
+    const race = this.race, tape = race.tape!;
+    this.replayFrom = from;
+    if (race.rewinding) race.endRewind();
+    this.savedRaise = this.track.kickRaise.slice();
+    this.results.setVisible(false);
+    this.pauseMenu.hide();
+    this.hud.hide();
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.planner ??= this.makePlanner();
+    this.director = new Director(this.track, this.planner);
+    this.director.setMode(REPLAY_CAMS[this.replayCamIdx].id);
+    this.replaySamples = race.racers.map(() => emptySample());
+    this.replayAudio = race.racers.map((r) => new ReplayAudioCar(r.car.def));
+    this.replayStart = tape.start - REPLAY_PREROLL;
+    this.replayT = from === 'paused' ? Math.max(this.replayStart, tape.end - INSTANT_REPLAY) : this.replayStart;
+    this.replayPlaying = true;
+    this.replaySpeedIdx = REPLAY_SPEEDS.indexOf(1);
+    this.replayStep = 0;
+    this.followCar(race.racers.indexOf(race.player));
+    // a long lens's shallow focus suits the trackside shots (not on Low: it costs a pass)
+    this.replayDof = this.preset.name !== 'low';
+    this.post.setDepthOfField(this.replayDof);
+    this.setMode('replay');
+    this.replayBar.show(this.replayInfo());
+    this.syncReplayPad();
+  }
+
+  /** Back to the results or the pause menu, with the live race as it was. */
+  exitReplay() {
+    if (this.mode !== 'replay') return;
+    this.replayBar.hide();
+    this.director = null;
+    this.replaySubject = null;
+    if (this.savedRaise) {
+      this.track.kickRaise.set(this.savedRaise);
+      this.savedRaise = null;
+    }
+    this.post.setDepthOfField(false);
+    this.replayDof = false;
+    const st = this.post.state;
+    st.speedBlur = 0;
+    st.aberration = 0;
+    st.filter = 0;
+    this.forceBake = true;
+    this.audio.setPlayerCar(this.race.player.car.def);
+    this.rig.camera.up.set(0, 1, 0);
+    const lights = this.world.atm.lights;
+    for (const v of this.views) {
+      v.snap();
+      v.sync(1, lights);
+    }
+    if (this.replayFrom === 'results') {
+      this.setMode('results');
+      this.results.setVisible(true);
+      return;
+    }
+    this.rig.snap(this.race.player.car, this.playerView.root);
+    this.hud.show();
+    this.setMode('paused');
+    this.pauseMenu.show(CAMERA_NAMES[this.rig.view], this.canReplay());
+  }
+
+  private replayInfo(): ReplayInfo {
+    const race = this.race;
+    return {
+      event: `${race.def.name} · ${this.track.def.name}`,
+      start: this.replayStart,
+      end: race.tape?.end ?? 0,
+      markers: this.replayMarkers(this.replayCar),
+    };
+  }
+
+  /** The timeline's marks for racer k: glides, laps and the finish. */
+  private replayMarkers(k: number): ReplayInfo['markers'] {
+    const tape = this.race.tape;
+    if (!tape) return [];
+    const out: ReplayInfo['markers'] = tape.flagStarts(k, FLAG.GLIDE).map((t) => ({ t, kind: 'glide' as const }));
+    const finish = tape.flagStarts(k, FLAG.FINISHED)[0];
+    if (this.track.closed) {
+      for (const t of tape.lineCrossings(k, this.track.n)) {
+        // the grid sits just behind the line, and the last crossing is the finish
+        if (t > 5 && (finish === undefined || Math.abs(t - finish) > 2)) out.push({ t, kind: 'lap' });
+      }
+    }
+    if (finish !== undefined) out.push({ t: finish, kind: 'finish' });
+    return out;
+  }
+
+  /** Follow racer k: the camera, the lower third, the engine heard up close. */
+  private followCar(k: number) {
+    const race = this.race;
+    this.replayCar = k;
+    const def = race.racers[k].car.def;
+    const view = this.views[k];
+    this.replaySubject = { sample: this.replaySamples[k], root: view.root, length: def.length, width: def.width, mirror: view.vis.mirrorPos };
+    this.replayOthers = this.replayAudio.filter((_, i) => i !== k);
+    this.audio.setPlayerCar(def);
+    this.director?.cut();
+  }
+
+  private replayFollow(dir: 1 | -1) {
+    if (this.mode !== 'replay') return;
+    const n = this.race.racers.length;
+    if (n < 2) return;
+    this.followCar((this.replayCar + dir + n) % n);
+    this.replayBar.setMarkers(this.replayMarkers(this.replayCar));
+    this.replayBar.wake();
+  }
+
+  private replayToggle() {
+    if (this.mode !== 'replay') return;
+    // at the end, Play starts again from the grid
+    if (!this.replayPlaying && this.replayT >= (this.race.tape?.end ?? 0) - 1e-3) this.replaySeek(this.replayStart);
+    this.replayPlaying = !this.replayPlaying;
+    this.replayBar.wake();
+  }
+
+  replaySeek(t: number) {
+    if (this.mode !== 'replay') return;
+    const to = clamp(t, this.replayStart, this.race.tape?.end ?? 0);
+    if (Math.abs(to - this.replayT) > 0.25) this.director?.seek();
+    this.replayT = to;
+    this.replayBar.wake();
+  }
+
+  /** ↑ ↓ clamp at the slowest and fastest; the bar's button goes round. */
+  private replaySpeed(dir: 1 | -1, wrap: boolean) {
+    if (this.mode !== 'replay') return;
+    const n = REPLAY_SPEEDS.length, i = this.replaySpeedIdx + dir;
+    this.replaySpeedIdx = wrap ? (i + n) % n : clamp(i, 0, n - 1);
+    this.replayBar.wake();
+  }
+
+  private replayCamera() {
+    if (this.mode !== 'replay' || !this.director) return;
+    this.replayCamIdx = (this.replayCamIdx + 1) % REPLAY_CAMS.length;
+    this.director.setMode(REPLAY_CAMS[this.replayCamIdx].id);
+    this.replayBar.wake();
+  }
+
+  /** A controller in a replay: A play, B leave, X next car, LB RB or the d-pad skip, LT RT speed.
+   * (Y changes the camera, Start leaves and d-pad down takes a photo, as in a race.) */
+  private readonly replayPadMap: [number, () => void][] = [
+    [0, () => this.replayToggle()],
+    [1, () => this.exitReplay()],
+    [2, () => this.replayFollow(1)],
+    [4, () => this.replaySeek(this.replayT - 5)],
+    [5, () => this.replaySeek(this.replayT + 5)],
+    [14, () => this.replaySeek(this.replayT - 5)],
+    [15, () => this.replaySeek(this.replayT + 5)],
+    [6, () => this.replaySpeed(-1, false)],
+    [7, () => this.replaySpeed(1, false)],
+  ];
+
+  private padDown(p: Gamepad, i: number) {
+    const b = p.buttons[i];
+    return !!b && (b.pressed || b.value > 0.5);
+  }
+
+  private replayPad() {
+    const p = this.input.gamepad();
+    if (!p) return;
+    for (const [i, act] of this.replayPadMap) {
+      const down = this.padDown(p, i);
+      const pressed = down && !this.replayPadPrev[i];
+      this.replayPadPrev[i] = down;
+      if (pressed) {
+        act();
+        if (this.mode !== 'replay') return;
+        this.replayBar.wake();
+      }
+    }
+  }
+
+  /** Buttons already held (the one that opened the replay or closed photo mode) don't count. */
+  private syncReplayPad() {
+    const p = this.input.gamepad();
+    this.replayPadPrev = [];
+    if (p) for (let i = 0; i < p.buttons.length; i++) this.replayPadPrev[i] = this.padDown(p, i);
+  }
+
+  /** Move the replay on; returns the replay seconds this frame covered. */
+  private advanceReplay(dt: number) {
+    if (!this.replayPlaying) return 0;
+    const end = this.race.tape?.end ?? 0;
+    let step = dt * REPLAY_SPEEDS[this.replaySpeedIdx];
+    if (this.replayT + step >= end) {
+      step = Math.max(0, end - this.replayT);
+      this.replayPlaying = false;
+    }
+    this.replayT += step;
+    return step;
+  }
+
+  private poseReplay(playDt: number, lights: number) {
+    const tape = this.race.tape;
+    if (!tape) return;
+    for (let k = 0; k < this.views.length; k++) this.views[k].pose(tape.sample(k, this.replayT, this.replaySamples[k]), lights, playDt);
+  }
+
+  private replayState(): ReplayState {
+    const race = this.race, k = this.replayCar, r = race.racers[k], s = this.replaySamples[k];
+    const kmh = this.hud.units === 'kmh';
+    return {
+      t: this.replayT,
+      playing: this.replayPlaying,
+      speed: REPLAY_SPEEDS[this.replaySpeedIdx],
+      camera: REPLAY_CAMS[this.replayCamIdx].name,
+      shot: this.director?.mode === 'tv' ? this.director.label : '',
+      driver: r.name,
+      car: r.car.def.name,
+      colour: r.colour,
+      position: Math.max(1, Math.round(s.position)),
+      total: race.racers.length,
+      speedText: `${Math.round(s.speed * (kmh ? 3.6 : 2.23694))} ${kmh ? 'km/h' : 'mph'}`,
+    };
+  }
+
+  /** The followed car is heard up close on board, and fainter from a trackside camera far
+   * away; the others pass the camera. Slow motion and fast forward keep only the ambience. */
+  private replaySound(dt: number) {
+    const k = this.replayCar, cars = this.replayAudio, atm = this.world.atm;
+    for (let i = 0; i < cars.length; i++) cars[i].fill(this.replaySamples[i], atm.wetness, this.replayStep, this.replayT);
+    const cam = this.rig.camera;
+    const d = cam.position.distanceTo(this.views[k].root.position);
+    const engine = ONBOARD_SHOTS.has(this.director?.shotKind ?? '') ? 1 : clamp((14 / Math.max(14, d)) ** 0.6, 0.18, 1);
+    const normal = this.replayPlaying && REPLAY_SPEEDS[this.replaySpeedIdx] === 1;
+    this.audio.update(dt, cars[k], this.replayOthers, cam, { paused: !normal, rain: atm.rain, racing: true, coast: 0.6, engine });
+  }
+
   private stepRace(dt: number) {
     const race = this.race;
     const rewind = this.mode === 'race' && (this.input.held('rewind') || this.input.padRewindHeld()) && race.state === 'racing';
@@ -885,9 +1248,11 @@ class Game {
     const car = race.player.car;
     const root = this.playerView.root;
     const cam = this.rig.camera;
-    if (this.mode === 'photo') {
+    if (this.mode === 'replay' && this.director && this.replaySubject) {
+      this.director.update(cam, this.replaySubject, this.replayT, this.replayStep, dt);
+    } else if (this.mode === 'photo') {
       const t = this.track;
-      this.playerView.root.localToWorld(this.carCentre.set(0, 0.55, 0));
+      this.photoView.root.localToWorld(this.carCentre.set(0, 0.55, 0));
       this.photo.cam.apply(cam, this.carCentre, (x, z) => Math.max(0, t.terrainHeight(x, z)), this.photoBox ?? undefined);
     } else if (this.freeCam) {
       cam.position.copy(this.freeCam.pos);
@@ -938,6 +1303,19 @@ class Game {
       }
       return;
     }
+    if (this.mode === 'replay' && this.director) {
+      const d = this.director, sm = this.replaySamples[this.replayCar];
+      if (this.replayDof) {
+        // a long lens (a narrow view) gives the shallow focus of television's trackside cameras
+        const f = d.focusDistance, tele = 1 - smoothstep(10, 40, this.rig.camera.fov);
+        this.post.setFocus(f, Math.max(0.6, f * (0.9 - 0.55 * d.bokeh)), d.bokeh * (1 + tele * 4));
+      }
+      const blur = s.motionBlur && this.replayPlaying ? d.motion * smoothstep(30, 85, sm.speed) * 0.55 : 0;
+      st.speedBlur = lerp(st.speedBlur, blur, 0.1);
+      st.aberration = lerp(st.aberration, 0, 0.08);
+      st.filter = 0;
+      return;
+    }
     const racing = this.mode === 'race' || this.mode === 'results';
     const blur = racing && s.motionBlur ? smoothstep(30, 85, car.speed) * 0.45 + (car.boost > 0 ? 0.25 : 0) + (car.glideGate ? 0.2 : 0) : 0;
     st.speedBlur = lerp(st.speedBlur, Math.min(1, blur), 0.1);
@@ -954,8 +1332,11 @@ class Game {
     const frameMs = dt * 1000;
     dt = Math.min(dt, MAX_DT);
     this.clock += dt;
-    if (this.mode !== 'photo') this.worldClock += dt;
     this.handleActions();
+    // a replay's world (waves, lighthouse, windmills) runs at the replay's speed, and stops with it
+    this.replayStep = this.mode === 'replay' ? this.advanceReplay(dt) : 0;
+    if (this.mode === 'replay') this.worldClock += this.replayStep;
+    else if (this.mode !== 'photo') this.worldClock += dt;
     if (this.mode === 'photo') {
       const pad = this.photo.update(dt);
       if (pad.back) this.exitPhoto();
@@ -976,6 +1357,8 @@ class Game {
       this.results.show(this.resultData());
       this.resultsTimer = 0;
       this.unfinished = race.racers.filter((r) => !r.finished).length;
+      // the replay's camera spots get worked out while the results are read
+      this.planner ??= this.makePlanner();
     }
     if (this.mode === 'results') {
       // rivals keep racing behind the sheet; their times fill in as they finish
@@ -986,26 +1369,38 @@ class Game {
         if (unfinished !== this.unfinished) { this.unfinished = unfinished; this.results.updateRows(this.resultData().rows); }
       }
     }
+    if (this.planner && !this.planner.done && (this.mode === 'results' || this.mode === 'paused' || this.mode === 'replay')) {
+      if (this.mode === 'replay') this.planner.prioritize(this.replaySamples[this.replayCar].index);
+      this.planner.work(this.mode === 'replay' ? 2 : 1.5);
+    }
     const alpha = this.mode === 'race' || this.mode === 'results' ? clamp(this.acc / DT, 0, 1) : 1;
-    // sky: the race's sweep position drives the time of day
-    this.world.setTime(this.hourOverride ?? race.hour, race.weather, race.def.sweep);
+    // sky: the race's sweep position drives the time of day (in a replay, as it was then)
+    const replay = this.replayShown;
+    if (replay && race.tape) {
+      const sweep = race.def.sweep, p = race.tape.progressAt(this.replayT);
+      this.replayHour = sweepHour(sweep, p);
+      this.world.setTime(this.hourOverride ?? this.replayHour, sweepWeather(sweep, p), sweep);
+      race.tape.raiseAt(this.replayT, this.track.kickRaise);
+    } else this.world.setTime(this.hourOverride ?? race.hour, race.weather, race.def.sweep);
     const lights = this.world.atm.lights;
-    for (const v of this.views) v.sync(alpha, lights);
+    if (replay) this.poseReplay(this.replayStep, lights);
+    else for (const v of this.views) v.sync(alpha, lights);
     if (this.showroom) {
       // the garage turntable
       this.playerView.root.rotation.y += this.clock * 0.32;
       this.playerView.root.updateMatrixWorld();
     }
     this.ghost?.update(race.state === 'countdown' ? 0 : race.time + (race.rewinding ? 0 : alpha * DT));
-    if (this.ghost && (this.showroom || this.mode === 'photo')) this.ghost.vis.root.visible = false;
+    if (this.ghost && (this.showroom || this.mode === 'photo' || replay)) this.ghost.vis.root.visible = false;
     this.updateCamera(dt);
-    this.focus.copy(this.playerView.root.position);
+    this.focus.copy(this.focusView.root.position);
     this.world.update(this.worldClock, this.rig.camera, this.focus, this.forceBake);
     this.forceBake = false;
     this.updateEffects();
     const live = this.mode === 'race' || this.mode === 'results';
     const still = this.mode === 'paused' || this.mode === 'photo';
-    if (live || still) this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, coast: 0.6 });
+    if (this.mode === 'replay') this.replaySound(dt);
+    else if (live || still) this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, coast: 0.6 });
     else this.audio.idle();
     this.audio.setScene({
       music: this.mode === 'title' ? 'title' : this.mode === 'results' || (this.mode === 'photo' && this.photoFrom === 'results') ? 'results' : 'race',
@@ -1013,7 +1408,8 @@ class Game {
       place: this.track.def.theme === 'harbour' ? 'harbour' : 'coast',
       rain: this.world.atm.rain,
       crowd: this.crowdNear(),
-      gliding: this.mode === 'race' && !!race.player.car.glideGate,
+      gliding: (this.mode === 'race' && !!race.player.car.glideGate)
+        || (this.mode === 'replay' && this.replayPlaying && (this.replaySamples[this.replayCar].flags & FLAG.GLIDE) !== 0),
       paused: still,
     });
     this.post.update(this.world.atm);
@@ -1023,12 +1419,13 @@ class Game {
       const rpm = car.rpm / car.def.physics.redline;
       this.hud.update(dt, race, rpm, rpm > 0.93);
     }
+    if (this.mode === 'replay') this.replayBar.update(dt, this.replayState());
     // frame rate and dynamic resolution
     this.frames++;
     this.fpsAcc += frameMs;
     this.fpsFrames++;
     if (this.fpsAcc >= 500) { this.fps = (this.fpsFrames * 1000) / this.fpsAcc; this.fpsAcc = 0; this.fpsFrames = 0; }
-    if (this.mode === 'race' && this.dyn.sample(frameMs, dt)) this.resize();
+    if ((this.mode === 'race' || this.mode === 'replay') && this.dyn.sample(frameMs, dt)) this.resize();
   };
 
   /** 1 near the start or finish line, fading to 0 by 160 m: the crowd's ambience. */
@@ -1050,6 +1447,7 @@ class Game {
   applyPreset(p: QualityPreset) {
     this.preset = p;
     this.world.applyPreset(p);
+    this.planner = null; // the trees may stand elsewhere now
     this.post.build(p);
     this.dyn.reset(p);
     this.rig.camera.far = p.far;

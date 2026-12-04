@@ -353,3 +353,46 @@ kbd { font-family: var(--cond); font-weight: 700; font-size: 0.95em; padding: 0.
 .photo.clean .photo-keys { right: calc(30 * var(--u)); opacity: .75; }
 body.photo-mode #app > canvas { cursor: grab; }
 body.photo-mode.dragging #app > canvas { cursor: grabbing; }
+
+/* ---------- replay ---------- */
+.replay { position: fixed; inset: 0; z-index: 26; pointer-events: none; font-family: var(--cond); }
+.replay > * { pointer-events: auto; }
+.replay-tag { position: absolute; top: calc(24 * var(--u)); left: calc(28 * var(--u)); display: flex; align-items: baseline; gap: calc(14 * var(--u)); pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, .55); }
+.replay-live { font-weight: 800; font-style: italic; font-size: calc(30 * var(--u)); letter-spacing: 0.06em; text-transform: uppercase; padding: calc(2 * var(--u)) calc(12 * var(--u)); background: var(--amber); color: var(--ink); transform: skewX(-10deg); text-shadow: none; }
+.replay-live::before { content: ''; display: inline-block; width: .32em; height: .32em; margin-right: .4em; border-radius: 50%; background: var(--red); vertical-align: .18em; animation: blink 1.4s steps(1) infinite; }
+.replay-shot { font-weight: 700; font-style: italic; font-size: calc(22 * var(--u)); letter-spacing: 0.06em; text-transform: uppercase; }
+.replay-event { font-weight: 600; font-size: calc(15 * var(--u)); letter-spacing: 0.16em; text-transform: uppercase; color: var(--paper-dim); }
+.replay-third { position: absolute; left: calc(28 * var(--u)); bottom: calc(128 * var(--u)); display: flex; align-items: stretch; transform: skewX(-8deg); pointer-events: none; transition: bottom .35s ease; }
+.replay-third > * { transform: skewX(8deg); }
+.replay-pos { display: grid; place-items: center; min-width: calc(64 * var(--u)); padding: 0 calc(10 * var(--u)); background: var(--amber); color: var(--ink); font-weight: 800; font-style: italic; font-size: calc(34 * var(--u)); transform: none; }
+.replay-who { padding: calc(6 * var(--u)) calc(18 * var(--u)) calc(7 * var(--u)); background: rgba(10, 12, 18, .78); border: 1px solid var(--glass-edge); border-left: none; transform: none; }
+.replay-name { font-weight: 800; font-style: italic; font-size: calc(26 * var(--u)); line-height: 1.05; text-transform: uppercase; letter-spacing: 0.02em; }
+.replay-name .dot { display: inline-block; width: .42em; height: .42em; border-radius: 50%; margin-right: .4em; vertical-align: .12em; }
+.replay-car { font-weight: 600; font-size: calc(15 * var(--u)); letter-spacing: 0.12em; text-transform: uppercase; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.replay-bar { position: absolute; left: calc(28 * var(--u)); right: calc(28 * var(--u)); bottom: calc(24 * var(--u)); padding: calc(10 * var(--u)) calc(14 * var(--u)) calc(8 * var(--u)); background: rgba(10, 12, 18, .74); border: 1px solid var(--glass-edge); border-radius: calc(5 * var(--u)); backdrop-filter: blur(8px); transition: opacity .45s ease, transform .45s ease; }
+.replay-line { display: flex; align-items: center; gap: calc(14 * var(--u)); }
+.replay-group { display: flex; gap: calc(6 * var(--u)); flex: none; }
+.rbtn { font-family: var(--cond); font-weight: 700; font-style: italic; text-transform: uppercase; letter-spacing: 0.04em; font-size: calc(17 * var(--u)); min-width: calc(46 * var(--u)); padding: calc(6 * var(--u)) calc(11 * var(--u)); background: rgba(255, 255, 255, .06); border: 1px solid var(--glass-edge); border-radius: calc(3 * var(--u)); cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
+.rbtn:hover, .rbtn:focus-visible { background: rgba(255, 176, 32, .18); border-color: var(--amber); outline: none; }
+.rbtn-play { min-width: calc(82 * var(--u)); background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.rbtn-play:hover { background: #ffc24f; }
+.rbtn-wide { min-width: calc(128 * var(--u)); }
+.rbtn-exit:hover { background: rgba(255, 75, 62, .22); border-color: var(--red); }
+.replay-time { flex: none; min-width: calc(150 * var(--u)); text-align: center; font-weight: 700; font-style: italic; font-size: calc(18 * var(--u)); font-variant-numeric: tabular-nums; }
+.replay-track { position: relative; flex: 1; min-width: calc(120 * var(--u)); height: calc(26 * var(--u)); cursor: pointer; touch-action: none; }
+.replay-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: calc(5 * var(--u)); transform: translateY(-50%); background: rgba(255, 255, 255, .14); border-radius: 3px; }
+.replay-fill { position: absolute; left: 0; top: 50%; height: calc(5 * var(--u)); transform: translateY(-50%); background: var(--amber); border-radius: 3px; }
+.replay-thumb { position: absolute; top: 50%; width: calc(16 * var(--u)); height: calc(16 * var(--u)); margin-left: calc(-8 * var(--u)); transform: translateY(-50%); border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 3px rgba(255, 176, 32, .5), 0 2px 8px rgba(0, 0, 0, .5); }
+.replay-marks { position: absolute; inset: 0; pointer-events: none; }
+.replay-marks .mark { position: absolute; top: 18%; bottom: 18%; width: 2px; margin-left: -1px; border-radius: 1px; }
+.replay-marks .mark.glide { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.replay-marks .mark.finish { background: repeating-linear-gradient(0deg, var(--paper) 0 3px, var(--ink) 3px 6px); width: 4px; margin-left: -2px; }
+.replay-marks .mark.lap { background: rgba(244, 241, 234, .55); top: 30%; bottom: 30%; }
+.replay-keys { margin-top: calc(6 * var(--u)); font-family: var(--body); font-size: calc(13 * var(--u)); color: var(--paper-dim); display: flex; gap: calc(6 * var(--u)); align-items: center; flex-wrap: wrap; }
+.replay-keys kbd { margin-right: 0; }
+.replay.idle .replay-bar { opacity: 0; transform: translateY(calc(16 * var(--u))); pointer-events: none; }
+.replay.idle .replay-third { bottom: calc(40 * var(--u)); }
+.replay.idle { cursor: none; }
+.replay.clean .replay-bar, .replay.clean .replay-third, .replay.clean .replay-shot, .replay.clean .replay-event { display: none; }
+.replay.clean .replay-live { font-size: calc(18 * var(--u)); opacity: .8; }
+@keyframes blink { 50% { opacity: 0; } }
