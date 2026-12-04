@@ -4,7 +4,7 @@
 import './ui/style.css';
 import * as THREE from 'three';
 import { installShaderChunks } from './render/shaderChunks';
-import { SaveStore, defaultCarSetup, type CarSetup, type EventRecord, type QualityName } from './core/save';
+import { SaveStore, defaultCarSetup, type CarSetup, type EventRecord, type QualityName, type Settings } from './core/save';
 import { Input, type DriveInput } from './core/input';
 import { Track } from './world/track';
 import { ROUTES } from './world/routes';
@@ -22,11 +22,17 @@ import { CAR_BY_ID, type CarDef } from './car/carDefs';
 import { DT, type Vehicle } from './car/physics';
 import { Race, type RaceEvent } from './game/race';
 import { AIDriver } from './game/ai';
-import { EVENTS, EVENT_BY_ID, FIRST_EVENT } from './game/events';
+import { EVENTS, EVENT_BY_ID, FIRST_EVENT, isRace } from './game/events';
+import { driveEvent, nextEvent as nextOpenEvent, keepClassification, newTitles, medalCount, CHAMPION_BONUS } from './game/career';
 import { RIVAL_BY_ID, rivalCar, playerCar } from './game/roster';
 import { TitleScreen } from './ui/title';
 import { Hud } from './ui/hud';
 import { ResultsScreen, PauseMenu, type ResultData, type ResultRow } from './ui/results';
+import { CareerPage } from './ui/career';
+import { GaragePage } from './ui/garage';
+import { SettingsPage } from './ui/settings';
+import { CreditsPage } from './ui/credits';
+import { money } from './ui/menu';
 import { el } from './ui/dom';
 import { clamp, easeInOutSine, lerp, smoothstep } from './core/math';
 
@@ -38,6 +44,7 @@ const MAX_DT = TEST && params.has('maxdt') ? Math.min(1, Math.max(0.02, Number(p
 const MAX_STEPS = Math.ceil(MAX_DT / DT) + 2;
 
 type Mode = 'title' | 'race' | 'paused' | 'results';
+type PageName = 'career' | 'garage' | 'settings' | 'credits';
 
 /** Relative GPU cost of each preset against High, to read a benchmark taken at any preset. */
 const PRESET_COST: Record<QualityName, number> = { low: 0.42, medium: 0.7, high: 1, ultra: 1.6 };
@@ -61,6 +68,17 @@ class Game {
   readonly title: TitleScreen;
   readonly results: ResultsScreen;
   readonly pauseMenu: PauseMenu;
+  readonly careerPage: CareerPage;
+  readonly garagePage: GaragePage;
+  readonly settingsPage: SettingsPage;
+  readonly creditsPage: CreditsPage;
+  /** the menu page open over the title or the pause menu */
+  page: PageName | null = null;
+  private pageFrom: 'title' | 'pause' = 'title';
+  /** garage: only the player's car, framed left of the panel */
+  private showroom = false;
+  private showroomCar: string | null = null;
+  private routeNames = new Map<string, { name: string; area: string; theme: string }>();
   readonly radio: Radio;
   readonly audio = new AudioEngine();
   private others: Vehicle[] = [];
@@ -78,12 +96,14 @@ class Game {
   private resultsAt = Infinity;
   private resultsTimer = 0;
   private unfinished = 0;
-  private lastResult: { medal: number; newRecord: boolean; bestMs: number; credits: number } | null = null;
+  private lastResult: { medal: number; newRecord: boolean; bestMs: number; credits: number; title: string | null; bonus: number } | null = null;
   private blendT = 1;
   /** Photo mode and test hooks: pin the time of day, or place the camera by hand. */
   hourOverride: number | null = null;
   freeCam: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null;
   private blendPos = new THREE.Vector3();
+  private camPos = new THREE.Vector3();
+  private camLook = new THREE.Vector3();
   private blendQuat = new THREE.Quaternion();
   private blendFov = 42;
   private focus = new THREE.Vector3();
@@ -125,7 +145,42 @@ class Game {
       (who, text, secs, speaker) => { if (this.save.data.settings.subtitles) this.hud.say(who, text, secs, assetUrl('art', `portrait_${speaker}`)); },
       (id) => this.audio.playVoice(id),
     );
-    this.title = new TitleScreen(this.ui, { drive: () => this.drive() });
+    this.title = new TitleScreen(this.ui, {
+      drive: () => this.drive(),
+      career: () => this.openPage('career'),
+      garage: () => this.openPage('garage'),
+      settings: () => this.openPage('settings'),
+      credits: () => this.openPage('credits'),
+    });
+    this.careerPage = new CareerPage(this.ui, {
+      progress: () => this.save.data.progress,
+      unlockAll: () => this.save.data.settings.unlockAll,
+      start: (id) => this.startEvent(id),
+      back: () => this.closePage(),
+      carFor: (id) => {
+        const p = this.save.data.progress;
+        const c = playerCar(p.ownedCars, p.currentCar, EVENT_BY_ID[id].classes);
+        return { name: CAR_BY_ID[c.id].name, loan: c.loan };
+      },
+      route: (id) => this.routeInfo(id),
+      postcard: (route) => assetUrl('art', `postcard_${route}`),
+    });
+    this.garagePage = new GaragePage(this.ui, {
+      progress: () => this.save.data.progress,
+      setupFor: (id) => this.carSetup(id),
+      preview: (id) => { this.showroomCar = id; this.prepareRace(this.eventId); },
+      save: () => this.save.save(),
+      back: () => this.closePage(),
+    });
+    this.settingsPage = new SettingsPage(this.ui, {
+      settings: () => this.save.data.settings,
+      changed: (k) => this.settingChanged(k),
+      autoName: () => { const n = this.save.data.settings.autoPreset ?? this.gpuGuess; return n[0].toUpperCase() + n.slice(1); },
+      input: this.input,
+      resetProgress: () => this.resetProgress(),
+      back: () => this.closePage(),
+    });
+    this.creditsPage = new CreditsPage(this.ui, () => this.closePage());
     this.results = new ResultsScreen(this.ui, {
       next: () => this.nextEvent(),
       restart: () => this.restart(),
@@ -135,6 +190,7 @@ class Game {
       resume: () => this.resume(),
       restart: () => this.restart(),
       camera: () => { this.cycleCamera(); this.pauseMenu.setCamera(CAMERA_NAMES[this.rig.view]); },
+      settings: () => this.openPage('settings'),
       title: () => this.toTitle(),
     });
     // the first event the Drive button starts
@@ -142,6 +198,13 @@ class Game {
     this.loadRoute(EVENT_BY_ID[this.eventId].route);
     this.prepareRace(this.eventId);
     addEventListener('resize', () => this.resize());
+    // Esc closes a menu page (after Input has seen the key: a key being rebound stops it there)
+    addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' || e.defaultPrevented || !this.page) return;
+      e.preventDefault();
+      this.closePage();
+      this.input.consume();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         if (this.mode === 'race') this.pause();
@@ -157,9 +220,16 @@ class Game {
   private pickDriveEvent() {
     const forced = TEST ? params.get('event') : null;
     if (forced && EVENT_BY_ID[forced]) return forced;
-    const ev = this.save.data.progress.events;
-    const open = EVENTS.find((e) => (ev[e.id]?.medal ?? 0) < 1);
-    return open?.id ?? FIRST_EVENT;
+    return driveEvent(this.save.data.progress, this.save.data.settings.unlockAll);
+  }
+
+  private routeInfo(id: string) {
+    let r = this.routeNames.get(id);
+    if (!r) {
+      const def = ROUTES[id]();
+      this.routeNames.set(id, (r = { name: def.name, area: def.area, theme: def.theme }));
+    }
+    return r;
   }
 
   /** Build the world for a route (kept when the next event uses the same one). */
@@ -190,7 +260,10 @@ class Game {
     const key = `${def.id}|${setup.paint}|${setup.accent}|${setup.finish}|${setup.decal}|${setup.wheels}|${number}`;
     const list = spare.get(key);
     let view = list?.pop();
-    if (view) view.car = car;
+    if (view) {
+      view.car = car;
+      view.root.visible = true;
+    }
     else {
       view = new CarView(buildCar(def, setup, number), car);
       (view as CarView & { key?: string }).key = key;
@@ -216,8 +289,11 @@ class Game {
       const r = RIVAL_BY_ID[id];
       race.addRacer(r.id, r.short, CAR_BY_ID[rivalCar(r, def.classes)], defaultCarSetup(r.colour), r.colour, r.style, k);
     });
-    // the current car if the event allows its class, else the best one that fits
-    const carId = playerCar(p.ownedCars, CAR_BY_ID[p.currentCar] ? p.currentCar : 'albatross', def.classes).id;
+    // the current car if the event allows its class, else the best one that fits (in the
+    // garage, whichever car is on show)
+    const carId = this.showroom && this.showroomCar && CAR_BY_ID[this.showroomCar]
+      ? this.showroomCar
+      : playerCar(p.ownedCars, CAR_BY_ID[p.currentCar] ? p.currentCar : 'albatross', def.classes).id;
     const setup = this.carSetup(carId);
     const player = race.addRacer('player', p.playerName || 'You', CAR_BY_ID[carId], setup, setup.paint, null, def.rivals.length);
     player.car.assists = { tcs: s.tcs, stability: s.stability, steerSensitivity: s.steerSensitivity };
@@ -255,6 +331,7 @@ class Game {
     this.radio.reset();
     this.hud.reset();
     this.world.setTime(this.hourOverride ?? race.hour, race.weather, def.sweep);
+    if (this.showroom) for (const v of this.views) v.root.visible = v === this.playerView;
   }
 
   private setGhost(data: GhostData | null) {
@@ -283,7 +360,7 @@ class Game {
 
   /** Title → racing: the one click a judge needs. */
   drive() {
-    if (this.mode !== 'title') return;
+    if (this.mode !== 'title' || this.page) return;
     this.startAudio();
     this.title.hide();
     (document.activeElement as HTMLElement | null)?.blur();
@@ -325,19 +402,115 @@ class Game {
   }
 
   private nextEvent() {
-    const i = EVENTS.findIndex((e) => e.id === this.eventId);
-    const next = EVENTS[i + 1]?.id ?? this.eventId;
+    const next = nextOpenEvent(this.eventId, this.save.data.progress, this.save.data.settings.unlockAll) ?? this.eventId;
     this.prepareRace(next);
     this.beginRace(false);
   }
 
+  /** Career: start the chosen event straight from the menu. */
+  private startEvent(id: string) {
+    if (this.mode !== 'title' || !EVENT_BY_ID[id]) return;
+    this.page = null;
+    this.careerPage.hide();
+    this.prepareRace(id);
+    this.drive();
+  }
+
   private toTitle() {
+    this.closePage();
     this.results.hide();
     this.pauseMenu.hide();
     this.hud.hide();
     this.prepareRace(this.pickDriveEvent());
     this.setMode('title');
-    this.title.show(EVENT_BY_ID[this.eventId].name, this.save.data.progress.firstRaceDone);
+    this.showTitle();
+  }
+
+  private showTitle() {
+    const p = this.save.data.progress;
+    const stats: [string, string][] = p.firstRaceDone ? [['Credits', money(p.credits)], ['Medals', `${medalCount(p)} / ${EVENTS.length}`]] : [];
+    this.title.show(EVENT_BY_ID[this.eventId].name, stats);
+  }
+
+  // ---------- menu pages ----------
+
+  private openPage(name: PageName) {
+    if (this.page || (this.mode !== 'title' && this.mode !== 'paused')) return;
+    this.pageFrom = this.mode === 'paused' ? 'pause' : 'title';
+    if (name === 'garage' && this.pageFrom !== 'title') return;
+    this.page = name;
+    this.title.hide();
+    this.pauseMenu.hide();
+    if (name === 'career') this.careerPage.show(this.eventId);
+    else if (name === 'garage') {
+      this.showroom = true;
+      this.rig.shift = 0.2;
+      this.garagePage.show();
+    } else if (name === 'settings') this.settingsPage.show();
+    else this.creditsPage.show(assetUrl('art', 'boot'));
+  }
+
+  private closePage() {
+    const name = this.page;
+    if (!name) return;
+    this.page = null;
+    this.careerPage.hide();
+    this.garagePage.hide();
+    this.settingsPage.hide();
+    this.creditsPage.hide();
+    if (name === 'garage') {
+      this.showroom = false;
+      this.showroomCar = null;
+      this.rig.shift = 0;
+    }
+    if (this.pageFrom === 'pause' && this.mode === 'paused') {
+      this.pauseMenu.show(CAMERA_NAMES[this.rig.view]);
+      return;
+    }
+    // a new car, or "Open all events", can change what Drive starts
+    const id = this.pickDriveEvent();
+    if (name === 'garage' || id !== this.eventId) this.prepareRace(id);
+    this.showTitle();
+  }
+
+  private settingChanged(k: keyof Settings) {
+    const s = this.save.data.settings;
+    switch (k) {
+      case 'quality': {
+        const name = s.quality === 'auto' ? s.autoPreset ?? this.gpuGuess : s.quality;
+        if (name !== this.preset.name) this.applyPreset(PRESETS[name]);
+        break;
+      }
+      case 'dynamicResolution':
+        this.dyn.enabled = s.dynamicResolution && !params.get('quality');
+        if (!this.dyn.enabled) { this.dyn.reset(this.preset); this.resize(); }
+        break;
+      case 'master': case 'music': case 'sfx': case 'voice':
+        this.audio.setVolumes(s);
+        break;
+      case 'units': this.hud.units = s.units; break;
+      case 'cameraShake': this.rig.shakeScale = s.cameraShake; break;
+      case 'camera':
+        this.rig.view = clamp(s.camera | 0, 0, CAMERA_NAMES.length - 1);
+        if (this.mode === 'paused') this.rig.snap(this.race.player.car, this.playerView.root);
+        break;
+      case 'tcs': case 'stability': case 'steerSensitivity':
+        this.race.player.car.assists = { tcs: s.tcs, stability: s.stability, steerSensitivity: s.steerSensitivity };
+        break;
+      case 'keys': this.input.keys = structuredClone(s.keys); break;
+      default: break;
+    }
+    this.save.touchSettings();
+  }
+
+  /** Settings → Save → Erase: progress, cars and ghosts go; settings stay. */
+  private resetProgress() {
+    const settings = this.save.data.settings;
+    this.save.resetAll();
+    this.save.data.settings = settings;
+    this.save.data.progress.rev = 1;
+    this.save.saveNow();
+    if (this.pageFrom === 'title') this.prepareRace(this.pickDriveEvent());
   }
 
   pause() {
@@ -402,12 +575,24 @@ class Game {
     };
     prog.credits += credits;
     prog.firstRaceDone = true;
+    // races: the finishing order counts for the championship (the player's best finish)
+    let title: string | null = null, bonus = 0;
+    if (isRace(race.def.type)) {
+      const order = [...race.racers].sort((a, b) => a.position - b.position).map((r) => r.id);
+      if (keepClassification(prog.classification[this.eventId], order)) prog.classification[this.eventId] = order;
+      for (const c of newTitles(prog)) {
+        prog.champions.push(c.id);
+        bonus += CHAMPION_BONUS[c.id];
+        title ??= c.name;
+      }
+      prog.credits += bonus;
+    }
     if (newRecord && race.ghost.length > 10) {
       const carId = p.car.def.id;
       this.save.saveGhost(this.eventId, packGhost(race.ghost, p.finishMs, carId, this.carSetup(carId).paint, race.splits));
     }
     this.save.save();
-    this.lastResult = { medal, newRecord, bestMs: Math.min(prev.bestMs, valid ? p.finishMs : Infinity), credits };
+    this.lastResult = { medal, newRecord, bestMs: Math.min(prev.bestMs, valid ? p.finishMs : Infinity), credits, title, bonus };
   }
 
   private resultData(): ResultData {
@@ -420,10 +605,11 @@ class Game {
       gap: `${Math.max(0, Math.round(race.totalLength - x.progress))} m to go`,
       me: x === p,
     }));
-    const i = EVENTS.findIndex((e) => e.id === this.eventId);
+    const next = nextOpenEvent(this.eventId, this.save.data.progress, this.save.data.settings.unlockAll);
     return {
       title: race.sunsetHit ? 'The sun has set' : p.position === 1 ? 'Victory' : `P${p.position}`,
       event: `${race.def.name} · ${this.track.def.name}`,
+      note: r.title ? `${r.title} champion · ${money(r.bonus)} bonus` : undefined,
       medal: r.medal,
       newRecord: r.newRecord,
       timeMs: p.finishMs,
@@ -431,7 +617,7 @@ class Game {
       score: race.score,
       credits: r.credits,
       rows,
-      nextLabel: EVENTS[i + 1] ? 'Next event' : 'Race again',
+      nextLabel: next ? 'Next event' : 'Race again',
     };
   }
 
@@ -490,7 +676,7 @@ class Game {
   private handleActions() {
     const acts = this.input.consume();
     if (this.mode !== 'race') {
-      if (this.mode === 'paused' && acts.includes('pause')) this.resume();
+      if (this.mode === 'paused' && !this.page && acts.includes('pause')) this.resume();
       return;
     }
     for (const a of acts) {
@@ -550,6 +736,15 @@ class Game {
       cam.position.copy(this.freeCam.pos);
       cam.lookAt(this.freeCam.look);
       if (cam.fov !== this.freeCam.fov) { cam.fov = this.freeCam.fov; cam.updateProjectionMatrix(); }
+    } else if (this.mode === 'title' && this.showroom) {
+      // garage: the car turns on the spot; the camera waits on the road ahead of it
+      const t = this.track, i = car.index, p = root.position;
+      const lat = (p.x - t.x[i]) * t.rx[i] + (p.z - t.z[i]) * t.rz[i];
+      const px = p.x + t.tx[i] * 7.6 - t.rx[i] * lat * 0.5;
+      const pz = p.z + t.tz[i] * 7.6 - t.rz[i] * lat * 0.5;
+      this.camPos.set(px, Math.max(p.y + 1.3, t.terrainHeight(px, pz, i) + 0.8), pz);
+      this.camLook.set(p.x, p.y + 0.6, p.z);
+      this.rig.place(this.camPos, this.camLook, 40);
     } else if (this.mode === 'title') {
       this.rig.orbit(this.clock, root.position, 7.6, 1.4, 0.06, this.track, car.index);
     } else if (this.mode === 'results') {
@@ -613,7 +808,13 @@ class Game {
     this.world.setTime(this.hourOverride ?? race.hour, race.weather, race.def.sweep);
     const lights = this.world.atm.lights;
     for (const v of this.views) v.sync(alpha, lights);
+    if (this.showroom) {
+      // the garage turntable
+      this.playerView.root.rotation.y += this.clock * 0.32;
+      this.playerView.root.updateMatrixWorld();
+    }
     this.ghost?.update(race.state === 'countdown' ? 0 : race.time + (race.rewinding ? 0 : alpha * DT));
+    if (this.ghost && this.showroom) this.ghost.vis.root.visible = false;
     this.updateCamera(dt);
     this.focus.copy(this.playerView.root.position);
     this.world.update(this.clock, this.rig.camera, this.focus, this.forceBake);
@@ -711,7 +912,7 @@ class Game {
     this.post.render(1 / 60);
     this.benchmark();
     this.setMode('title');
-    this.title.show(EVENT_BY_ID[this.eventId].name, this.save.data.progress.firstRaceDone);
+    this.showTitle();
     const boot = document.getElementById('boot');
     if (boot) {
       boot.classList.add('gone');

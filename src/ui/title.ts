@@ -1,5 +1,5 @@
-// The title screen: logo, one big Drive button (focused, so Enter works too) and,
-// after the first race, the rest of the menu.
+// The title screen: logo, one big Drive button (focused, so Enter works too) that continues
+// the career, and the rest of the menu beside it.
 
 import { el, button, LOGO_SVG } from './dom';
 
@@ -15,6 +15,7 @@ export class TitleScreen {
   root: HTMLDivElement;
   private driveBtn: HTMLButtonElement;
   private eventLine: HTMLDivElement;
+  private stats: HTMLDivElement;
   private menu: HTMLDivElement;
 
   constructor(parent: HTMLElement, actions: TitleActions) {
@@ -26,6 +27,7 @@ export class TitleScreen {
     top.append(logo, tag);
     const main = el('div', 'title-main');
     this.eventLine = el('div', 'title-event');
+    this.stats = el('div', 'title-stats');
     this.driveBtn = button('Drive', 'btn primary btn-drive', actions.drive);
     this.menu = el('div', 'title-menu');
     const add = (label: string, fn?: () => void) => { if (fn) this.menu.append(button(label, 'btn', fn)); };
@@ -33,7 +35,7 @@ export class TitleScreen {
     add('Garage', actions.garage);
     add('Settings', actions.settings);
     add('Credits', actions.credits);
-    main.append(this.eventLine, this.driveBtn, this.menu);
+    main.append(this.eventLine, this.driveBtn, this.menu, this.stats);
     const foot = el('div', 'title-foot');
     const keys = el('div', 'keys', [
       '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: drive</span>',
@@ -51,9 +53,21 @@ export class TitleScreen {
     this.root = root;
   }
 
-  show(eventName: string, menus: boolean) {
-    this.eventLine.innerHTML = `Next: <b>${eventName}</b>`;
-    this.menu.classList.toggle('hidden', !menus);
+  /** stats: label and value pairs under the menu (credits, medals), empty on a first visit */
+  show(eventName: string, stats: [string, string][]) {
+    this.eventLine.textContent = 'Next: ';
+    const b = el('b');
+    b.textContent = eventName;
+    this.eventLine.append(b);
+    this.stats.innerHTML = '';
+    for (const [label, value] of stats) {
+      const s = el('span');
+      s.append(document.createTextNode(label));
+      const v = el('b');
+      v.textContent = value;
+      s.append(v);
+      this.stats.append(s);
+    }
     this.root.classList.remove('hidden');
     this.driveBtn.focus({ preventScroll: true });
   }

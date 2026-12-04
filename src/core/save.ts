@@ -17,7 +17,6 @@ export interface Settings {
   steerSensitivity: number;
   tcs: boolean;
   stability: boolean;
-  brakingLine: boolean;
   difficulty: 'easy' | 'normal' | 'hard';
   camera: number;
   units: 'kmh' | 'mph';
@@ -25,6 +24,8 @@ export interface Settings {
   subtitles: boolean;
   motionBlur: boolean;
   cameraShake: number;
+  /** every championship open from the start (for a quick look at the whole season) */
+  unlockAll: boolean;
   updatedAt: number;
 }
 
@@ -53,8 +54,10 @@ export interface Progress {
   currentCar: string;
   cars: Record<string, CarSetup>;
   events: Record<string, EventRecord>;
-  /** championship points by driver id, recomputed from best results */
-  standings: Record<string, number>;
+  /** race events: driver ids in finishing order, from the player's best finish there */
+  classification: Record<string, string[]>;
+  /** championships won (their bonus is paid once) */
+  champions: string[];
   firstRaceDone: boolean;
   tips: Record<string, boolean>;
   rev: number;
@@ -73,9 +76,9 @@ export function defaultSettings(): Settings {
   return {
     quality: 'auto', autoPreset: null, dynamicResolution: true,
     master: 0.8, music: 0.55, sfx: 0.8, voice: 0.9,
-    steerSensitivity: 1, tcs: true, stability: true, brakingLine: false,
+    steerSensitivity: 1, tcs: true, stability: true,
     difficulty: 'normal', camera: 0, units: 'kmh', keys: structuredClone(DEFAULT_KEYS),
-    subtitles: true, motionBlur: true, cameraShake: 1, updatedAt: 0,
+    subtitles: true, motionBlur: true, cameraShake: 1, unlockAll: false, updatedAt: 0,
   };
 }
 
@@ -90,7 +93,7 @@ export function defaultCarSetup(paint = '#d9342b'): CarSetup {
 export function defaultProgress(): Progress {
   return {
     playerName: 'You', credits: 0, ownedCars: ['puffin', 'albatross'], currentCar: 'albatross',
-    cars: {}, events: {}, standings: {}, firstRaceDone: false, tips: {}, rev: 0,
+    cars: {}, events: {}, classification: {}, champions: [], firstRaceDone: false, tips: {}, rev: 0,
   };
 }
 
@@ -126,6 +129,8 @@ export function mergeSaves(stored: SaveData, current: SaveData): SaveData {
     ownedCars: [...new Set([...older.ownedCars, ...newer.ownedCars])],
     cars: { ...older.cars, ...newer.cars },
     tips: { ...older.tips, ...newer.tips },
+    classification: { ...older.classification, ...newer.classification },
+    champions: [...new Set([...(older.champions ?? []), ...(newer.champions ?? [])])],
     firstRaceDone: older.firstRaceDone || newer.firstRaceDone,
     events,
     rev: Math.max(older.rev ?? 0, newer.rev ?? 0),

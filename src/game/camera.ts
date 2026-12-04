@@ -33,6 +33,8 @@ export class CameraRig {
   shakeScale = 1;
   /** extra field of view from boosts and glides, eased */
   private fovKick = 0;
+  /** Moves the subject left by this fraction of the screen (the garage panel covers the right). */
+  shift = 0;
 
   constructor(aspect: number, far = 4200) {
     this.camera = new THREE.PerspectiveCamera(60, aspect, 0.15, far);
@@ -41,6 +43,17 @@ export class CameraRig {
   setAspect(aspect: number) {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+    this.applyShift();
+  }
+
+  /** filmOffset slides the image sideways without turning the camera. */
+  private applyShift() {
+    const cam = this.camera;
+    const want = this.shift ? this.shift * cam.getFilmWidth() * cam.aspect * 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) : 0;
+    if (Math.abs(cam.filmOffset - want) > 1e-4) {
+      cam.filmOffset = want;
+      cam.updateProjectionMatrix();
+    }
   }
 
   bump(strength: number) {
@@ -58,6 +71,7 @@ export class CameraRig {
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.look);
     this.impact = 0;
+    this.applyShift();
   }
 
   /** Follow a car. root is the car's interpolated visual transform. */
@@ -127,6 +141,16 @@ export class CameraRig {
     }
   }
 
+  /** A fixed camera (the garage turntable). */
+  place(pos: THREE.Vector3, look: THREE.Vector3, fov: number) {
+    const cam = this.camera;
+    cam.position.copy(pos);
+    cam.lookAt(look);
+    this.fovNow = fov;
+    if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    this.applyShift();
+  }
+
   /** Slow orbit around a point (title, results, waiting screens). */
   orbit(t: number, focus: THREE.Vector3, radius = 7.2, height = 1.5, speed = 0.07, track?: Track, hint = 0) {
     const a = t * speed + 2.4;
@@ -139,5 +163,6 @@ export class CameraRig {
     cam.lookAt(focus.x, focus.y + 0.75, focus.z);
     this.fovNow = 42;
     if (cam.fov !== 42) { cam.fov = 42; cam.updateProjectionMatrix(); }
+    this.applyShift();
   }
 }

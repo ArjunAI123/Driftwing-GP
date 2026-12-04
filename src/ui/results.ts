@@ -18,6 +18,8 @@ export interface ResultRow {
 export interface ResultData {
   title: string;
   event: string;
+  /** a line under the event, e.g. a championship won */
+  note?: string;
   medal: number;
   newRecord: boolean;
   timeMs: number;
@@ -55,6 +57,9 @@ export class ResultsScreen {
     h1.textContent = d.title;
     const h2 = el('h2');
     h2.textContent = d.event;
+    const note = el('div', 'champion');
+    note.textContent = d.note ?? '';
+    note.classList.toggle('hidden', !d.note);
     const medals = el('div', 'medals');
     for (let m = 1; m <= 4; m++) {
       const md = el('div', `medal ${MEDAL_CLASS[m]}${d.medal >= m ? ' on' : ''}`);
@@ -85,7 +90,7 @@ export class ResultsScreen {
     const acts = el('div', 'actions');
     const next = button(d.nextLabel, 'btn primary', this.actions.next);
     acts.append(next, button('Restart', 'btn', this.actions.restart), button('Title', 'btn', this.actions.menu));
-    s.append(h1, h2, medals, stats, table, acts);
+    s.append(h1, h2, note, medals, stats, table, acts);
     this.root.classList.remove('hidden');
     next.focus({ preventScroll: true });
   }
@@ -123,6 +128,7 @@ export interface PauseActions {
   resume: () => void;
   restart: () => void;
   camera: () => void;
+  settings: () => void;
   title: () => void;
 }
 
@@ -141,7 +147,7 @@ export class PauseMenu {
     const list = el('div', 'menu-list');
     this.first = button('Resume', 'btn primary', actions.resume);
     this.cameraBtn = button('Camera: Chase', 'btn', actions.camera);
-    list.append(this.first, button('Restart event', 'btn', actions.restart), this.cameraBtn, button('Quit to title', 'btn', actions.title));
+    list.append(this.first, button('Restart event', 'btn', actions.restart), this.cameraBtn, button('Settings', 'btn', actions.settings), button('Quit to title', 'btn', actions.title));
     sheet.append(h1, h2, list);
     this.root.append(sheet);
     parent.append(this.root);
