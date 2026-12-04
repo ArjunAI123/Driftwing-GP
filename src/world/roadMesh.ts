@@ -44,6 +44,27 @@ export function partBand(geo: THREE.BufferGeometry, m: THREE.Matrix4): GantryBan
 }
 
 /** One mesh for many static parts that share a material and shadow flags (a draw call for all). */
+/**
+ * A sheet that shows from both sides, built as a second set of faces turned the other way rather than
+ * with a two-sided material: SSAO's normal pass draws every mesh one-sided, so a two-sided material's
+ * back face would be missing there, and High would shade it with the ambient occlusion behind it.
+ */
+export function twoSided(geo: THREE.BufferGeometry) {
+  const back = geo.clone();
+  const n = back.getAttribute('normal');
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+  const idx = back.getIndex()!;
+  for (let i = 0; i < idx.count; i += 3) {
+    const b = idx.getX(i + 1);
+    idx.setX(i + 1, idx.getX(i + 2));
+    idx.setX(i + 2, b);
+  }
+  const both = mergeGeometries([geo, back])!;
+  geo.dispose();
+  back.dispose();
+  return both;
+}
+
 function mergedMesh(parts: THREE.BufferGeometry[], material: THREE.Material, name: string) {
   const mesh = new THREE.Mesh(mergeGeometries(parts)!, material);
   parts.forEach((g) => g.dispose());
@@ -469,7 +490,7 @@ export function buildRoad(track: Track): RoadBuild {
 
   // ---- checkpoint flags and start/finish towers (always outside the corridor + 4 m) ----
   const checkpointMarkers: THREE.Object3D[] = [];
-  const flagMat = new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xffb020, emissiveIntensity: 0.35, roughness: 0.6, side: THREE.DoubleSide });
+  const flagMat = new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xffb020, emissiveIntensity: 0.35, roughness: 0.6 });
   materials.push(flagMat);
   const cpList = [...track.checkpoints];
   if (!track.closed) cpList.unshift(track.startIndex);
@@ -477,7 +498,7 @@ export function buildRoad(track: Track): RoadBuild {
   // another, baked into the world like the road itself
   const poles: THREE.BufferGeometry[] = [], flags: THREE.BufferGeometry[] = [];
   const POLE_H = 4.2;
-  const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, POLE_H, 6), flagGeo = new THREE.PlaneGeometry(1.4, 1.8);
+  const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, POLE_H, 6), flagGeo = twoSided(new THREE.PlaneGeometry(1.4, 1.8));
   /** Bake a part into the world for its merged mesh, and note the band it blocks replay cameras by. */
   const part = (geo: THREE.BufferGeometry, m: THREE.Matrix4, into: THREE.BufferGeometry[], bands: GantryBand[]) => {
     into.push(geo.clone().applyMatrix4(m));

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
-import { placeAt, partBand } from '../src/world/roadMesh';
+import { placeAt, partBand, twoSided } from '../src/world/roadMesh';
 
 /** Reference: a part as a mesh of its own in a checkpoint's holder, and the band makePlanner measured
  *  from it (its world box, 0.2 m bigger all round). */
@@ -40,5 +40,37 @@ describe('checkpoint flags merged into one mesh per route', () => {
       }
     }
     expect(parts).toBe(t.checkpoints.length * 4);
+  });
+});
+
+describe('two-sided sheets (the checkpoint flags)', () => {
+  /** Each triangle's facing from its winding, and the normal its vertices carry. */
+  const faces = (g: THREE.BufferGeometry) => {
+    const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), idx = g.getIndex()!;
+    const out: { facing: THREE.Vector3; normal: THREE.Vector3 }[] = [];
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let i = 0; i < idx.count; i += 3) {
+      a.fromBufferAttribute(pos, idx.getX(i)); b.fromBufferAttribute(pos, idx.getX(i + 1)); c.fromBufferAttribute(pos, idx.getX(i + 2));
+      const facing = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
+      out.push({ facing, normal: new THREE.Vector3().fromBufferAttribute(nor, idx.getX(i)) });
+    }
+    return out;
+  };
+
+  it('keeps the front faces and adds the same faces turned the other way, lit from their own side', () => {
+    const front = faces(new THREE.PlaneGeometry(1.4, 1.8));
+    const both = faces(twoSided(new THREE.PlaneGeometry(1.4, 1.8)));
+    expect(both).toHaveLength(front.length * 2);
+    front.forEach((f, i) => {
+      expect(both[i].facing.distanceTo(f.facing)).toBeLessThan(1e-6);
+      expect(both[i + front.length].facing.distanceTo(f.facing.clone().negate())).toBeLessThan(1e-6);
+    });
+    // a one-sided material lights each face by the normal it carries: it must point the way the face does
+    for (const f of both) expect(f.normal.distanceTo(f.facing)).toBeLessThan(1e-6);
+  });
+
+  it('takes up the same space, so replay cameras see round it as before', () => {
+    const m = placeAt(12, 3.2, -40, 0.7);
+    expect(partBand(twoSided(new THREE.PlaneGeometry(1.4, 1.8)), m)).toEqual(partBand(new THREE.PlaneGeometry(1.4, 1.8), m));
   });
 });

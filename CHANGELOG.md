@@ -16,6 +16,7 @@ What changed:
 - **Sky reflections:** every second or so the game re-photographs the sky for the reflections on the cars and road. That used to happen in a single frame (a small hitch); now it's spread over the next frames and swapped in when complete. A sudden change of time of day (a restart, a replay skip) still updates at once.
 - The scene's depth is no longer copied every frame on Medium, where nothing reads it.
 - Fixed: the start lights turned red again about three seconds after GO and stayed red for the rest of the race. They go dark now, as intended.
+- Fixed: on High and Ultra, the back of each checkpoint flag showed a faint imprint of the trees behind it (the shading that darkens corners was reading the scene behind the flag). Both sides of a flag now look as they do on Medium.
 
 ### Frame-rate readout
 - **Settings → Graphics → Show frame rate** puts a small readout at the top of the screen: frames per second, the average and slowest frame time, the quality preset and the size the game is rendering at (dynamic resolution lowers it when the frame rate drops). Adding `?fps` to the address turns it on too. Off by default.
