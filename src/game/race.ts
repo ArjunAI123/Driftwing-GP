@@ -71,7 +71,8 @@ export type RaceEvent =
   | { type: 'impact'; speed: number; racer: string }
   | { type: 'overtake'; by: string; on: string }
   | { type: 'sunset' }
-  | { type: 'finalLap' };
+  | { type: 'finalLap' }
+  | { type: 'driftZone'; on: boolean; name: string };
 
 export type SkillKind = 'drift' | 'nearMiss' | 'slipstream' | 'clean' | 'air' | 'landing' | 'overtake';
 
@@ -86,9 +87,13 @@ interface Snapshot {
   score: number;
   chain: number;
   mult: number;
+  zone: number;
 }
 
 const CHAIN_TIME = 3.2;
+
+/** Drift points scored inside a route's drift zone count this many times over. */
+export const DRIFT_ZONE_MULT = 2;
 
 /** Rivals and wing gates: a rival may only start lining up for a gate when the player is
  *  further back than this (m), and gives the gate up if the player closes within RIVAL_YIELD
@@ -137,6 +142,11 @@ export class Race {
   private slipTime = 0;
   private nearMissCd = new Map<string, number>();
   private driftAccum = 0;
+  /** the drift zone the player is in, -1 for none (a Race is built per race) */
+  private zone = -1;
+  /** the zone's extra points in the drift chunk being gathered: banked with it, so a zone
+   *  multiplies the points but not the chunks, and the chain multiplier grows as it would without */
+  private zoneBonus = 0;
   private airAccum = 0;
   progress01 = 0;
   hour = 0;
@@ -498,15 +508,23 @@ export class Race {
       this.loseChain();
       this.cleanSince = this.time;
     } else if (ev.impact > 1.5) this.cleanSince = this.time;
-    // drift
+    // drift zones: announced on the way in and out
+    const zone = this.track.zoneAt[car.index];
+    if (zone !== this.zone) {
+      this.events.push({ type: 'driftZone', on: zone >= 0, name: this.track.zones[zone >= 0 ? zone : this.zone]?.name ?? '' });
+      this.zone = zone;
+    }
+    // drift: the same chunks with or without a zone, each with its zone share added once more
     if (car.drifting && speed > 12) {
       const pts = car.driftAngle * 57.3 * speed * dt * 0.9;
       this.driftAccum += pts;
-      if (this.driftAccum > 120) { this.addSkill('drift', this.driftAccum, 'Drift'); this.driftAccum = 0; }
+      if (zone >= 0) this.zoneBonus += pts * (DRIFT_ZONE_MULT - 1);
+      if (this.driftAccum > 120) { this.addSkill('drift', this.driftAccum + this.zoneBonus, 'Drift'); this.driftAccum = 0; this.zoneBonus = 0; }
       this.meter = Math.min(1, this.meter + smoothstep(0.18, 0.45, car.driftAngle) * smoothstep(12, 28, speed) * 0.2 * dt);
     } else if (this.driftAccum > 0) {
-      if (this.driftAccum > 30) this.addSkill('drift', this.driftAccum, 'Drift');
+      if (this.driftAccum > 30) this.addSkill('drift', this.driftAccum + this.zoneBonus, 'Drift');
       this.driftAccum = 0;
+      this.zoneBonus = 0;
     }
     // airtime (not the glide, which pays on landing)
     if (car.airborne && !car.glideGate && car.airTime > 0.35) {
@@ -728,6 +746,7 @@ export class Race {
       cars: this.racers.map((r) => r.car.snapshot()),
       racers: this.racers.map((r) => ({ progress: r.progress, lap: r.lap, nextCp: r.nextCp, lastIndex: r.lastIndex, finished: r.finished, finishMs: r.finishMs, wing: r.wing, gate: r.gate })),
       meter: this.meter, raise: [...this.track.kickRaise], score: this.score, chain: this.chain, mult: this.mult,
+      zone: this.zone,
     });
     if (this.snaps.length > 120) this.snaps.shift(); // 6 s at 20 Hz
   }
@@ -749,6 +768,7 @@ export class Race {
     this.meter = s.meter;
     this.track.kickRaise.set(s.raise);
     this.score = s.score; this.chain = s.chain; this.mult = s.mult;
+    this.zone = s.zone; // so a rewind inside a drift zone doesn't announce it again
     // the ghost recording and the replay follow the rewind
     while (this.ghost.length && this.ghost[this.ghost.length - 1].t > this.time) this.ghost.pop();
     this.tape?.truncate(this.time);

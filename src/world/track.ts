@@ -151,6 +151,9 @@ export class Track {
   checkpoints: number[] = [];
   startIndex = 0;
   finishIndex = 0;
+  /** the route's drift zones, and the one each sample lies in (-1 for none) */
+  zones: DriftZoneDef[] = [];
+  zoneAt = new Int8Array(0);
   private grid = new Map<number, number[]>();
   private wallGrid = new Map<number, number[]>();
   private gridCell = 40;
@@ -228,6 +231,7 @@ export class Track {
     this.computeGates();
     this.computeWalls();
     this.computeCheckpoints();
+    this.computeDriftZones();
     this.computeRacingLine();
     this.buildGrid();
   }
@@ -535,6 +539,14 @@ export class Track {
       }
       this.checkpoints.push(this.finishIndex);
     }
+  }
+
+  private computeDriftZones() {
+    this.zones = this.def.driftZones ?? [];
+    this.zoneAt = new Int8Array(this.n).fill(-1); // an Int8Array starts at 0, which would be zone 0 everywhere
+    this.zones.forEach((z, k) => {
+      for (let i = Math.ceil(z.from / this.ds); i <= Math.min(this.n - 1, Math.floor(z.to / this.ds)); i++) this.zoneAt[i] = k;
+    });
   }
 
   private computeRacingLine() {

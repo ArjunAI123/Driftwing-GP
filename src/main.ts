@@ -799,6 +799,9 @@ class Game {
       case 'respawn':
         this.radio.say('respawn', now, { cooldown: 25 });
         break;
+      case 'driftZone':
+        if (e.on) this.radio.say('driftZone', now, { cooldown: 60 });
+        break;
       case 'finish': {
         this.recordResult();
         this.radio.say(e.position === 1 ? 'win' : e.position <= 3 ? 'podium' : 'finish', now, { force: true });

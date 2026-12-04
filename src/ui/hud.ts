@@ -2,7 +2,7 @@
 // gear, the Driftwing meter, skill chains, banners, toasts, radio subtitles and tips.
 
 import { el, setText, fmtTime, fmtDelta, fmtPoints } from './dom';
-import type { Race, RaceEvent } from '../game/race';
+import { DRIFT_ZONE_MULT, type Race, type RaceEvent } from '../game/race';
 import { hourLabel } from '../render/tod';
 
 const ARC_R = 92;
@@ -245,6 +245,9 @@ export class Hud {
       case 'sunset':
         this.showBanner('The sun has set', 'red');
         break;
+      case 'driftZone':
+        if (e.on) this.showBanner('Drift zone', 'amber', `${e.name}: drift points ×${DRIFT_ZONE_MULT}`, 1.8);
+        break;
       case 'finish':
         this.showBanner(e.position === 1 ? 'Victory' : `Finished P${e.position}`, e.position === 1 ? 'amber' : '', fmtTime(e.ms), 4);
         break;
@@ -327,19 +330,23 @@ export class Hud {
     // road
     g.lineJoin = 'round';
     g.lineCap = 'round';
-    const drawRoad = (w: number, col: string) => {
+    // `keep`: the samples to draw; the line breaks where it says no
+    const drawRoad = (w: number, col: string, keep = (_i: number) => true) => {
       g.strokeStyle = col;
       g.lineWidth = w;
       g.beginPath();
       let started = false;
       for (let i = 0; i < t.n; i += 3) {
         const dx = t.x[i] - car.x, dz = t.z[i] - car.z;
-        if (dx * dx + dz * dz > 700 * 700) { started = false; continue; }
+        if (dx * dx + dz * dz > 700 * 700 || !keep(i)) { started = false; continue; }
         if (!started) { g.moveTo(t.x[i], t.z[i]); started = true; } else g.lineTo(t.x[i], t.z[i]);
       }
       g.stroke();
     };
     drawRoad(22 / scale * 0.18, 'rgba(244,241,234,0.25)');
+    // a drift zone: a magenta halo under the road (magenta is used nowhere else on the map, so the
+    // amber player arrow, the cyan gates and the rivals' colours all stand out on it)
+    if (t.zones.length) drawRoad(22 / scale * 0.18, 'rgba(255,80,200,0.55)', (i) => t.zoneAt[i] >= 0);
     drawRoad(10 / scale * 0.18, 'rgba(244,241,234,0.85)');
     // wing gates
     g.strokeStyle = '#33e1ff';
