@@ -149,7 +149,8 @@ export function buildRoad(track: Track): RoadBuild {
   for (let i = 0; i < segRows; i++) {
     const a = i * cols, b = ((i + 1) % n) * cols;
     for (let c = 0; c < cols - 1; c++) {
-      idx.push(a + c, b + c, a + c + 1, a + c + 1, b + c, b + c + 1);
+      // counter-clockwise seen from above (right = forward x up), so the surface faces up
+      idx.push(a + c, a + c + 1, b + c, a + c + 1, b + c + 1, b + c);
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -324,7 +325,7 @@ export function buildRoad(track: Track): RoadBuild {
     }
     for (let s = 0; s < len; s++) for (let c = 0; c < cols; c++) {
       const a = s * (cols + 1) + c, b = a + cols + 1;
-      if (gate.side > 0) ii.push(a, b, a + 1, a + 1, b, b + 1); else ii.push(a, a + 1, b, a + 1, b + 1, b);
+      if (gate.side > 0) ii.push(a, a + 1, b, a + 1, b + 1, b); else ii.push(a, b, a + 1, a + 1, b, b + 1);
     }
     // lip face at the launch end and the inner side face
     const lipTop: number[] = [], lipBot: number[] = [];
@@ -344,7 +345,7 @@ export function buildRoad(track: Track): RoadBuild {
     }
     for (let s = 0; s < len; s++) {
       const a = sideTop[s], b = sideTop[s + 1], d = sideBot[s], e = sideBot[s + 1];
-      if (gate.side > 0) ii.push(a, d, b, b, d, e); else ii.push(a, b, d, b, e, d);
+      if (gate.side > 0) ii.push(a, b, d, b, e, d); else ii.push(a, d, b, b, d, e);
     }
     const kg = new THREE.BufferGeometry();
     kg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3));
@@ -353,6 +354,7 @@ export function buildRoad(track: Track): RoadBuild {
     kg.setIndex(ii);
     kg.computeVertexNormals();
     const kick = new THREE.Mesh(kg, kickMat);
+    kick.name = 'kicker';
     kick.receiveShadow = true;
     kick.castShadow = true;
     kick.frustumCulled = false;
@@ -416,6 +418,14 @@ export function buildRoad(track: Track): RoadBuild {
     gateUniforms.push(u);
   });
 
+  // chequered texture for the start/finish flags and painted lines
+  const chequer = canvasTexture(256, 64, (g) => {
+    for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#f4f1ea' : '#15171b'; g.fillRect(x * 16, y * 16, 16, 16); }
+  });
+  const lineMatPaint = new THREE.MeshStandardMaterial({ map: chequer, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
+  const lineFlagMat = new THREE.MeshStandardMaterial({ map: chequer, roughness: 0.6, side: THREE.DoubleSide });
+  materials.push(lineMatPaint, lineFlagMat);
+
   // ---- checkpoint flags and start/finish towers (always outside the corridor + 4 m) ----
   const checkpointMarkers: THREE.Object3D[] = [];
   const flagMat = new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xffb020, emissiveIntensity: 0.35, roughness: 0.6, side: THREE.DoubleSide });
@@ -433,7 +443,7 @@ export function buildRoad(track: Track): RoadBuild {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, h, 6), pylonMat);
       pole.position.set(p.x, ground + h / 2, p.z);
       holder.add(pole);
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(isLine ? 2.4 : 1.4, isLine ? 3.4 : 1.8), isLine ? lineMat() : flagMat);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(isLine ? 2.4 : 1.4, isLine ? 3.4 : 1.8), isLine ? lineFlagMat : flagMat);
       flag.position.set(p.x - track.rx[ci] * s * (isLine ? 1.3 : 0.8), ground + h - (isLine ? 1.8 : 1.0), p.z - track.rz[ci] * s * (isLine ? 1.3 : 0.8));
       flag.rotation.y = p.heading;
       holder.add(flag);
@@ -441,12 +451,6 @@ export function buildRoad(track: Track): RoadBuild {
     group.add(holder);
     checkpointMarkers.push(holder);
   });
-  // painted start / finish lines
-  const chequer = canvasTexture(256, 64, (g) => {
-    for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#f4f1ea' : '#15171b'; g.fillRect(x * 16, y * 16, 16, 16); }
-  });
-  const lineMatPaint = new THREE.MeshStandardMaterial({ map: chequer, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
-  materials.push(lineMatPaint);
   const lines = track.closed ? [0] : [track.startIndex, track.finishIndex];
   for (const li of lines) {
     const w = track.halfW[li] * 2;
@@ -458,12 +462,6 @@ export function buildRoad(track: Track): RoadBuild {
     m.rotation.y = p.heading;
     m.receiveShadow = true;
     group.add(m);
-  }
-
-  function lineMat() {
-    const m = new THREE.MeshStandardMaterial({ map: chequer, roughness: 0.6, side: THREE.DoubleSide });
-    materials.push(m);
-    return m;
   }
 
   return {

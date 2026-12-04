@@ -279,7 +279,8 @@ export class Race {
       r.lastIndex = i;
     }
     r.progress = t.closed ? r.lap * t.length + t.sAt(r.lastIndex) : t.sAt(r.lastIndex) - t.sAt(t.startIndex);
-    if (r.finished || this.state !== 'racing') return;
+    // rivals keep counting after the player finishes, so they get real finishing times
+    if (r.finished || this.state === 'countdown' || (this.state === 'finished' && !r.ai)) return;
     // checkpoints count only when crossed inside the road width
     const cps = t.checkpoints;
     const cpIndex = cps[r.nextCp % cps.length];

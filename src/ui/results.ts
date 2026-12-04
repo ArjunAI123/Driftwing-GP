@@ -1,0 +1,167 @@
+// The results sheet after an event and the pause menu. "Next event" takes the focus,
+// so Enter goes straight on.
+
+import { el, button, fmtTime, fmtPoints } from './dom';
+
+export const MEDAL_NAMES = ['No medal', 'Bronze', 'Silver', 'Gold', 'Zenith'];
+const MEDAL_CLASS = ['', 'b', 's', 'g', 'z'];
+
+export interface ResultRow {
+  position: number;
+  name: string;
+  colour: string;
+  ms: number | null; // null: still racing (shown as a gap)
+  gap: string;
+  me: boolean;
+}
+
+export interface ResultData {
+  title: string;
+  event: string;
+  medal: number;
+  newRecord: boolean;
+  timeMs: number;
+  bestMs: number;
+  score: number;
+  credits: number;
+  rows: ResultRow[];
+  nextLabel: string;
+}
+
+export interface ResultActions {
+  next: () => void;
+  restart: () => void;
+  menu: () => void;
+}
+
+export class ResultsScreen {
+  root: HTMLDivElement;
+  private sheet: HTMLDivElement;
+  private table: HTMLTableElement | null = null;
+  private actions: ResultActions;
+
+  constructor(parent: HTMLElement, actions: ResultActions) {
+    this.actions = actions;
+    this.root = el('div', 'overlay hidden');
+    this.sheet = el('div', 'sheet');
+    this.root.append(this.sheet);
+    parent.append(this.root);
+  }
+
+  show(d: ResultData) {
+    const s = this.sheet;
+    s.innerHTML = '';
+    const h1 = el('h1');
+    h1.textContent = d.title;
+    const h2 = el('h2');
+    h2.textContent = d.event;
+    const medals = el('div', 'medals');
+    for (let m = 1; m <= 4; m++) {
+      const md = el('div', `medal ${MEDAL_CLASS[m]}${d.medal >= m ? ' on' : ''}`);
+      md.title = MEDAL_NAMES[m];
+      const sp = el('span');
+      sp.textContent = MEDAL_NAMES[m][0];
+      md.append(sp);
+      medals.append(md);
+    }
+    const stats = el('div', 'stats');
+    const stat = (label: string, value: string, cls = '') => {
+      const b = el('div', 'hud-stack');
+      const l = el('div', 'hud-label');
+      l.textContent = label;
+      const v = el('div', `hud-value ${cls}`);
+      v.textContent = value;
+      b.append(l, v);
+      stats.append(b);
+    };
+    stat('Time', fmtTime(d.timeMs), d.newRecord ? 'record' : '');
+    stat(d.newRecord ? 'New record' : 'Best', fmtTime(Math.min(d.bestMs, d.timeMs)));
+    stat('Skill', fmtPoints(d.score));
+    stat('Medal', MEDAL_NAMES[d.medal]);
+    if (d.credits > 0) stat('Credits', `+${fmtPoints(d.credits)}`);
+    const table = el('table', 'table');
+    this.table = table;
+    this.updateRows(d.rows);
+    const acts = el('div', 'actions');
+    const next = button(d.nextLabel, 'btn primary', this.actions.next);
+    acts.append(next, button('Restart', 'btn', this.actions.restart), button('Title', 'btn', this.actions.menu));
+    s.append(h1, h2, medals, stats, table, acts);
+    this.root.classList.remove('hidden');
+    next.focus({ preventScroll: true });
+  }
+
+  /** Refill the standings (rivals finish while the sheet is up). */
+  updateRows(rows: ResultRow[]) {
+    const table = this.table;
+    if (!table) return;
+    table.innerHTML = '';
+    for (const r of rows) {
+      const tr = el('tr', r.me ? 'me' : '');
+      const pos = el('td');
+      pos.textContent = `P${r.position}`;
+      const name = el('td');
+      const dot = el('span', 'dot');
+      dot.style.background = r.colour;
+      name.append(dot, document.createTextNode(r.name));
+      const t = el('td', 'num');
+      t.textContent = r.ms !== null ? fmtTime(r.ms) : r.gap;
+      tr.append(pos, name, t);
+      table.append(tr);
+    }
+  }
+
+  hide() {
+    this.root.classList.add('hidden');
+  }
+
+  get visible() {
+    return !this.root.classList.contains('hidden');
+  }
+}
+
+export interface PauseActions {
+  resume: () => void;
+  restart: () => void;
+  camera: () => void;
+  title: () => void;
+}
+
+export class PauseMenu {
+  root: HTMLDivElement;
+  private first: HTMLButtonElement;
+  private cameraBtn: HTMLButtonElement;
+
+  constructor(parent: HTMLElement, actions: PauseActions) {
+    this.root = el('div', 'overlay hidden');
+    const sheet = el('div', 'sheet pause');
+    const h1 = el('h1');
+    h1.textContent = 'Paused';
+    const h2 = el('h2');
+    h2.textContent = 'Esc to resume';
+    const list = el('div', 'menu-list');
+    this.first = button('Resume', 'btn primary', actions.resume);
+    this.cameraBtn = button('Camera: Chase', 'btn', actions.camera);
+    list.append(this.first, button('Restart event', 'btn', actions.restart), this.cameraBtn, button('Quit to title', 'btn', actions.title));
+    sheet.append(h1, h2, list);
+    this.root.append(sheet);
+    parent.append(this.root);
+  }
+
+  show(cameraName: string) {
+    this.setCamera(cameraName);
+    this.root.classList.remove('hidden');
+    this.first.focus({ preventScroll: true });
+  }
+
+  setCamera(name: string) {
+    this.cameraBtn.firstElementChild!.textContent = `Camera: ${name}`;
+  }
+
+  hide() {
+    this.root.classList.add('hidden');
+  }
+
+  get visible() {
+    return !this.root.classList.contains('hidden');
+  }
+}

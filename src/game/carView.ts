@@ -1,0 +1,70 @@
+// Draws a physics car: interpolates between physics steps, turns and spins the wheels,
+// compresses the suspension, unfolds the wing and switches the lights.
+
+import * as THREE from 'three';
+import type { Vehicle } from '../car/physics';
+import type { CarVisual } from '../car/carModel';
+import { lerp, wrapAngle } from '../core/math';
+
+export class CarView {
+  private prev = new Float64Array(6);
+  private cur = new Float64Array(6);
+  root: THREE.Group;
+  /** headlight beam for the player's car at dusk and night */
+  beam: THREE.SpotLight | null = null;
+
+  constructor(public vis: CarVisual, public car: Vehicle) {
+    this.root = vis.root;
+    this.root.rotation.order = 'YXZ';
+    this.snap();
+  }
+
+  /** Call after every physics step. */
+  capture() {
+    this.prev.set(this.cur);
+    const c = this.car, b = this.cur;
+    b[0] = c.x; b[1] = c.y; b[2] = c.z; b[3] = c.heading; b[4] = c.pitch; b[5] = c.roll;
+  }
+
+  /** Teleports (start, respawn, rewind): no interpolation across the jump. */
+  snap() {
+    this.capture();
+    this.prev.set(this.cur);
+  }
+
+  addHeadlightBeam() {
+    const beam = new THREE.SpotLight(0xfff1dc, 0, 90, 0.5, 0.55, 1.4);
+    beam.position.set(0, 0.75, this.vis.def.length * 0.45);
+    beam.target.position.set(0, 0, this.vis.def.length * 0.45 + 30);
+    beam.castShadow = false;
+    this.root.add(beam, beam.target);
+    this.beam = beam;
+  }
+
+  /** alpha: fraction of the way from the previous physics step to the current one. */
+  sync(alpha: number, lights: number) {
+    const a = this.prev, b = this.cur, car = this.car;
+    const r = this.root;
+    r.position.set(lerp(a[0], b[0], alpha), lerp(a[1], b[1], alpha), lerp(a[2], b[2], alpha));
+    const h = a[3] + wrapAngle(b[3] - a[3]) * alpha;
+    r.rotation.set(-lerp(a[4], b[4], alpha), h, lerp(a[5], b[5], alpha));
+    r.updateMatrixWorld();
+    const v = this.vis;
+    for (let k = 0; k < 4; k++) {
+      const wv = v.wheels[k], ws = car.wheels[k];
+      if (wv.front) wv.pivot.rotation.y = -car.steer;
+      wv.spin.rotation.x = ws.spin % (Math.PI * 2);
+      wv.pivot.position.y = wv.radius + ws.compress;
+    }
+    v.setDeploy(car.wingDeploy);
+    const braking = car.brake > 0.1 || car.handbrake;
+    v.setLights(lights, braking);
+    if (this.beam) this.beam.intensity = lights * 60;
+  }
+
+  dispose() {
+    this.vis.root.removeFromParent();
+    this.vis.dispose();
+    this.beam?.dispose();
+  }
+}

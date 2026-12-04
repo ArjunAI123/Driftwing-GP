@@ -1,0 +1,143 @@
+// Cameras: two chase distances, hood and bumper views, plus the slow orbit used on the
+// title and results screens. The chase camera follows the direction of travel, so a
+// drift swings the car into view instead of hiding it.
+
+import * as THREE from 'three';
+import type { Vehicle } from '../car/physics';
+import type { Track } from '../world/track';
+import { clamp, lerp, wrapAngle } from '../core/math';
+
+export const CAMERA_NAMES = ['Chase', 'Far chase', 'Hood', 'Bumper'];
+
+interface ChaseSpec { dist: number; height: number; lookUp: number; lookAhead: number; fov: number }
+const CHASE: ChaseSpec[] = [
+  { dist: 5.4, height: 1.75, lookUp: 1.05, lookAhead: 3.5, fov: 60 },
+  { dist: 8.2, height: 2.6, lookUp: 1.1, lookAhead: 4.5, fov: 56 },
+];
+
+const tmpV = new THREE.Vector3();
+// cameras look down their -z; cars face +z
+const FLIP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+
+export class CameraRig {
+  camera: THREE.PerspectiveCamera;
+  view = 0;
+  private pos = new THREE.Vector3();
+  private look = new THREE.Vector3();
+  private yaw = 0;
+  private height = 1.75;
+  private dist = 5.4;
+  private fovNow = 60;
+  private shakeT = 0;
+  private impact = 0;
+  shakeScale = 1;
+  /** extra field of view from boosts and glides, eased */
+  private fovKick = 0;
+
+  constructor(aspect: number, far = 4200) {
+    this.camera = new THREE.PerspectiveCamera(60, aspect, 0.15, far);
+  }
+
+  setAspect(aspect: number) {
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+  }
+
+  bump(strength: number) {
+    this.impact = Math.min(1.2, this.impact + strength);
+  }
+
+  /** Snap behind the car (start, restart, respawn). */
+  snap(car: Vehicle, root: THREE.Object3D) {
+    this.yaw = car.heading;
+    const s = CHASE[Math.min(this.view, 1)];
+    this.dist = s.dist;
+    this.height = s.height;
+    this.pos.set(root.position.x - Math.sin(this.yaw) * s.dist, root.position.y + s.height, root.position.z - Math.cos(this.yaw) * s.dist);
+    this.look.set(root.position.x + Math.sin(this.yaw) * s.lookAhead, root.position.y + s.lookUp, root.position.z + Math.cos(this.yaw) * s.lookAhead);
+    this.camera.position.copy(this.pos);
+    this.camera.lookAt(this.look);
+    this.impact = 0;
+  }
+
+  /** Follow a car. root is the car's interpolated visual transform. */
+  follow(dt: number, car: Vehicle, root: THREE.Object3D, track: Track) {
+    const cam = this.camera;
+    const speed = car.speed;
+    const gliding = !!car.glideGate;
+    const boosting = car.boost > 0;
+    this.fovKick = lerp(this.fovKick, (boosting ? 6 : 0) + (gliding ? 9 : 0), 1 - Math.exp(-dt * 2.5));
+    this.shakeT += dt;
+    this.impact = Math.max(0, this.impact - dt * 2.2);
+    if (this.view >= 2) {
+      // hood or bumper: rigidly attached to the body
+      const local = this.view === 2 ? tmpV.set(0, 1.18, 0.35) : tmpV.set(0, 0.55, car.def.length * 0.5 + 0.05);
+      local.applyMatrix4(root.matrixWorld);
+      cam.position.copy(local);
+      cam.quaternion.copy(root.quaternion).multiply(FLIP);
+      const s = this.shakeAmount(speed) * 0.6;
+      cam.rotateX(Math.sin(this.shakeT * 31) * s * 0.004);
+      cam.rotateZ(Math.sin(this.shakeT * 23 + 1) * s * 0.003);
+      this.setFov(dt, (this.view === 2 ? 64 : 70) + speed * 0.12 + this.fovKick);
+      return;
+    }
+    const s = CHASE[this.view];
+    // follow the direction of travel more than the nose, so drifts show the car's slide
+    const travel = speed > 3 ? Math.atan2(car.vx, car.vz) : car.heading;
+    const target = car.heading + wrapAngle(travel - car.heading) * (gliding ? 0.9 : 0.6);
+    const yawRate = 4.2 + Math.min(Math.abs(car.yawRate), 2) * 1.5;
+    this.yaw += wrapAngle(target - this.yaw) * (1 - Math.exp(-yawRate * dt));
+    const wantDist = (gliding ? s.dist * 1.75 : s.dist) + Math.min(speed, 80) * 0.012;
+    const wantH = gliding ? s.height + 1.6 : s.height;
+    this.dist = lerp(this.dist, wantDist, 1 - Math.exp(-dt * 2.2));
+    this.height = lerp(this.height, wantH, 1 - Math.exp(-dt * 2.2));
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    const px = root.position.x - fx * this.dist;
+    const pz = root.position.z - fz * this.dist;
+    let py = root.position.y + this.height;
+    // stay above the ground (and above walls of rock behind the car)
+    const g = track.terrainHeight(px, pz, car.index);
+    py = Math.max(py, g + 0.8);
+    // vertical position lags a little (landings feel heavy), horizontal stays tight
+    const k = 1 - Math.exp(-dt * 14);
+    this.pos.x = lerp(this.pos.x, px, k);
+    this.pos.z = lerp(this.pos.z, pz, k);
+    this.pos.y = lerp(this.pos.y, py, 1 - Math.exp(-dt * (car.airborne ? 4 : 9)));
+    const ahead = s.lookAhead + Math.min(speed, 60) * 0.03;
+    this.look.set(root.position.x + fx * ahead, root.position.y + s.lookUp, root.position.z + fz * ahead);
+    cam.position.copy(this.pos);
+    const sh = this.shakeAmount(speed);
+    cam.position.x += Math.sin(this.shakeT * 37.1) * sh * 0.018;
+    cam.position.y += Math.sin(this.shakeT * 29.3 + 2) * sh * 0.014;
+    cam.lookAt(this.look);
+    // lean into corners a touch
+    cam.rotateZ(clamp(-car.yawRate * speed * 0.0016, -0.05, 0.05));
+    this.setFov(dt, s.fov + Math.min(speed, 90) * 0.15 + this.fovKick);
+  }
+
+  private shakeAmount(speed: number) {
+    return (Math.max(0, speed - 45) * 0.04 + this.impact * 3) * this.shakeScale;
+  }
+
+  private setFov(dt: number, want: number) {
+    this.fovNow = lerp(this.fovNow, clamp(want, 40, 92), 1 - Math.exp(-dt * 3));
+    if (Math.abs(this.camera.fov - this.fovNow) > 0.01) {
+      this.camera.fov = this.fovNow;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Slow orbit around a point (title, results, waiting screens). */
+  orbit(t: number, focus: THREE.Vector3, radius = 7.2, height = 1.5, speed = 0.07, track?: Track, hint = 0) {
+    const a = t * speed + 2.4;
+    const cam = this.camera;
+    let y = focus.y + height + Math.sin(t * 0.21) * 0.35;
+    const x = focus.x + Math.sin(a) * radius;
+    const z = focus.z + Math.cos(a) * radius;
+    if (track) y = Math.max(y, track.terrainHeight(x, z, hint) + 0.7);
+    cam.position.set(x, y, z);
+    cam.lookAt(focus.x, focus.y + 0.75, focus.z);
+    this.fovNow = 42;
+    if (cam.fov !== 42) { cam.fov = 42; cam.updateProjectionMatrix(); }
+  }
+}
