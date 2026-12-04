@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   medalCount, championshipOpen, driveEvent, nextEvent, standings, keepClassification, newTitles, raceEvents,
   championshipDecided, upgradePrice, carStats, clockLabel, weatherLabel, CHAMPION_BONUS,
+  unlockMedals, lockNote, isChampion, showsChampion, RETIRED_EVENTS,
 } from '../src/game/career';
 import { CHAMPIONSHIPS, EVENTS, EVENT_BY_ID, isRace } from '../src/game/events';
 import { POINTS } from '../src/game/roster';
@@ -59,6 +60,24 @@ describe('unlocks and the next event', () => {
     p.events['halvard-hillclimb'] = { medal: 2, bestMs: 120000, bestScore: 0, position: 0, plays: 1 };
     expect(championshipOpen(champ('solmara-series'), p)).toBe(true);
     expect(championshipOpen(champ('grand-prix'), p)).toBe(false);
+  });
+
+  it('counts a medal on a retired event until its replacement has one, and the lock text says so', () => {
+    for (const [old, now] of Object.entries(RETIRED_EVENTS)) {
+      expect(EVENT_BY_ID[old], old).toBeUndefined();
+      expect(EVENT_BY_ID[now], now).toBeDefined();
+    }
+    const p = withMedals(['golden-corniche', 'dawn-patrol', 'lemon-grove-drift', 'lighthouse-trial']);
+    expect(medalCount(p)).toBe(3);
+    expect(unlockMedals(p)).toBe(4);
+    expect(championshipOpen(champ('solmara-series'), p)).toBe(true);
+    expect(nextEvent('coast-cup-final', p)).toBe('quayside-hot-lap');
+    expect(lockNote(champ('grand-prix'), p)).toBe('9 medals to enter (you have 4, 1 from retired events)');
+    // a medal on the replacement takes its place: never counted twice
+    p.events['halvard-hillclimb'] = { medal: 1, bestMs: 124000, bestScore: 0, position: 0, plays: 1 };
+    expect(medalCount(p)).toBe(4);
+    expect(unlockMedals(p)).toBe(4);
+    expect(lockNote(champ('grand-prix'), p)).toBe('9 medals to enter (you have 4)');
   });
 
   it('Drive starts the first open event without a medal', () => {
@@ -124,6 +143,17 @@ describe('standings', () => {
     expect(CHAMPION_BONUS['coast-cup']).toBeGreaterThan(0);
     p.champions.push('coast-cup');
     expect(newTitles(p)).toEqual([]);
+  });
+
+  it('a champion keeps the banner when a new race joins the championship', () => {
+    const gp = champ('grand-prix');
+    const p = defaultProgress();
+    for (const id of raceEvents(gp)) if (id !== 'halvard-first-light') p.classification[id] = ['player', ...EVENT_BY_ID[id].rivals];
+    p.classification['first-light'] = ['player', 'mags'];
+    expect(isChampion(gp, p)).toBe(false); // the Halvard race has no result yet
+    expect(showsChampion(gp, p)).toBe(false); // and this player never took the title
+    p.champions.push('grand-prix');
+    expect(showsChampion(gp, p)).toBe(true);
   });
 
   it('no title when a rival leads after the last race', () => {

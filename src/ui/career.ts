@@ -7,7 +7,7 @@ import { MEDAL_NAMES } from './results';
 import { CHAMPIONSHIPS, EVENT_BY_ID, TYPE_LABEL, isRace, type Championship } from '../game/events';
 import { RIVAL_BY_ID } from '../game/roster';
 import {
-  championshipOpen, clockLabel, medalCount, raceEvents, standings, weatherLabel, championshipDecided, isChampion,
+  championshipOpen, clockLabel, medalCount, raceEvents, standings, weatherLabel, championshipDecided, showsChampion, lockNote,
 } from '../game/career';
 import type { EventDef } from '../game/race';
 import { drawPostcard } from './postcard';
@@ -136,7 +136,7 @@ export class CareerPage {
     CHAMPIONSHIPS.forEach((c, i) => {
       const open = championshipOpen(c, p, all);
       this.tabs.buttons[i].classList.toggle('locked', !open);
-      this.tabs.buttons[i].title = open ? '' : `Earn ${c.unlock} medals to enter`;
+      this.tabs.buttons[i].title = open ? '' : `Earn ${lockNote(c, p)}`;
     });
     const c = CHAMPIONSHIPS[this.champ];
     const open = championshipOpen(c, p, all);
@@ -151,7 +151,7 @@ export class CareerPage {
     this.blurb.append(bl, rules);
     if (!open) {
       const lock = el('div', 'champ-lock');
-      lock.textContent = `Locked: earn ${c.unlock} medals to enter (you have ${medals}), or switch on “Open all events” in Settings.`;
+      lock.textContent = `Locked: earn ${lockNote(c, p)}, or switch on “Open all events” in Settings.`;
       this.blurb.append(lock);
     }
     // events
@@ -266,7 +266,7 @@ export class CareerPage {
     sub.textContent = `${run} of ${races.length} races run`;
     h.append(title, sub);
     t.append(h);
-    if (isChampion(c, p)) {
+    if (showsChampion(c, p)) {
       const ch = el('div', 'champion');
       ch.textContent = `${c.name} champion`;
       t.append(ch);
