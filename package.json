@@ -7,7 +7,7 @@
   "license": "MPL-2.0",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/check-build.mjs",
+    "build": "tsx scripts/check-world.ts && vite build && node scripts/check-build.mjs",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
@@ -15,7 +15,9 @@
     "gen:voice": "node scripts/gen-voice.mjs",
     "gen:sfx": "node scripts/gen-sfx.mjs",
     "gen:images": "node scripts/gen-images.mjs",
-    "gen:models": "node scripts/gen-models.mjs"
+    "gen:models": "node scripts/gen-models.mjs",
+    "check:world": "tsx scripts/check-world.ts",
+    "check:build": "node scripts/check-build.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",

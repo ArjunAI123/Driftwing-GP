@@ -32,6 +32,8 @@ export interface CarVisual {
   wingTipL: THREE.Object3D;
   wingTipR: THREE.Object3D;
   exhaustPos: THREE.Vector3[];
+  /** soft dark patch under the car that grounds it (fades as the car leaves the ground) */
+  contact: THREE.Mesh;
   setSetup(setup: CarSetup, number?: number): void;
   setDeploy(t: number): void;
   setLights(night: number, braking: boolean): void;
@@ -109,9 +111,51 @@ function windowRanges(st: Station[]) {
   return { cabStart, frontFull: firstFull[0], rearFull: lastFull[0], cabEnd, maxRoof };
 }
 
-function paintLivery(g: CanvasRenderingContext2D, W: number, H: number, setup: CarSetup, num: number) {
+/** Shared soft shadow texture: a rounded rectangle with feathered edges. */
+let contactTex: THREE.Texture | null = null;
+function getContactTexture() {
+  if (contactTex) return contactTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(64, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+    const dx = Math.max(0, Math.abs(x - 31.5) / 31.5 - 0.42) / 0.58;
+    const dy = Math.max(0, Math.abs(y - 63.5) / 63.5 - 0.6) / 0.4;
+    const d = Math.min(1, Math.hypot(dx, dy));
+    const a = Math.pow(1 - d, 1.8);
+    const o = (y * 64 + x) * 4;
+    img.data[o] = img.data[o + 1] = img.data[o + 2] = 0;
+    img.data[o + 3] = Math.round(a * 255);
+  }
+  g.putImageData(img, 0, 0);
+  contactTex = new THREE.CanvasTexture(c);
+  return contactTex;
+}
+
+function paintLivery(g: CanvasRenderingContext2D, W: number, H: number, setup: CarSetup, num: number, intakeU: number | null) {
   g.fillStyle = setup.paint;
   g.fillRect(0, 0, W, H);
+  if (intakeU !== null) {
+    // side intakes ahead of the rear wheels (v 0..0.5 is the left side, upside down)
+    for (const [v0, flip] of [[0.255, -1], [0.745, 1]] as const) {
+      g.save();
+      g.translate(W * intakeU, H * v0);
+      g.scale(1, flip);
+      const grd = g.createLinearGradient(-W * 0.07, 0, W * 0.02, 0);
+      grd.addColorStop(0, 'rgba(8,9,11,0)');
+      grd.addColorStop(0.55, 'rgba(8,9,11,0.9)');
+      grd.addColorStop(1, 'rgba(8,9,11,1)');
+      g.fillStyle = grd;
+      g.beginPath();
+      g.moveTo(-W * 0.075, H * 0.02);
+      g.quadraticCurveTo(-W * 0.01, -H * 0.03, W * 0.02, -H * 0.028);
+      g.lineTo(W * 0.022, H * 0.03);
+      g.quadraticCurveTo(-W * 0.02, H * 0.034, -W * 0.075, H * 0.02);
+      g.fill();
+      g.restore();
+    }
+  }
   const acc = setup.accent;
   const d = setup.decal;
   if (d === 1 || d === 3) {
@@ -351,7 +395,7 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4f6ff, emissiveIntensity: 0.6, roughness: 0.2 });
   const tailMat = new THREE.MeshStandardMaterial({ color: 0x400404, emissive: 0xff1a12, emissiveIntensity: 0.8, roughness: 0.3 });
   const interior = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.9 });
-  const carbon = new THREE.MeshPhysicalMaterial({ color: 0x121418, roughness: 0.35, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const carbon = new THREE.MeshPhysicalMaterial({ color: 0x101216, roughness: 0.42, metalness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.6 });
   const wingGlow = new THREE.MeshStandardMaterial({ color: 0x0a2a33, emissive: 0x33e1ff, emissiveIntensity: 2.4, roughness: 0.3 });
   const materials: THREE.Material[] = [paint, glass, trim, chrome, rubber, rimMat, discMat, caliperMat, headMat, tailMat, interior, carbon, wingGlow];
 
@@ -448,6 +492,10 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     ex.rotateX(Math.PI / 2);
     ex.translate(x, tail[1] + 0.09, tailZ + 0.03);
     add(ex, chrome, false);
+    const soot = new THREE.CircleGeometry(0.044, 14);
+    soot.rotateY(Math.PI);
+    soot.translate(x, tail[1] + 0.09, tailZ + 0.06);
+    add(soot, interior, false);
     exhaustPos.push(new THREE.Vector3(x, tail[1] + 0.09, tailZ - 0.06));
   }
 
@@ -462,17 +510,6 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
       const stalk = new THREE.BoxGeometry(0.1, 0.02, 0.04);
       stalk.translate(s * (ms[6] * HW * 0.93 + 0.02), ms[3] + 0.06, zOf(mu));
       add(stalk, trim, false);
-    }
-  }
-  // side intakes
-  if (def.intakes) {
-    const iu = def.axleR - 0.12;
-    const is = sampleAt(iu);
-    for (const s of [-1, 1]) {
-      const g = new THREE.SphereGeometry(1, 16, 8);
-      g.scale(0.05, 0.12, 0.38);
-      g.translate(s * is[6] * HW * 0.985, (is[2] + is[3]) * 0.5, zOf(iu));
-      add(g, trim, false);
     }
   }
   if (def.roofScoop && win) {
@@ -495,19 +532,25 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     shape.bezierCurveTo(chord * 0.6, 0.008, chord * 0.3, -0.01, 0, 0);
     const wg = new THREE.ExtrudeGeometry(shape, { depth: span, bevelEnabled: false, steps: 1 });
     wg.translate(0, 0, -span / 2);
-    wg.rotateY(Math.PI / 2);
-    // chord now runs along -x..; rotate so leading edge faces forward (+z)
-    wg.rotateY(Math.PI / 2);
+    wg.rotateY(Math.PI / 2); // chord along -z (leading edge forward), span along x
     const wy = ws[4] + (def.wing === 'big' ? 0.34 : 0.27);
     wg.translate(0, wy, zOf(wu) + chord * 0.5);
     add(wg, carbon);
     for (const s of [-1, 1]) {
-      const ep = new THREE.BoxGeometry(0.012, 0.16, chord * 1.1);
-      ep.translate(s * span / 2, wy - 0.02, zOf(wu));
-      add(ep, carbon);
-      const st = new THREE.BoxGeometry(0.03, wy - ws[4] + 0.02, 0.09);
-      st.translate(s * span * 0.28, ws[4] + (wy - ws[4]) / 2, zOf(wu) + 0.02);
-      add(st, carbon);
+      // endplates: a swept plate at each tip
+      const ep = new THREE.Shape();
+      ep.moveTo(-chord * 0.62, -0.07); ep.lineTo(chord * 0.5, -0.05); ep.lineTo(chord * 0.58, 0.075); ep.lineTo(-chord * 0.45, 0.09); ep.closePath();
+      const epg = new THREE.ExtrudeGeometry(ep, { depth: 0.012, bevelEnabled: false });
+      epg.rotateY(Math.PI / 2);
+      epg.translate(s * span / 2 - (s > 0 ? 0.012 : 0), wy, zOf(wu));
+      add(epg, carbon);
+      // swan-neck uprights from the deck up to the plane
+      const h = wy - ws[4] + 0.02;
+      const up = new THREE.BoxGeometry(0.022, h, 0.07);
+      up.translate(0, h / 2, 0);
+      up.rotateX(-0.22);
+      up.translate(s * span * 0.3, ws[4] - 0.02, zOf(wu) - 0.08);
+      add(up, carbon);
     }
   } else if (def.wing === 'duck') {
     const ws = sampleAt(0.975);
@@ -591,16 +634,29 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   };
   const wl = makeWing(1), wr = makeWing(-1);
 
+  const contactMat = new THREE.MeshBasicMaterial({
+    map: getContactTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  });
+  materials.push(contactMat);
+  const cg = new THREE.PlaneGeometry(def.width * 1.22, def.length * 1.12);
+  cg.rotateX(-Math.PI / 2);
+  const contact = new THREE.Mesh(cg, contactMat);
+  contact.position.y = 0.02;
+  contact.renderOrder = 1;
+  root.add(contact);
+  const intakeU = def.intakes ? def.axleR - 0.12 : null;
+
   void rings; void us;
   const headLightPos = new THREE.Vector3(0, hlY, noseZ + 0.1);
   const tailLightPos = new THREE.Vector3(0, tlY, tailZ - 0.1);
 
   const visual: CarVisual = {
     def, root, body, wheels, wingL: wl.pivot, wingR: wr.pivot, paint, headMat, tailMat, wingGlow,
-    headLightPos, tailLightPos, wingTipL: wl.tip, wingTipR: wr.tip, exhaustPos,
+    headLightPos, tailLightPos, wingTipL: wl.tip, wingTipR: wr.tip, exhaustPos, contact,
     setSetup(s: CarSetup, num = number) {
       const g = liveryCanvas.getContext('2d')!;
-      paintLivery(g, liveryCanvas.width, liveryCanvas.height, s, num);
+      paintLivery(g, liveryCanvas.width, liveryCanvas.height, s, num, intakeU);
       livery.needsUpdate = true;
       const fin = s.finish;
       paint.metalness = fin === 'matte' ? 0.15 : fin === 'gloss' ? 0.05 : 0.6;

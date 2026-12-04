@@ -38,7 +38,7 @@ ${worldNormalGLSL}`)
   float alat = abs(lat);
   vec4 rn1 = texture2D(uNoise, vWPos.xz * 0.045);
   vec4 rn2 = texture2D(uNoise, vWPos.xz * 0.55);
-  vec3 asphalt = vec3(0.085, 0.084, 0.088) * (0.8 + rn1.r * 0.34 + rn2.a * 0.16);
+  vec3 asphalt = vec3(0.078, 0.078, 0.082) * (0.84 + rn1.r * 0.26 + rn2.a * 0.1);
   float patchK = smoothstep(0.63, 0.67, texture2D(uNoise, vWPos.xz * 0.011).g);
   asphalt = mix(asphalt, asphalt * 0.72, patchK);
   // polished racing groove
@@ -66,8 +66,11 @@ ${worldNormalGLSL}`)
   roughnessFactor = mix(roughnessFactor, 0.16, uWet * 0.8);
   roughnessFactor = mix(roughnessFactor, 0.03, dwPuddle);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  vec3 rdn = texture2D(uDetail, vWPos.xz * 0.35).xyz * 2.0 - 1.0;
-  normal = dwPerturb(normal, rdn.xy, (0.45 + 0.4 * (1.0 - smoothstep(vRoad.y, vRoad.y + 0.4, abs(vRoad.x)))) * (1.0 - dwPuddle * 0.95));`)
+  // fine aggregate plus a gentle larger-scale undulation; coarse gravel on the shoulders
+  vec3 rdn = texture2D(uDetail, vWPos.xz * 2.2).xyz * 2.0 - 1.0;
+  vec3 rdn2 = texture2D(uDetail, vWPos.xz * 0.31).xyz * 2.0 - 1.0;
+  float onRoad = 1.0 - smoothstep(vRoad.y, vRoad.y + 0.4, abs(vRoad.x));
+  normal = dwPerturb(normal, rdn.xy * mix(0.6, 0.22, onRoad) + rdn2.xy * mix(0.3, 0.1, onRoad), 1.0 - dwPuddle * 0.95);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (uLampSpacing > 0.0) {
     float lp = mod(vRoad.w, uLampSpacing) - uLampSpacing * 0.5;

@@ -31,6 +31,10 @@ import { clamp, easeInOutSine, lerp, smoothstep } from './core/math';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
+/** Longest step one frame may advance the game (s). Test runs may raise it (?test&maxdt=1): a
+ * software renderer draws about two frames a second, and playtests need the race at real speed. */
+const MAX_DT = TEST && params.has('maxdt') ? Math.min(1, Math.max(0.02, Number(params.get('maxdt')) || 0.1)) : 0.1;
+const MAX_STEPS = Math.ceil(MAX_DT / DT) + 2;
 
 type Mode = 'title' | 'race' | 'paused' | 'results';
 
@@ -75,6 +79,9 @@ class Game {
   private unfinished = 0;
   private lastResult: { medal: number; newRecord: boolean; bestMs: number; credits: number } | null = null;
   private blendT = 1;
+  /** Photo mode and test hooks: pin the time of day, or place the camera by hand. */
+  hourOverride: number | null = null;
+  freeCam: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null;
   private blendPos = new THREE.Vector3();
   private blendQuat = new THREE.Quaternion();
   private blendFov = 42;
@@ -243,7 +250,7 @@ class Game {
     this.halfTipShown = false;
     this.radio.reset();
     this.hud.reset();
-    this.world.setTime(race.hour, race.weather, def.sweep);
+    this.world.setTime(this.hourOverride ?? race.hour, race.weather, def.sweep);
   }
 
   private setGhost(data: GhostData | null) {
@@ -511,14 +518,14 @@ class Game {
     const input = this.mode === 'race' ? this.input.drive() : NO_INPUT;
     this.acc += dt;
     let steps = 0;
-    while (this.acc >= DT && steps < 14) {
+    while (this.acc >= DT && steps < MAX_STEPS) {
       race.step(input);
       for (const v of this.views) v.capture();
       for (const e of race.events) this.onRaceEvent(e);
       this.acc -= DT;
       steps++;
     }
-    if (steps >= 14) this.acc = 0;
+    if (steps >= MAX_STEPS) this.acc = 0;
     // countdown beats
     if (race.state === 'countdown') {
       const n = Math.ceil(race.countdown - 0.2);
@@ -535,7 +542,11 @@ class Game {
     const car = race.player.car;
     const root = this.playerView.root;
     const cam = this.rig.camera;
-    if (this.mode === 'title') {
+    if (this.freeCam) {
+      cam.position.copy(this.freeCam.pos);
+      cam.lookAt(this.freeCam.look);
+      if (cam.fov !== this.freeCam.fov) { cam.fov = this.freeCam.fov; cam.updateProjectionMatrix(); }
+    } else if (this.mode === 'title') {
       this.rig.orbit(this.clock, root.position, 7.6, 1.4, 0.06, this.track, car.index);
     } else if (this.mode === 'results') {
       this.rig.orbit(this.clock, root.position, 8.5, 1.8, 0.09, this.track, car.index);
@@ -571,7 +582,7 @@ class Game {
     let dt = this.last < 0 ? 1 / 60 : (now - this.last) / 1000;
     this.last = now;
     const frameMs = dt * 1000;
-    dt = Math.min(dt, 0.1);
+    dt = Math.min(dt, MAX_DT);
     this.clock += dt;
     this.handleActions();
     const race = this.race;
@@ -595,7 +606,7 @@ class Game {
     }
     const alpha = this.mode === 'race' || this.mode === 'results' ? clamp(this.acc / DT, 0, 1) : 1;
     // sky: the race's sweep position drives the time of day
-    this.world.setTime(race.hour, race.weather, race.def.sweep);
+    this.world.setTime(this.hourOverride ?? race.hour, race.weather, race.def.sweep);
     const lights = this.world.atm.lights;
     for (const v of this.views) v.sync(alpha, lights);
     this.ghost?.update(race.state === 'countdown' ? 0 : race.time + (race.rewinding ? 0 : alpha * DT));
@@ -670,7 +681,7 @@ class Game {
   /** First frame, benchmark, then the title fades in over the running scene. */
   start() {
     const race = this.race;
-    this.world.setTime(race.hour, race.weather, race.def.sweep);
+    this.world.setTime(this.hourOverride ?? race.hour, race.weather, race.def.sweep);
     for (const v of this.views) v.sync(1, this.world.atm.lights);
     this.rig.orbit(0, this.playerView.root.position, 7.6, 1.4, 0.06, this.track, race.player.car.index);
     this.focus.copy(this.playerView.root.position);

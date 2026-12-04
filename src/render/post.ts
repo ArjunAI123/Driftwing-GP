@@ -1,4 +1,4 @@
-// Post-processing: HDR render, bloom, AgX tone mapping, colour grade from the time of day,
+// Post-processing: HDR render, bloom, ACES filmic tone mapping, colour grade from the time of day,
 // vignette, anti-aliasing, a radial speed blur with a touch of chromatic aberration,
 // SSAO on High and Ultra, and depth of field for photo mode.
 
@@ -115,7 +115,7 @@ export class PostFX {
   private speedPass: EffectPass | null = null;
   private dof: DepthOfFieldEffect | null = null;
   private dofPass: EffectPass | null = null;
-  private tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
+  private tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   state: PostState = { speedBlur: 0, aberration: 0, fade: 0, filter: 0, exposure: 1, bloomBoost: 1 };
   preset: QualityPreset;
 
@@ -210,9 +210,10 @@ export class PostFX {
     const t = a.grade.tint;
     const lum = Math.max(1e-3, t.r * LUMA.x + t.g * LUMA.y + t.b * LUMA.z);
     (g.get('uTint')!.value as THREE.Color).setRGB(
-      THREE.MathUtils.lerp(1, t.r / lum, 0.45), THREE.MathUtils.lerp(1, t.g / lum, 0.45), THREE.MathUtils.lerp(1, t.b / lum, 0.45));
-    g.get('uSat')!.value = a.grade.saturation;
-    g.get('uCon')!.value = a.grade.contrast;
+      THREE.MathUtils.lerp(1, t.r / lum, 0.3), THREE.MathUtils.lerp(1, t.g / lum, 0.3), THREE.MathUtils.lerp(1, t.b / lum, 0.3));
+    // ACES already adds contrast and saturation: apply the palette's grade at part strength
+    g.get('uSat')!.value = 1 + (a.grade.saturation - 1) * 0.55;
+    g.get('uCon')!.value = 1 + (a.grade.contrast - 1) * 0.5;
     g.get('uLift')!.value = a.grade.lift;
     g.get('uFade')!.value = s.fade;
     g.get('uFilter')!.value = s.filter;

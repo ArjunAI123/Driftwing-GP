@@ -22,10 +22,13 @@ const PAL = {
   cityGround: C('#6b6862'),
 };
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
+/** What the ground is made of at the last colorFor() call: vegetation and rock, 0..1. */
+const kind = { veg: 0, rock: 0 };
 
 function colorFor(x: number, z: number, h: number, ny: number, roadDist: number, out: THREE.Color) {
   const biome = biomeAt(x, z);
   const n = regionNoise(x, z, 0.012) * 0.5 + 0.5;
+  kind.veg = 0; kind.rock = 0;
   if (h < -0.3) {
     out.copy(PAL.shallow).lerp(PAL.deep, THREE.MathUtils.smoothstep(-h, 0.5, 14));
     return out;
@@ -34,6 +37,7 @@ function colorFor(x: number, z: number, h: number, ny: number, roadDist: number,
     out.copy(PAL.wetSand).lerp(PAL.sand, THREE.MathUtils.smoothstep(h, 0.1, 1.6));
     return out;
   }
+  kind.veg = biome === 'city' ? 0.3 : 1;
   switch (biome) {
     case 'forest': out.copy(PAL.forest).lerp(PAL.needles, n * 0.6); break;
     case 'mountain': out.copy(PAL.alpine).lerp(PAL.forest, n * 0.5); break;
@@ -48,9 +52,18 @@ function colorFor(x: number, z: number, h: number, ny: number, roadDist: number,
     tmp.multiplyScalar(0.85 + n * 0.3);
     out.lerp(tmp, rock);
   }
-  if (h > 430) out.lerp(PAL.snow, THREE.MathUtils.smoothstep(h + n * 60, 430, 520) * (1 - rock * 0.6));
+  kind.rock = rock;
+  kind.veg *= 1 - rock;
+  if (h > 430) {
+    const snow = THREE.MathUtils.smoothstep(h + n * 60, 430, 520) * (1 - rock * 0.6);
+    out.lerp(PAL.snow, snow);
+    kind.veg *= 1 - snow;
+  }
   // worn verges near the road
-  if (roadDist < 12) out.lerp(tmp2.copy(PAL.dirt), (1 - roadDist / 12) * 0.55);
+  if (roadDist < 12) {
+    out.lerp(tmp2.copy(PAL.dirt), (1 - roadDist / 12) * 0.55);
+    kind.veg *= 0.4 + 0.6 * roadDist / 12;
+  }
   return out;
 }
 
@@ -71,29 +84,53 @@ export function createTerrainMaterial() {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, worldUniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 aKind;\nvarying vec3 vWPos;\nvarying vec3 vWNor;\nvarying vec2 vKind;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNor = objectNormal;\nvKind = aKind;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uNoise; uniform sampler2D uDetail; uniform float uWet; uniform float uTime;
-varying vec3 vWPos;
+varying vec3 vWPos; varying vec3 vWNor; varying vec2 vKind;
+float dwRock;
 ${worldNormalGLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-  vec4 tn = texture2D(uNoise, vWPos.xz * 0.0023);
-  vec4 tn2 = texture2D(uNoise, vWPos.xz * 0.021);
-  float macro = tn.r * 0.55 + tn2.g * 0.45;
-  diffuseColor.rgb *= 0.74 + macro * 0.52;
+  vec4 nA = texture2D(uNoise, vWPos.xz * 0.0023); // ~430 m
+  vec4 nB = texture2D(uNoise, vWPos.xz * 0.019);  // ~50 m
+  vec4 nC = texture2D(uNoise, vWPos.xz * 0.11);   // ~9 m
+  vec4 nD = texture2D(uNoise, vWPos.xz * 0.63);   // ~1.6 m
+  vec3 c = diffuseColor.rgb * (0.8 + (nA.r * 0.55 + nB.g * 0.45) * 0.4);
+  float veg = vKind.x;
+  // grassland: darker scrub patches, paler dry patches, clumps up close, worn earth
+  float scrubK = smoothstep(0.56, 0.74, nB.g * 0.7 + nC.r * 0.3) * veg;
+  c = mix(c, c * vec3(0.5, 0.66, 0.46), scrubK);
+  float dryK = smoothstep(0.58, 0.8, (1.0 - nB.g) * 0.6 + nC.g * 0.4) * veg;
+  c = mix(c, c * vec3(1.28, 1.14, 0.86), dryK);
+  c *= mix(1.0, 0.8 + nD.a * 0.4, veg);
+  float bare = smoothstep(0.72, 0.86, nC.a * 0.7 + (1.0 - nB.b) * 0.3) * veg * 0.55;
+  c = mix(c, vec3(0.3, 0.235, 0.16) * (0.85 + nD.r * 0.3), bare);
+  // rock: steep faces get layered stone with a ragged edge
+  vec3 wn = normalize(vWNor);
+  float steep = 1.0 - wn.y;
+  dwRock = max(vKind.y, smoothstep(0.3, 0.46, steep + (nC.b - 0.5) * 0.22)) * step(1.2, vWPos.y);
+  float strata = texture2D(uNoise, vec2(vWPos.y * 0.09, dot(vWPos.xz, vec2(0.0031, 0.0047)))).r;
+  vec3 ax = abs(wn);
+  float tri = texture2D(uNoise, vWPos.zy * 0.21).g * ax.x + texture2D(uNoise, vWPos.xy * 0.21).g * ax.z + nD.g * ax.y;
+  tri /= ax.x + ax.y + ax.z;
+  vec3 stone = mix(vec3(0.36, 0.33, 0.29), vec3(0.62, 0.58, 0.52), smoothstep(0.25, 0.75, strata * 0.6 + tri * 0.4));
+  stone = mix(stone, diffuseColor.rgb, vKind.y * 0.45);
+  c = mix(c, stone, dwRock);
+  diffuseColor.rgb = c;
   float shoreK = smoothstep(1.4, 0.1, vWPos.y) * smoothstep(-1.4, -0.1, vWPos.y);
   float wave = texture2D(uNoise, vWPos.xz * 0.04 + vec2(uTime * 0.015, uTime * 0.01)).b;
   float foam = shoreK * smoothstep(0.5, 0.75, wave + 0.22 * sin(uTime * 1.2 + (vWPos.x + vWPos.z) * 0.06));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), foam * 0.75);
   diffuseColor.rgb *= 1.0 - uWet * 0.32;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  roughnessFactor = mix(roughnessFactor, 0.4, uWet * 0.65);`)
+  roughnessFactor = mix(roughnessFactor, 0.4, uWet * 0.65);
+  roughnessFactor = mix(roughnessFactor, 0.78, dwRock);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   vec3 tdn = texture2D(uDetail, vWPos.xz * 0.16).xyz * 2.0 - 1.0;
   vec3 tdn2 = texture2D(uDetail, vWPos.xz * 0.031).xyz * 2.0 - 1.0;
-  normal = dwPerturb(normal, tdn.xy * 0.6 + tdn2.xy * 0.6, 0.6);`);
+  normal = dwPerturb(normal, tdn.xy * 0.6 + tdn2.xy * 0.6, 0.6 + dwRock * 0.5);`);
   };
   return mat;
 }
@@ -119,12 +156,14 @@ function buildChunk(spec: ChunkSpec, track: Track, nearCovered: (x: number, z: n
   const V = segs + 1;
   const vCount = V * V + V * 4;
   const pos = new Float32Array(vCount * 3), nor = new Float32Array(vCount * 3), col = new Float32Array(vCount * 3);
+  const knd = new Float32Array(vCount * 2);
   const c = new THREE.Color();
   let p = 0;
-  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, cc: THREE.Color) => {
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, cc: THREE.Color, veg: number, rock: number) => {
     pos[p * 3] = x; pos[p * 3 + 1] = y; pos[p * 3 + 2] = z;
     nor[p * 3] = nx; nor[p * 3 + 1] = ny; nor[p * 3 + 2] = nz;
     col[p * 3] = cc.r; col[p * 3 + 1] = cc.g; col[p * 3 + 2] = cc.b;
+    knd[p * 2] = veg; knd[p * 2 + 1] = rock;
     p++;
   };
   for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
@@ -141,7 +180,7 @@ function buildChunk(spec: ChunkSpec, track: Track, nearCovered: (x: number, z: n
       if (k >= 0) rd = Math.max(0, Math.abs(track.project(x, z, k).lat) - track.halfW[k] - track.shoulder);
     }
     colorFor(x, z, h, ny, rd, c);
-    put(x, h, z, nx, ny, nz, c);
+    put(x, h, z, nx, ny, nz, c, kind.veg, kind.rock);
   }
   // skirts: copy the border ring 10 m down
   const ring: number[] = [];
@@ -152,7 +191,7 @@ function buildChunk(spec: ChunkSpec, track: Track, nearCovered: (x: number, z: n
   const skirtStart = p;
   for (const r of ring) {
     c.setRGB(col[r * 3], col[r * 3 + 1], col[r * 3 + 2]);
-    put(pos[r * 3], pos[r * 3 + 1] - 10, pos[r * 3 + 2], nor[r * 3], nor[r * 3 + 1], nor[r * 3 + 2], c);
+    put(pos[r * 3], pos[r * 3 + 1] - 10, pos[r * 3 + 2], nor[r * 3], nor[r * 3 + 1], nor[r * 3 + 2], c, knd[r * 2], knd[r * 2 + 1]);
   }
   const idx: number[] = [];
   for (let j = 0; j < segs; j++) for (let i = 0; i < segs; i++) {
@@ -164,7 +203,7 @@ function buildChunk(spec: ChunkSpec, track: Track, nearCovered: (x: number, z: n
     const sa = skirtStart + k, sb = skirtStart + ((k + 1) % ring.length);
     idx.push(a, b, sa, b, sb, sa, a, sa, b, b, sa, sb); // both windings: skirts seen from either side
   }
-  return { pos: pos.subarray(0, p * 3), nor: nor.subarray(0, p * 3), col: col.subarray(0, p * 3), idx, count: p };
+  return { pos: pos.subarray(0, p * 3), nor: nor.subarray(0, p * 3), col: col.subarray(0, p * 3), knd: knd.subarray(0, p * 2), idx, count: p };
 }
 
 export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial, detail = 1): TerrainBuild {
@@ -214,15 +253,16 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     specs.push({ x0: gx * FAR, z0: gz * FAR, size: FAR, segs: 16, carve: false, hint: 0, far: true });
   }
   // build and merge into ~512 m groups
-  const groups = new Map<string, { pos: number[]; nor: number[]; col: number[]; idx: number[]; count: number }>();
+  const groups = new Map<string, { pos: number[]; nor: number[]; col: number[]; knd: number[]; idx: number[]; count: number }>();
   for (const s of specs) {
     const ch = buildChunk(s, track, nearCovered);
     if (!ch) continue;
     const key = s.far ? `f${Math.floor(s.x0 / 1024)},${Math.floor(s.z0 / 1024)}` : `n${Math.floor(s.x0 / 512)},${Math.floor(s.z0 / 512)}`;
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { pos: [], nor: [], col: [], idx: [], count: 0 }));
+    if (!g) groups.set(key, (g = { pos: [], nor: [], col: [], knd: [], idx: [], count: 0 }));
     const base = g.count;
     for (let i = 0; i < ch.pos.length; i++) { g.pos.push(ch.pos[i]); g.nor.push(ch.nor[i]); g.col.push(ch.col[i]); }
+    for (let i = 0; i < ch.knd.length; i++) g.knd.push(ch.knd[i]);
     for (const k of ch.idx) g.idx.push(k + base);
     g.count += ch.count;
   }
@@ -231,6 +271,7 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(g.col, 3));
+    geo.setAttribute('aKind', new THREE.Float32BufferAttribute(g.knd, 2));
     geo.setIndex(g.count > 65535 ? new THREE.Uint32BufferAttribute(g.idx, 1) : new THREE.Uint16BufferAttribute(g.idx, 1));
     geo.computeBoundingSphere();
     geo.computeBoundingBox();

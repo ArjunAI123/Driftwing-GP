@@ -7,3 +7,4 @@ dist/
 # raw sponsor downloads before cleanup; processed files live in public/
 gen-raw/
 test-results/
+playtest-output/

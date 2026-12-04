@@ -57,6 +57,14 @@ export class CarView {
       wv.pivot.position.y = wv.radius + ws.compress;
     }
     v.setDeploy(car.wingDeploy);
+    // contact shadow: stays on the ground under the car and fades as it leaves it
+    let gy = 0;
+    for (const w of car.wheels) gy += w.groundY;
+    const above = Math.max(0, r.position.y - gy / car.wheels.length);
+    const cm = v.contact.material as THREE.MeshBasicMaterial;
+    cm.opacity = 0.62 * Math.max(0, 1 - above / 2.5);
+    v.contact.visible = cm.opacity > 0.01;
+    v.contact.position.y = 0.02 - above;
     const braking = car.brake > 0.1 || car.handbrake;
     v.setLights(lights, braking);
     if (this.beam) this.beam.intensity = lights * 60;

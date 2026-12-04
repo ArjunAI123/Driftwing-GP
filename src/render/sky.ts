@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { Atmosphere } from './tod';
 import { getTextures } from './textures';
+import { sunSideGLSL } from './shaderChunks';
 
 const skyVert = /* glsl */ `
 varying vec3 vDir;
@@ -14,23 +15,27 @@ void main() {
 }`;
 
 const skyFrag = /* glsl */ `
-uniform vec3 uSunDir, uMoonDir, uZenith, uHorizon, uGround, uSunColor, uFog, uCloudLit, uCloudShade;
+uniform vec3 uSunDir, uMoonDir, uZenith, uHorizon, uAway, uGround, uSunColor, uFog, uFogSun, uCloudLit, uCloudShade;
 uniform float uCloudCover, uStars, uTime, uGlow, uSunSize, uEnv;
 uniform sampler2D uNoise;
 varying vec3 vDir;
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+${sunSideGLSL}
 void main() {
   vec3 dir = normalize(vDir);
   float y = dir.y;
   float up = max(y, 0.0);
-  vec3 col = mix(uHorizon, uZenith, pow(up, 0.55));
-  // warm band towards the sun near the horizon
+  float side = dwSunSide(dir, uSunDir);
+  vec3 hz = mix(uAway, uHorizon, side);
+  vec3 fogc = mix(uFog, uFogSun, side);
+  vec3 col = mix(hz, uZenith, 1.0 - exp(-up * 4.0));
+  // warm glow around the sun, strongest along the horizon
   float sd = max(dot(dir, uSunDir), 0.0);
   float horizonBand = exp(-abs(y) * 9.0);
-  col += uSunColor * horizonBand * pow(sd, 3.0) * 0.55 * uGlow;
-  col += uSunColor * (pow(sd, 10.0) * 0.35 + pow(sd, 120.0) * 1.2) * uGlow;
+  col += uSunColor * horizonBand * pow(sd, 6.0) * 0.4 * uGlow;
+  col += uSunColor * (pow(sd, 12.0) * 0.28 + pow(sd, 160.0) * 0.9 + pow(sd, 1400.0) * 2.5) * uGlow;
   // below the horizon: haze into the ground colour
-  if (y < 0.0) col = mix(mix(uHorizon, uFog, 0.6), uGround, smoothstep(0.0, -0.22, y));
+  if (y < 0.0) col = mix(mix(hz, fogc, 0.6), uGround, smoothstep(0.0, -0.22, y));
   // stars
   if (uStars > 0.01 && y > 0.0) {
     vec2 suv = vec2(atan(dir.z, dir.x) * 2.0, y * 3.2) * 70.0;
@@ -58,12 +63,12 @@ void main() {
     float dens = smoothstep(th, th + 0.45, n);
     vec3 cc = mix(uCloudLit, uCloudShade, dens * 0.85);
     cc += uSunColor * pow(sd, 4.0) * (1.0 - dens) * 0.9 * uGlow;
-    cc = mix(cc, uFog, 1.0 - smoothstep(0.0, 0.25, y));
+    cc = mix(cc, fogc, 1.0 - smoothstep(0.0, 0.25, y));
     col = mix(col, cc, cloud * 0.96);
   }
   col += uSunColor * disk * 28.0 * (1.0 - cloud);
-  // horizon haze matching the fog
-  col = mix(col, uFog, exp(-max(y + 0.01, 0.0) * 18.0) * 0.65);
+  // horizon haze matching the fog on distant land
+  col = mix(col, fogc + uSunColor * pow(sd, 8.0) * 0.12 * uGlow, exp(-max(y + 0.01, 0.0) * 18.0) * 0.65);
   gl_FragColor = vec4(col * uEnv, 1.0);
 }`;
 
@@ -87,8 +92,9 @@ export class Sky {
     const tex = getTextures();
     const uniforms = {
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
-      uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
-      uSunColor: { value: new THREE.Color() }, uFog: { value: new THREE.Color() },
+      uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uAway: { value: new THREE.Color() },
+      uGround: { value: new THREE.Color() },
+      uSunColor: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uFogSun: { value: new THREE.Color() },
       uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
       uCloudCover: { value: 0.3 }, uStars: { value: 0 }, uTime: { value: 0 }, uGlow: { value: 1 },
       uSunSize: { value: 0.99965 }, uEnv: { value: 1 }, uNoise: { value: tex.noise },
@@ -142,9 +148,11 @@ export class Sky {
     u.uMoonDir.value.copy(a.moonDir);
     u.uZenith.value.copy(a.zenith);
     u.uHorizon.value.copy(a.horizon);
+    u.uAway.value.copy(a.away);
     u.uGround.value.copy(a.ground);
     u.uSunColor.value.copy(a.sunColor).multiplyScalar(forEnv ? 0.6 : 1);
     u.uFog.value.copy(a.fogColor);
+    u.uFogSun.value.copy(a.fogSun);
     u.uCloudLit.value.copy(a.cloudLit);
     u.uCloudShade.value.copy(a.cloudShade);
     u.uCloudCover.value = a.cloudCover;

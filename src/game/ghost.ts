@@ -49,6 +49,7 @@ export class GhostCar {
     this.data = data;
     this.n = data.f.length / STRIDE;
     vis.root.rotation.order = 'YXZ';
+    vis.contact.visible = false;
     vis.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;

@@ -581,32 +581,40 @@ export class Track {
 
   // ---------- queries ----------
 
-  /** Nearest sample by searching the whole route (grid accelerated). */
+  /** Calls fn(i) for every sample within radius of (x, z), and possibly a few more. */
+  forEachSampleNear(x: number, z: number, radius: number, fn: (i: number) => void) {
+    const c = this.gridCell;
+    const x0 = Math.floor((x - radius) / c), x1 = Math.floor((x + radius) / c);
+    const z0 = Math.floor((z - radius) / c), z1 = Math.floor((z + radius) / c);
+    for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
+      const arr = this.grid.get(ix * 73856093 ^ iz * 19349663);
+      if (arr) for (const i of arr) fn(i);
+    }
+  }
+
+  /** Nearest sample by searching the whole route (grid accelerated, exact). */
   nearestGlobal(x: number, z: number, y?: number): number {
     let best = -1, bestD = Infinity;
-    const gx = Math.floor(x / this.gridCell), gz = Math.floor(z / this.gridCell);
-    for (let r = 0; r <= 4 && best < 0; r++) {
-      for (let ix = gx - r; ix <= gx + r; ix++) for (let iz = gz - r; iz <= gz + r; iz++) {
-        if (Math.max(Math.abs(ix - gx), Math.abs(iz - gz)) !== r) continue;
-        const arr = this.grid.get(ix * 73856093 ^ iz * 19349663);
-        if (!arr) continue;
-        for (const i of arr) {
-          let d = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2;
-          if (y !== undefined) d += Math.max(0, Math.abs(this.y[i] - y) - 4) ** 2 * 4;
-          if (d < bestD) { bestD = d; best = i; }
+    const cell = this.gridCell;
+    const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+    const consider = (i: number) => {
+      let d = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2;
+      if (y !== undefined) d += Math.max(0, Math.abs(this.y[i] - y) - 4) ** 2 * 4;
+      if (d < bestD) { bestD = d; best = i; }
+    };
+    for (let r = 0; r <= 10; r++) {
+      for (let ix = gx - r; ix <= gx + r; ix++) {
+        // walk only the ring's border cells
+        const edge = ix === gx - r || ix === gx + r;
+        for (let iz = gz - r; iz <= gz + r; iz += edge || r === 0 ? 1 : 2 * r) {
+          const arr = this.grid.get(ix * 73856093 ^ iz * 19349663);
+          if (arr) for (const i of arr) consider(i);
         }
       }
-      if (best >= 0 && r === 0) {
-        // also look one ring further to be safe at cell borders
-        continue;
-      }
+      // every sample not yet seen lies in ring r + 1 or further: at least r cells away
+      if (best >= 0 && bestD <= (r * cell) ** 2) return best;
     }
-    if (best < 0) {
-      for (let i = 0; i < this.n; i++) {
-        const d = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2;
-        if (d < bestD) { bestD = d; best = i; }
-      }
-    }
+    for (let i = 0; i < this.n; i++) consider(i);
     return best;
   }
 

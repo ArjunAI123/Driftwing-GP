@@ -7,9 +7,12 @@ import { Water } from '../render/water';
 import { createAtmosphere, evaluate, type Atmosphere, type SkySweep, type WeatherKey } from '../render/tod';
 import { buildTerrain, createTerrainMaterial, worldUniforms, type TerrainBuild } from '../world/terrainMesh';
 import { buildRoad, type RoadBuild } from '../world/roadMesh';
+import { buildScenery, createSceneryMaterial, type SceneryBuild } from '../world/scenery';
+import { placeScenery } from '../world/sceneryLayout';
 import type { Track } from '../world/track';
 import type { QualityPreset } from '../render/quality';
 import { smoothstep } from '../core/math';
+import { setFogShared } from '../render/shaderChunks';
 
 export class World {
   scene = new THREE.Scene();
@@ -17,9 +20,14 @@ export class World {
   water: Water;
   terrain: TerrainBuild;
   road: RoadBuild;
+  scenery: SceneryBuild;
   atm: Atmosphere = createAtmosphere();
   fog: THREE.FogExp2;
+  private glow = new THREE.Color();
   private terrainMaterial: THREE.MeshStandardMaterial;
+  private sceneryMaterial = createSceneryMaterial();
+  private sceneryDensity = -1;
+  private sceneryDistance = 650;
 
   constructor(private renderer: THREE.WebGLRenderer, public track: Track, preset: QualityPreset) {
     const scene = this.scene;
@@ -34,9 +42,22 @@ export class World {
     scene.add(this.terrain.group);
     this.road = buildRoad(track);
     scene.add(this.road.group);
+    this.scenery = this.makeScenery(preset);
+  }
+
+  private makeScenery(p: QualityPreset) {
+    this.sceneryDensity = p.scenery;
+    const s = buildScenery(placeScenery(this.track, Math.min(1, p.scenery)), this.sceneryMaterial, p.shadowMap > 0);
+    this.scene.add(s.group);
+    return s;
   }
 
   applyPreset(p: QualityPreset) {
+    this.sceneryDistance = p.sceneryDistance;
+    if (this.scenery && Math.min(1, p.scenery) !== Math.min(1, this.sceneryDensity)) {
+      this.scenery.dispose();
+      this.scenery = this.makeScenery(p);
+    }
     this.sky.bakeInterval = p.envInterval;
     this.sky.setShadowExtent(p.shadowExtent, Math.max(512, p.shadowMap));
     this.sky.sun.castShadow = p.shadowMap > 0;
@@ -52,8 +73,12 @@ export class World {
     const a = this.atm;
     this.sky.update(a, time, camera, focus, forceBake);
     this.water.update(camera);
+    this.scenery.update(camera, this.sceneryDistance);
     this.fog.color.copy(a.fogColor);
     this.fog.density = a.fogDensity;
+    // matches the sky's horizon haze (sky.ts) so land melts into the horizon
+    this.glow.copy(a.sunColor).multiplyScalar(0.12 * a.glow * THREE.MathUtils.smoothstep(a.sunDir.y, -0.06, 0.04));
+    setFogShared(a.fogSun, a.sunDir, this.glow);
     worldUniforms.uTime.value = time;
     worldUniforms.uWet.value = a.wetness;
     worldUniforms.uLights.value = a.lights;
@@ -70,6 +95,8 @@ export class World {
     this.terrain.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.terrainMaterial.dispose();
     this.road.dispose();
+    this.scenery.dispose();
+    this.sceneryMaterial.dispose();
     this.sky.dispose();
     this.water.mesh.geometry.dispose();
     this.water.material.dispose();
