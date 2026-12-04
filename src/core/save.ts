@@ -47,6 +47,10 @@ export interface EventRecord {
   plays: number;
 }
 
+/** Bumped whenever a route changes shape: best times and ghosts set on an older layout no longer
+ *  count (medals, money and cars are kept). 2: the wing gates at Gull Point and Porto Lume. */
+export const LAYOUT = 2;
+
 export interface Progress {
   playerName: string;
   credits: number;
@@ -61,6 +65,8 @@ export interface Progress {
   firstRaceDone: boolean;
   tips: Record<string, boolean>;
   rev: number;
+  /** the route layout its best times belong to (see LAYOUT) */
+  layout: number;
 }
 
 export interface SaveData {
@@ -94,6 +100,7 @@ export function defaultProgress(): Progress {
   return {
     playerName: 'You', credits: 0, ownedCars: ['puffin', 'albatross'], currentCar: 'albatross',
     cars: {}, events: {}, classification: {}, champions: [], firstRaceDone: false, tips: {}, rev: 0,
+    layout: LAYOUT,
   };
 }
 
@@ -144,14 +151,16 @@ function normalize(raw: unknown): SaveData | null {
   if (r.version !== 1) return null;
   const base = defaultSave();
   const events: Record<string, EventRecord> = {};
+  // best times from an older track layout were set on a different road
+  const sameLayout = (r.progress?.layout ?? 1) >= LAYOUT;
   for (const [k, v] of Object.entries(r.progress?.events ?? {})) {
     const e = v as Partial<EventRecord>;
-    events[k] = { medal: 0, bestScore: 0, position: 0, plays: 0, ...e, bestMs: typeof e.bestMs === "number" ? e.bestMs : Infinity };
+    events[k] = { medal: 0, bestScore: 0, position: 0, plays: 0, ...e, bestMs: sameLayout && typeof e.bestMs === 'number' ? e.bestMs : Infinity };
   }
   return {
     version: 1,
     settings: { ...base.settings, ...r.settings, keys: { ...base.settings.keys, ...(r.settings?.keys ?? {}) } },
-    progress: { ...base.progress, ...r.progress, events },
+    progress: { ...base.progress, ...r.progress, events, layout: LAYOUT },
   };
 }
 
@@ -232,11 +241,12 @@ export class SaveStore {
     this.save(false);
   }
 
+  /** Ghosts are filed under the layout they were driven on, so an older one is never raced. */
   loadGhost(eventId: string): string | null {
-    try { return this.store?.getItem(GHOST_PREFIX + eventId) ?? null; } catch { return null; }
+    try { return this.store?.getItem(`${GHOST_PREFIX}${eventId}@${LAYOUT}`) ?? null; } catch { return null; }
   }
   saveGhost(eventId: string, data: string) {
-    try { this.store?.setItem(GHOST_PREFIX + eventId, data); } catch { /* ignore */ }
+    try { this.store?.setItem(`${GHOST_PREFIX}${eventId}@${LAYOUT}`, data); } catch { /* ignore */ }
   }
   resetAll() {
     try {

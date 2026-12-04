@@ -14,16 +14,22 @@ export interface Cove {
   x: number; z: number; rx: number; rz: number; rot: number;
 }
 
-/** Coves cut into the cliffs. Wing gates glide across their mouths.
- *  Centred a little inland of the shoreline so most of the ellipse is an inlet. */
+/** Coves cut into the cliffs: two on the Corniche Alta, one on the Gull Point headland. Wing
+ *  gates glide across their mouths. Centred a little inland of the shoreline so most of the
+ *  ellipse is an inlet. */
 export const COVES: Cove[] = [
   { x: -2950, z: 0, rx: 42, rz: 95, rot: 0 },
   { x: -1800, z: 0, rx: 40, rz: 92, rot: 0 },
+  { x: 1285, z: 0, rx: 40, rz: 70, rot: 0 },
 ];
 
-/** Harbour basin at Porto Lume (crossed by the harbour wing jump). */
+/** Line of Porto Lume's waterfront road (a causeway where it runs out over the bay). */
+export const WATERFRONT_Z = 40;
+
+/** Porto Lume's harbour: a quay-walled basin on the waterfront, open to the bay. The road
+ *  swings round its quays; the harbour wing gate jumps straight across its mouth. */
 export const BASINS: Cove[] = [
-  { x: 330, z: -30, rx: 60, rz: 40, rot: 0 },
+  { x: 322, z: WATERFRONT_Z + 20, rx: 50, rz: 42, rot: 0 },
 ];
 
 /** z coordinate of the shoreline at x. */

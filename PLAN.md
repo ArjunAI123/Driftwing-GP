@@ -41,7 +41,7 @@ Cars: original designs named after seabirds. Each suggests a class (a 90s rally 
 |---|---|---|---|
 | Corniche Alta | cliffside switchbacks above the sea | sprint | two wing gates over the switchbacks |
 | Porto Lume | pastel harbour town and quays | circuit | harbour wing jump over the boats |
-| Gull Point | lighthouse headland | circuit | fast sweepers, drift zone |
+| Gull Point | lighthouse headland | circuit | fast sweepers, a wing gate across the cove |
 | Greywater Pines | pine forest | sprint | storm rolls in, then clears |
 | Halvard Pass | mountain pass | sprint (hillclimb) | hairpins, drift zone |
 | Meridian Neon | city stretch | circuit | night, wet streets, neon |

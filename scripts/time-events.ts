@@ -4,6 +4,11 @@
 //
 //   npx tsx scripts/time-events.ts                 every event
 //   npx tsx scripts/time-events.ts dawn-patrol     just these
+//   GATES=1 PILOT_DRIFT=0.6 npx tsx ...             the pilot drifts and glides, as a player can
+//
+// Each timed event also prints the medal targets that follow from the run: bronze, silver,
+// gold and Zenith at 1.25, 1.125, 1.04 and 0.97 times the pilot's time (a race's Zenith is a
+// win under 0.98 times it), rounded to half a second.
 
 import { EVENTS, EVENT_BY_ID } from '../src/game/events';
 import { Race } from '../src/game/race';
@@ -24,7 +29,8 @@ const s = (ms: number) => (ms / 1000).toFixed(1);
 for (const def of list) {
   let track = tracks.get(def.route);
   if (!track) tracks.set(def.route, (track = new Track(ROUTES[def.route]())));
-  const race = new Race(def, track);
+  // a sunset event is timed without its sunset, so the run shows where the light should fall
+  const race = new Race(def.type === 'sunset' ? { ...def, targets: [1e9, 1e9, 1e9, 1e9] } : def, track);
   race.difficulty = (process.env.DIFF as 'easy' | 'normal' | 'hard') ?? 'normal';
   const car = playerCar(CARS.map((c) => c.id), process.env.CAR ?? 'albatross', def.classes).id;
   def.rivals.forEach((id, k) => {
@@ -35,6 +41,7 @@ for (const def of list) {
   const player = race.addRacer('player', 'You', CAR_BY_ID[car], defaultCarSetup(), '#ffffff', null, def.rivals.length);
   // medal targets assume a clean, grippy line: the pilot drifts only when asked to
   race.autopilot = new AIDriver(player.car, track, { ...PILOT, drift: Number(process.env.PILOT_DRIFT ?? 0) });
+  race.autopilot.useGates = process.env.GATES === '1';
   player.car.holoSolid = false;
   player.car.driftEnabled = true;
   const idle = { throttle: 0, brake: 0, steer: 0, handbrake: false, wing: false, analogSteer: false };
@@ -55,9 +62,13 @@ for (const def of list) {
   const wall = performance.now() - t0;
   const rivals = race.racers.filter((r) => r.ai).map((r) => `${r.name} ${r.car.def.id} ${r.finished ? s(r.finishMs) : 'dnf'}${rivalGlides.get(r.name) ? ` (${rivalGlides.get(r.name)} glides)` : ''}`).join(', ');
   const line = def.type === 'drift' ? `score ${Math.round(race.score)}` : `${s(player.finishMs)} s`;
+  const half = (k: number) => Math.round((player.finishMs * k) / 500) * 500;
+  const targets = def.type === 'timeattack' || def.type === 'sunset' ? [half(1.25), half(1.125), half(1.04), half(0.97)]
+    : def.type === 'drift' ? null : [0, 0, 0, half(0.98)];
   console.log(
     `${def.id.padEnd(18)} ${def.type.padEnd(10)} ${car.padEnd(10)} ${line.padEnd(12)} P${player.position} ` +
     `glides ${glides} drift ${drifts.toFixed(0)} s respawns ${respawns} medal ${race.medal()} ${race.sunsetHit ? 'SUNSET HIT ' : ''}(${(wall / 1000).toFixed(1)} s)` +
+    (targets && player.finished ? `\n${' '.repeat(19)}targets [${targets.join(', ')}] (now [${def.targets.join(', ')}])` : '') +
     (rivals ? `\n${' '.repeat(19)}${rivals}` : ''),
   );
 }

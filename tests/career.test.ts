@@ -6,7 +6,7 @@ import {
 import { CHAMPIONSHIPS, EVENTS, EVENT_BY_ID, isRace } from '../src/game/events';
 import { POINTS } from '../src/game/roster';
 import { CAR_BY_ID } from '../src/car/carDefs';
-import { defaultProgress, defaultSave, defaultCarSetup, mergeSaves, type Progress } from '../src/core/save';
+import { defaultProgress, defaultSave, defaultCarSetup, mergeSaves, SaveStore, LAYOUT, type Progress } from '../src/core/save';
 
 const champ = (id: string) => CHAMPIONSHIPS.find((c) => c.id === id)!;
 
@@ -190,5 +190,31 @@ describe('save merge', () => {
     const m = mergeSaves(old as never, defaultSave()).progress;
     expect(m.classification).toEqual({});
     expect(m.champions).toEqual([]);
+  });
+
+  it('drops best times and ghosts from an older track layout, keeping medals and the rest', () => {
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    const old = defaultSave() as unknown as { progress: Record<string, unknown> };
+    delete old.progress.layout;
+    old.progress.credits = 4200;
+    old.progress.events = { 'dawn-patrol': { medal: 3, bestMs: 99000, bestScore: 0, position: 1, plays: 4 } };
+    mem.set('driftwing-gp:save:v1', JSON.stringify(old));
+    mem.set('driftwing-gp:ghost:dawn-patrol', 'old ghost');
+    const s = new SaveStore(store);
+    s.load();
+    expect(s.data.progress.events['dawn-patrol']).toEqual({ medal: 3, bestMs: Infinity, bestScore: 0, position: 1, plays: 4 });
+    expect(s.data.progress.credits).toBe(4200);
+    expect(s.data.progress.layout).toBe(LAYOUT);
+    expect(s.loadGhost('dawn-patrol')).toBe(null);
+    s.saveGhost('dawn-patrol', 'new ghost');
+    expect(s.loadGhost('dawn-patrol')).toBe('new ghost');
+    // a save from this layout keeps its best time
+    const now = defaultSave();
+    now.progress.events = { 'dawn-patrol': { medal: 3, bestMs: 121000, bestScore: 0, position: 1, plays: 5 } };
+    mem.set('driftwing-gp:save:v1', JSON.stringify(now));
+    const t = new SaveStore(store);
+    t.load();
+    expect(t.data.progress.events['dawn-patrol'].bestMs).toBe(121000);
   });
 });

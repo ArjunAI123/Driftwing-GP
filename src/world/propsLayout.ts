@@ -99,8 +99,8 @@ function wants(track: Track): Want[] {
       return [
         { kind: 'fishing_boat', at: [b.x, b.z], reach: 60, ground: 'water', facing: 'random', count: 4, spacing: 18 },
         { kind: 'fishing_boat', at: [b.x + 40, shoreZ(b.x + 40) + 40], reach: 120, ground: 'water', facing: 'random', count: 3, spacing: 22 },
-        { kind: 'market_stall', at: [b.x - 20, b.z - 185], reach: 90, ground: 'land', maxRoad: 14, facing: 'road', count: 3, spacing: 7, level: 1 },
-        { kind: 'cafe_table', at: [b.x + 60, b.z - 180], reach: 90, ground: 'land', maxRoad: 14, facing: 'road', count: 5, spacing: 4.5, level: 0.8 },
+        { kind: 'market_stall', at: [310, -215], reach: 90, ground: 'land', maxRoad: 14, facing: 'road', count: 3, spacing: 7, level: 1 },
+        { kind: 'cafe_table', at: [390, -210], reach: 90, ground: 'land', maxRoad: 14, facing: 'road', count: 5, spacing: 4.5, level: 0.8 },
         { kind: 'beach_umbrella', at: [b.x - 120, shoreZ(b.x - 120) - 4], reach: 110, ground: 'shore', facing: 'sea', count: 4, spacing: 6 },
       ];
     }

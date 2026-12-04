@@ -1,17 +1,17 @@
 // Route layouts on the Solmara Coast. Each route is a stretch of the same region.
 
-import { COVES, BASINS, shoreZ, type Cove } from './region';
+import { COVES, BASINS, WATERFRONT_Z, shoreZ, type Cove } from './region';
 import type { RouteDef, RoutePoint, WingGateDef } from './track';
 
 const coast = (x: number, d: number, y?: number): RoutePoint => ({ x, z: shoreZ(x) - d, y });
 
-/** Points around the inland side of a cove at road offset `d` from the shore,
- *  plus the wing gate that glides straight across the cove's mouth. */
-function coveDetour(c: Cove, d: number, steps = 7) {
-  const k = 1.18 + 44 / c.rz;
-  const zRoad = shoreZ(c.x) - d;
-  const a0 = Math.asin(Math.max(-0.9, Math.min(0.9, (c.z - zRoad) / (c.rz * k))));
-  const at = (a: number): RoutePoint => ({ x: c.x + c.rx * (k + 0.25) * Math.cos(a), z: c.z + c.rz * k * Math.sin(a) });
+/** Road around the inland side of a water inlet (a cove or the harbour), leaving and rejoining
+ *  the straight line z = zRoad, with the inlet's own radii plus a margin (radX, radZ). Also the
+ *  wing gate that glides straight across the inlet's mouth, and points on that line before the
+ *  detour and after it (so the run-up to the kicker and the landing are straight). */
+function inletDetour(c: Cove, zRoad: number, radX: number, radZ: number, steps: number) {
+  const a0 = Math.asin(Math.max(-0.9, Math.min(0.9, (c.z - zRoad) / radZ)));
+  const at = (a: number): RoutePoint => ({ x: c.x + radX * Math.cos(a), z: c.z + radZ * Math.sin(a) });
   const pts: RoutePoint[] = [];
   const start = Math.PI + a0, end = 2 * Math.PI - a0;
   for (let i = 0; i <= steps; i++) pts.push(at(start + ((end - start) * i) / steps));
@@ -22,7 +22,15 @@ function coveDetour(c: Cove, d: number, steps = 7) {
   const gate: WingGateDef = { launch: [s.x - ux * 14, s.z - uz * 14], land: [e.x + ux * 24, e.z + uz * 24] };
   const before = (dist: number): RoutePoint => ({ x: s.x - ux * dist, z: s.z - uz * dist });
   const after = (dist: number): RoutePoint => ({ x: e.x + ux * dist, z: e.z + uz * dist });
-  return { pts: [before(130), before(55), ...pts, after(55), after(130)], gate };
+  return { pts, gate, before, after };
+}
+
+/** Points around the inland side of a cove at road offset `d` from the shore, with a long
+ *  straight run-up and run-out, plus the wing gate that glides across the cove's mouth. */
+function coveDetour(c: Cove, d: number, steps = 7) {
+  const k = 1.18 + 44 / c.rz;
+  const r = inletDetour(c, shoreZ(c.x) - d, c.rx * (k + 0.25), c.rz * k, steps);
+  return { pts: [r.before(130), r.before(55), ...r.pts, r.after(55), r.after(130)], gate: r.gate };
 }
 
 function corniche(): RouteDef {
@@ -59,30 +67,34 @@ function corniche(): RouteDef {
 }
 
 function gullPoint(): RouteDef {
-  // A loop around the lighthouse headland: coast road out, inland road back.
+  // A loop around the lighthouse headland: coast road out, swinging inland round a cove (the
+  // wing gate glides across its mouth, the lighthouse dead ahead), then the inland road back.
+  const cove = coveDetour(COVES[2], 50);
   const pts: RoutePoint[] = [
-    coast(880, 55), coast(1040, 45), coast(1200, 50), coast(1360, 42), coast(1520, 50), coast(1660, 60),
+    coast(880, 55), coast(1010, 45), ...cove.pts, coast(1580, 52), coast(1660, 60),
     coast(1760, 120), coast(1730, 230), coast(1620, 300), coast(1480, 330), coast(1330, 290),
     coast(1200, 330), coast(1060, 300), coast(940, 250), coast(850, 170),
   ];
   return {
     id: 'gull', name: 'Gull Point', area: 'Lighthouse headland', theme: 'headland', closed: true,
-    points: pts, width: 14, barrier: 'stone', checkpointSpacing: 300, minY: 5,
+    points: pts, width: 14, barrier: 'stone', wingGates: [cove.gate], checkpointSpacing: 300, minY: 5,
   };
 }
 
 function portoLume(): RouteDef {
+  // Harbour loop. The start is on the town road; the waterfront runs out over the bay on a
+  // causeway, then swings round the harbour's quays while the wing gate jumps the harbour mouth.
   const b = BASINS[0];
-  // Harbour loop: quay road along the basin, through the town, back along the waterfront.
+  const quay = inletDetour(b, WATERFRONT_Z, b.rx + 18, b.rz + 18, 8);
   const pts: RoutePoint[] = [
-    { x: b.x - 150, z: b.z + 70 }, { x: b.x - 40, z: b.z + 72 }, { x: b.x + 80, z: b.z + 70 },
-    { x: b.x + 170, z: b.z + 40 }, { x: b.x + 190, z: b.z - 40 }, { x: b.x + 150, z: b.z - 120 },
-    { x: b.x + 40, z: b.z - 160 }, { x: b.x - 90, z: b.z - 150 }, { x: b.x - 200, z: b.z - 110 },
-    { x: b.x - 250, z: b.z - 20 }, { x: b.x - 230, z: b.z + 45 },
+    { x: 420, z: -182 }, { x: 300, z: -192 }, { x: 200, z: -178 }, { x: 128, z: -138 },
+    { x: 82, z: -55 }, { x: 104, z: 10 }, quay.before(75), quay.before(30),
+    ...quay.pts,
+    quay.after(30), quay.after(70), { x: 505, z: 8 }, { x: 522, z: -70 }, { x: 486, z: -148 },
   ];
   return {
     id: 'porto', name: 'Porto Lume', area: 'Harbour town', theme: 'harbour', closed: true,
-    points: pts, width: 13, barrier: 'stone', checkpointSpacing: 260, minY: 3.2,
+    points: pts, width: 13, barrier: 'stone', wingGates: [quay.gate], checkpointSpacing: 260, minY: 3.2,
   };
 }
 

@@ -544,7 +544,6 @@ export class Race {
       this.events.push({ type: 'glideEnd', clean, rescued: ev.glideEnd === 3 });
       if (clean) this.addSkill('landing', 1000, 'Clean landing');
     }
-    if (ev.glideStart) this.events.push({ type: 'glideStart' });
     // chain timeout banks it
     if (this.chainTimer > 0) {
       this.chainTimer -= dt;
@@ -701,6 +700,8 @@ export class Race {
         const d = t.delta(g.launch, car.index);
         if (d >= -2 && d <= 8) {
           car.startGlide(gi);
+          // reported here: the glide starts after this step's events were gathered
+          this.events.push({ type: 'glideStart' });
           this.meter = 0;
           this.gateLatched[gi] = false;
         }

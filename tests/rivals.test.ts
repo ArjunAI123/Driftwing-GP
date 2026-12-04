@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { CARS, CAR_BY_ID, type CarDef } from '../src/car/carDefs';
 import { Vehicle, DT } from '../src/car/physics';
 import { RIVALS, RIVAL_BY_ID, rivalCar, playerCar } from '../src/game/roster';
+import { AIDriver, PILOT } from '../src/game/ai';
 import { EVENT_BY_ID } from '../src/game/events';
 import { Race, type Racer } from '../src/game/race';
 import { Track } from '../src/world/track';
@@ -185,5 +186,25 @@ describe('rivals and wing gates', () => {
     // rivalWings reads the slide the car reports, so call it the way step does
     (race as unknown as { rivalWings(dt: number): void }).rivalWings(DT);
     expect(rival.wing).toBeGreaterThan(waited * 5);
+  });
+
+  it('the player\'s glide is reported once, so the banner and the wing sound play', () => {
+    const { race, rival, player } = setup('easy', 2000, fromLip(-150));
+    rival.car.placeOnRoad(fromLip(-600), 0, 0);
+    player.car.placeOnRoad(fromLip(-150), gate.side * (gate.latIn + gate.latOut) * 0.5, 32);
+    race.meter = 1;
+    race.autopilot = new AIDriver(player.car, track, PILOT);
+    race.autopilot.useGates = true;
+    player.car.holoSolid = false;
+    let starts = 0, ends = 0;
+    for (let n = 0; n < 15 / DT && !ends; n++) {
+      race.step(idle);
+      for (const e of race.events) {
+        if (e.type === 'glideStart') starts++;
+        if (e.type === 'glideEnd') ends++;
+      }
+    }
+    expect(starts).toBe(1);
+    expect(ends).toBe(1);
   });
 });

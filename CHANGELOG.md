@@ -4,6 +4,15 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Wing gates on every circuit
+Until now only the Corniche Alta had wing gates, so 11 of the 16 events gave the wing nothing to do. Now every route has one:
+- **Porto Lume:** the harbour now opens onto the bay. The waterfront road swings round its quays, and the gate jumps the harbour mouth over the moored boats. The start line moved to the town road, away from the first corner.
+- **Gull Point:** a cove cuts into the headland. The coast road swings inland round it, and the gate glides across its mouth with the lighthouse dead ahead.
+- A glide saves about 4 s at Porto Lume and about 7 s at Gull Point; the roads round are slow, technical sections.
+- Laps are longer, so medal targets for these events were timed again, and the Driftwing Grand Prix is now four laps (a little over four minutes).
+- Best times and ghosts from the old layouts are set aside (medals, money and cars are kept).
+- Fixed: the "Driftwing" banner and the wing-deploy sound never played when you glided. The race reported the glide one step too late, and the report was cleared before anything read it.
+
 ### Three new cars and smarter rivals
 - **Kittiwake** (Street): a featherweight rear-drive roadster. **Skua** (Sport): a cab-forward track car with a V10 and a big wing. **Petrel** (Hyper): an electric hypercar with one gear and full pull from a standstill. The garage now has eight cars, two in each class.
 - The Petrel sounds like a motor, not an engine: a whine that climbs with speed, a low hum and inverter hiss, and no backfires. Its gauge shows **D**.
@@ -80,7 +89,7 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
   - first frame, Drive, respawn, restart and pause;
   - photo mode, the replay and window resizing;
   - that no pop-ups open and no requests leave the machine.
-- 87 unit tests.
+- 93 unit tests.
 
 ## 3 December 2026
 
