@@ -207,7 +207,7 @@ export function setStartLights(lamps: THREE.MeshBasicMaterial[], t: number) {
   if (beat <= 0) green = t < 2 ? 1 : Math.max(0, 1 - (t - 2) / 0.6);
   lamps.forEach((m, i) => {
     if (green > 0) m.color.copy(OFF).lerp(GREEN, green);
-    else if (beat <= 3 && i < 4 - beat) m.color.copy(RED);
+    else if (beat >= 1 && beat <= 3 && i < 4 - beat) m.color.copy(RED); // the countdown only: dark once the green fades
     else m.color.copy(OFF);
   });
 }

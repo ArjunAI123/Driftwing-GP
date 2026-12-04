@@ -569,6 +569,8 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     envMapIntensity: 1.8, clearcoat: 1, clearcoatRoughness: 0.02,
   });
   const trim = new THREE.MeshStandardMaterial(PLAIN.trim);
+  // made where the chrome, rubber and rim materials were, so opaque draws still sort in their order
+  const plain = plainMaterial();
   const caliperMat = new THREE.MeshStandardMaterial({ color: 0xd9342b, roughness: 0.4, metalness: 0.2 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4f6ff, emissiveIntensity: 0.6, roughness: 0.2 });
   const tailMat = new THREE.MeshStandardMaterial({ color: 0x400404, emissive: 0xff1a12, emissiveIntensity: 0.8, roughness: 0.3 });
@@ -583,7 +585,6 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   decal(headMat);
   decal(tailMat);
   const mirrorGlass = new THREE.MeshStandardMaterial({ color: 0x9aa4b0, roughness: 0.05, metalness: 1, envMapIntensity: 1.2 });
-  const plain = plainMaterial();
   const materials: THREE.Material[] = [paint, glass, trim, plain.material, caliperMat, headMat, tailMat, carbon, wingGlow, trimDecal, grilleMat, mirrorGlass];
 
   const bodyMesh = new THREE.Mesh(bodyGeo, [paint, glass, trim]);

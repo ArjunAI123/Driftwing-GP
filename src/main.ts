@@ -999,19 +999,10 @@ class Game {
   }
 
   private makePlanner() {
-    // the checkpoint flags and the start towers block a view too
-    const box = new THREE.Box3();
+    // the checkpoint flags and the start towers block a view too: each marker says which of its
+    // parts do (a gantry's beam as a whole would be one huge box)
     const marks: BandLike[] = [];
-    for (const holder of this.world.road.checkpointMarkers) {
-      // a gantry says which parts of it block a view (its beam would be one huge box)
-      if (holder.userData.bands) { marks.push(...(holder.userData.bands as BandLike[])); continue; }
-      holder.updateMatrixWorld(true);
-      for (const part of holder.children) {
-        box.setFromObject(part);
-        const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + 0.2;
-        marks.push({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r, y0: box.min.y - 0.2, y1: box.max.y + 0.2 });
-      }
-    }
+    for (const holder of this.world.road.checkpointMarkers) marks.push(...(holder.userData.bands as BandLike[]));
     // and so do the wing gates' holographic walls: a camera behind one films the race through a
     // red haze. Each wall is a strip of (bottom, top) vertex pairs along the road edge.
     const lo = new THREE.Vector3(), hi = new THREE.Vector3();
