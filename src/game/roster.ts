@@ -2,6 +2,7 @@
 // All original characters.
 
 import type { AIStyle } from './ai';
+import { CARS, CAR_BY_ID } from '../car/carDefs';
 
 export interface Rival {
   id: string;
@@ -51,6 +52,39 @@ export const RIVALS: Rival[] = [
 ];
 
 export const RIVAL_BY_ID: Record<string, Rival> = Object.fromEntries(RIVALS.map((r) => [r.id, r]));
+
+/** Cars each rival would rather drive, best first, when an event rules out their own. */
+const GARAGE: Record<string, string[]> = {
+  mags: ['albatross', 'gannet', 'shearwater', 'puffin'],
+  nyx: ['gannet', 'albatross', 'cormorant', 'puffin'],
+  dario: ['cormorant', 'gannet', 'albatross', 'puffin'],
+  celeste: ['shearwater', 'gannet', 'albatross', 'puffin'],
+  rook: ['cormorant', 'gannet', 'albatross', 'puffin'],
+  pia: ['puffin', 'shearwater', 'gannet', 'albatross'],
+};
+
+const CLASS_ORDER = ['A', 'B', 'C', 'D'];
+
+/** A rival's car for an event: their own when its class is allowed, else their next choice. */
+export function rivalCar(r: Rival, classes: string[]): string {
+  const ok = (id: string) => !!CAR_BY_ID[id] && classes.includes(CAR_BY_ID[id].cls);
+  if (ok(r.car)) return r.car;
+  return (GARAGE[r.id] ?? []).find(ok) ?? CARS.filter((c) => classes.includes(c.cls)).sort((a, b) => CLASS_ORDER.indexOf(a.cls) - CLASS_ORDER.indexOf(b.cls))[0]?.id ?? r.car;
+}
+
+/**
+ * The player's car for an event: the current car if the event allows it, else the fastest
+ * owned car that's allowed, else a loan of the quickest allowed car (so every event can run).
+ */
+export function playerCar(owned: string[], current: string, classes: string[]): { id: string; loan: boolean } {
+  const ok = (id: string) => !!CAR_BY_ID[id] && classes.includes(CAR_BY_ID[id].cls);
+  if (owned.includes(current) && ok(current)) return { id: current, loan: false };
+  const rank = (id: string) => CLASS_ORDER.indexOf(CAR_BY_ID[id].cls);
+  const mine = owned.filter(ok).sort((a, b) => rank(a) - rank(b));
+  if (mine.length) return { id: mine[0], loan: false };
+  const any = CARS.filter((c) => classes.includes(c.cls)).sort((a, b) => CLASS_ORDER.indexOf(a.cls) - CLASS_ORDER.indexOf(b.cls));
+  return { id: any[0]?.id ?? current, loan: true };
+}
 
 /** Championship points by finishing position. */
 export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];

@@ -6,6 +6,7 @@
 
 import { naturalHeight, biomeAt, treeDensity, regionNoise, type Biome } from './region';
 import type { Track } from './track';
+import { propBlocks, type PropItem } from './propsLayout';
 import { hash2 } from '../core/rng';
 import { clamp, lerp, smoothstep } from '../core/math';
 
@@ -243,7 +244,7 @@ function groundAt(track: Track, x: number, z: number, roadDist: number) {
  * Scatter the scenery for a route. `density` scales how many items survive (quality preset).
  * Deterministic: the same route and density always give the same layout.
  */
-export function placeScenery(track: Track, density = 1): SceneryItem[] {
+export function placeScenery(track: Track, density = 1, props: PropItem[] = []): SceneryItem[] {
   const items: SceneryItem[] = [];
   const field = new DistanceField(track, BANDS[BANDS.length - 1].to + 30);
   let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
@@ -282,6 +283,7 @@ export function placeScenery(track: Track, density = 1): SceneryItem[] {
         kind, x, z, y: h - (kind === 'rock' ? 0.28 * scale : 0.25), rot: hash2(gx * 5 + 1, gz * 9 - 2) * Math.PI * 2,
         scale, stretch, tint: hash2(gx * 41, gz * 43 + b), radius, far: band.far,
       };
+      if (props.length && propBlocks(props, x, z, radius)) continue;
       // keep clear of the road and the glide lines, with a margin to spare
       if (rd < 90 + radius) {
         if (itemClearance(track, item) < SCENERY_CLEARANCE + PLACE_MARGIN) continue;

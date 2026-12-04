@@ -28,6 +28,8 @@ export interface EventDef {
   blurb: string;
   /** sunset events: the race must end before this hour */
   deadline?: number;
+  /** rivals' pace for this event (1 = flat out); early events go easier on newcomers */
+  pace?: number;
 }
 
 export interface Racer {
@@ -206,7 +208,7 @@ export class Race {
         else {
           const gap = this.player.progress - r.progress; // positive: AI is behind the player
           const band = this.difficulty === 'easy' ? 0.06 : this.difficulty === 'hard' ? 0.025 : 0.04;
-          const diff = this.difficulty === 'easy' ? 0.94 : this.difficulty === 'hard' ? 1.03 : 1;
+          const diff = (this.def.pace ?? 1) * (this.difficulty === 'easy' ? 0.94 : this.difficulty === 'hard' ? 1.03 : 1);
           r.ai.pace = diff * (1 + clamp(gap / 400, -1, 1) * band);
         }
         input = r.ai.update(dt, cars, this.gripScale);
@@ -214,7 +216,7 @@ export class Race {
       } else if (this.autopilot) {
         this.autopilot.wingReady = this.meter >= 1;
         input = this.autopilot.update(dt, cars, this.gripScale);
-        if (this.autopilot.respawnRequest) { this.autopilot.respawnRequest = false; this.respawn(r); }
+        if (this.autopilot.respawnRequest) { this.autopilot.respawnRequest = false; if (!r.finished) this.respawn(r); }
       } else input = playerInput;
       if (r.finished && !r.ai) input = { throttle: 0, brake: 0.3, steer: 0, handbrake: false, wing: false, analogSteer: false };
       if (r === this.player) this.playerControls(input);

@@ -9,8 +9,31 @@ import type { Vehicle } from '../car/physics';
 import type { CarDef } from '../car/carDefs';
 import type { RaceEvent } from '../game/race';
 import { clamp, smoothstep } from '../core/math';
+import { assetUrl, loadAssetIndexes } from '../core/assets';
 
 export interface Volumes { master: number; music: number; sfx: number; voice: number }
+
+/** What the baked ambience and music should be doing this frame (see setScene). */
+export interface Scene {
+  music: 'off' | 'title' | 'race' | 'results';
+  /** sine of the sun's elevation: picks the day, dusk or night race track and the night bed */
+  sun: number;
+  place: 'coast' | 'harbour';
+  rain: number;
+  /** 0..1, near the start and finish */
+  crowd: number;
+  gliding: boolean;
+  paused: boolean;
+}
+
+// ElevenLabs files made ahead of time (scripts/gen-sfx.ts, gen-music.ts). Beds and music
+// stream through media elements, so long files never sit decoded in memory.
+const STREAMS = ['amb_coast', 'amb_harbour', 'amb_night', 'amb_rain', 'amb_crowd', 'amb_glide',
+  'music_title', 'music_race_day', 'music_race_dusk', 'music_race_night', 'music_results'];
+const RACE_MUSIC = ['music_race_day', 'music_race_dusk', 'music_race_night'];
+const SHOTS = ['sfx_wing_deploy', 'sfx_glide_land', 'sfx_gate_ready', 'sfx_crowd_win', 'sfx_shutter'];
+
+interface Stream { el: HTMLAudioElement; gain: GainNode; target: number; playing: boolean; quietAt: number }
 
 const SOUND_SPEED = 343;
 
@@ -239,6 +262,11 @@ export class AudioEngine {
   private voiceIndexReady: Promise<void> | null = null;
   private voiceBufs = new Map<string, AudioBuffer | null>();
   private voiceDuckUntil = 0;
+  private ambGain!: GainNode;
+  private streams = new Map<string, Stream>();
+  private shots = new Map<string, AudioBuffer>();
+  private musicMode: Scene['music'] = 'off';
+  private suspended = false;
   private engineLevel = 0.5;
   private tmp = new THREE.Vector3();
   private right = new THREE.Vector3();
@@ -271,6 +299,8 @@ export class AudioEngine {
     this.sfxGain.connect(this.masterGain);
     this.voiceGain = ctx.createGain();
     this.voiceGain.connect(this.masterGain);
+    this.ambGain = ctx.createGain();
+    this.ambGain.connect(this.sfxGain);
     this.noiseBuf = makeNoise(ctx);
     const s = this.sfxGain, n = this.noiseBuf;
     this.wind = new NoiseBed(ctx, n, 'lowpass', 500, 0.5, s);
@@ -285,6 +315,7 @@ export class AudioEngine {
     this.applyVolumes();
     if (this.playerDef) this.setPlayerCar(this.playerDef, true);
     this.voiceIndexReady = this.loadVoiceIndex();
+    void loadAssetIndexes().then(() => this.loadBaked());
   }
 
   get ready() {
@@ -307,10 +338,14 @@ export class AudioEngine {
 
   suspend() {
     if (this.ctx?.state === 'running') void this.ctx.suspend();
+    this.suspended = true;
+    for (const st of this.streams.values()) if (st.playing) st.el.pause();
   }
 
   resume() {
     if (this.ctx?.state === 'suspended') void this.ctx.resume();
+    this.suspended = false;
+    for (const st of this.streams.values()) if (st.playing) void st.el.play().catch(() => { st.playing = false; });
   }
 
   setPlayerCar(def: CarDef, force = false) {
@@ -360,15 +395,16 @@ export class AudioEngine {
     // wind and glide whoosh
     const w = paused ? 0 : Math.pow(clamp(speed / 75, 0, 1.3), 2);
     this.wind.set(w * 0.22, 380 + speed * 14);
-    this.glideWind.set(paused || !car.glideGate ? 0 : 0.18, 700 + speed * 10);
+    this.glideWind.set(paused || !car.glideGate ? 0 : this.streams.has('amb_glide') ? 0.07 : 0.18, 700 + speed * 10);
     // surfaces
     const off = car.surface === 'gravel' || car.surface === 'grass';
     this.gravel.set(paused ? 0 : (off ? 1 : 0) * smoothstep(2, 20, speed) * 0.2);
     this.spray.set(paused ? 0 : car.wetness * smoothstep(5, 30, speed) * 0.12);
     this.scrape.set(paused ? 0 : smoothstep(1, 8, car.events.scrape) * 0.2, 2200 + car.events.scrape * 60, 0.03);
-    this.rain.set(paused ? 0 : opts.rain * 0.16);
+    this.rain.set(paused ? 0 : opts.rain * (this.streams.has('amb_rain') ? 0.05 : 0.16));
     const swell = 0.5 + 0.5 * Math.sin(ctx.currentTime * 0.45) * Math.sin(ctx.currentTime * 0.17 + 1);
-    this.surf.set(paused ? 0 : opts.coast * (0.05 + swell * 0.07), 300 + swell * 300, 0.4);
+    const bakedSea = this.streams.has('amb_coast') ? 0.25 : 1;
+    this.surf.set(paused ? 0 : opts.coast * bakedSea * (0.05 + swell * 0.07), 300 + swell * 300, 0.4);
     // rivals: the two nearest, panned and Doppler-shifted
     listener.getWorldPosition(this.tmp);
     this.right.set(1, 0, 0).applyQuaternion(listener.quaternion);
@@ -481,15 +517,16 @@ export class AudioEngine {
         break;
       }
       case 'gate':
-        if (e.open) { this.tone('sine', 660, 0.12, 0.01, 0.25); this.tone('sine', 990, 0.1, 0.01, 0.35, 0.09); }
+        if (e.open) { if (!this.playShot('sfx_gate_ready', 0.55)) { this.tone('sine', 660, 0.12, 0.01, 0.25); this.tone('sine', 990, 0.1, 0.01, 0.35, 0.09); } }
         else if (e.reason && e.reason !== 'Wing not charged') this.tone('square', 220, 0.05, 0.005, 0.2);
         break;
       case 'glideStart':
+        if (this.playShot('sfx_wing_deploy', 0.7)) break;
         this.noiseShot('bandpass', 500, 1.2, 0.35, 0.15, 0.9, 0, 2400);
         this.tone('sawtooth', 220, 0.04, 0.2, 0.6, 0, 440);
         break;
       case 'glideEnd':
-        this.tone('sine', 50, 0.5, 0.002, 0.3);
+        if (!this.playShot('sfx_glide_land', 0.75)) this.tone('sine', 50, 0.5, 0.002, 0.3);
         if (e.clean) { this.tone('sine', 880, 0.1, 0.01, 0.3, 0.05); this.tone('sine', 1320, 0.09, 0.01, 0.45, 0.13); }
         break;
       case 'wingFull':
@@ -506,10 +543,102 @@ export class AudioEngine {
         break;
       case 'finish':
         for (let k = 0; k < 3; k++) this.tone('triangle', [784, 988, 1175][k], 0.12, 0.01, 0.5, k * 0.11);
+        if (e.position === 1) this.playShot('sfx_crowd_win', 0.5);
         break;
       default:
         break;
     }
+  }
+
+  // ---------- baked ambience, music and one-shots ----------
+
+  private loadBaked() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    for (const id of STREAMS) {
+      const url = assetUrl('audio', id);
+      if (!url || this.streams.has(id)) continue;
+      const el = new Audio(url);
+      el.preload = id.startsWith('amb') || id === 'music_title' ? 'auto' : 'metadata';
+      el.loop = id !== 'music_results';
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      ctx.createMediaElementSource(el).connect(gain).connect(id.startsWith('music') ? this.musicGain : this.ambGain);
+      this.streams.set(id, { el, gain, target: 0, playing: false, quietAt: 0 });
+    }
+    for (const id of SHOTS) {
+      const url = assetUrl('audio', id);
+      if (!url) continue;
+      void fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => ctx.decodeAudioData(b))
+        .then((buf) => this.shots.set(id, buf))
+        .catch(() => { /* keep the synthesised version */ });
+    }
+  }
+
+  /** Play a baked one-shot if this build has it. */
+  playShot(id: string, level: number): boolean {
+    const buf = this.shots.get(id);
+    if (!buf || !this.ready) return false;
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = level;
+    src.connect(g).connect(this.sfxGain);
+    src.start();
+    return true;
+  }
+
+  private fade(id: string, level: number, keep = false) {
+    const st = this.streams.get(id);
+    if (!st) return;
+    const t = this.ctx!.currentTime;
+    if (Math.abs(st.target - level) > 0.004) {
+      st.target = level;
+      st.gain.gain.setTargetAtTime(level, t, id.startsWith('music') ? 1.1 : 0.5);
+    }
+    if ((level > 0.001 || keep) && !st.playing) {
+      st.playing = true;
+      if (!this.suspended) void st.el.play().catch(() => { st.playing = false; });
+    }
+    if (level > 0.001 || keep) st.quietAt = 0;
+    else if (st.playing) {
+      // pause once the fade has finished, so silent streams cost nothing
+      if (!st.quietAt) st.quietAt = t;
+      else if (t - st.quietAt > 5) { st.el.pause(); st.playing = false; st.quietAt = 0; }
+    }
+  }
+
+  /** Steer the baked ambience beds and music. Cheap to call every frame. */
+  setScene(s: Scene) {
+    if (!this.ctx || !this.streams.size) return;
+    const day = smoothstep(0.1, 0.26, s.sun), night = 1 - smoothstep(-0.1, 0.03, s.sun);
+    const dusk = clamp(1 - day - night, 0, 1);
+    const race = s.music === 'race';
+    if (race && this.musicMode !== 'race') {
+      // the three race tracks share a tempo and key and run together, so the sun can crossfade them
+      for (const id of RACE_MUSIC) { const st = this.streams.get(id); if (st && !st.playing) st.el.currentTime = 0; }
+    }
+    if (s.music === 'results' && this.musicMode !== 'results') {
+      const st = this.streams.get('music_results');
+      if (st) { st.el.currentTime = 0; st.playing = false; }
+    }
+    this.musicMode = s.music;
+    const hush = s.paused ? 0.45 : 1;
+    this.fade('music_title', s.music === 'title' ? 0.85 : 0);
+    this.fade('music_race_day', race ? day * hush : 0, race);
+    this.fade('music_race_dusk', race ? dusk * hush : 0, race);
+    this.fade('music_race_night', race ? night * hush : 0, race);
+    this.fade('music_results', s.music === 'results' ? 0.9 : 0);
+    const amb = s.music === 'off' ? 0 : hush;
+    this.fade('amb_coast', s.place === 'coast' ? (1 - night * 0.75) * 0.5 * amb : 0);
+    this.fade('amb_harbour', s.place === 'harbour' ? (1 - night * 0.5) * 0.5 * amb : 0);
+    this.fade('amb_night', night * 0.45 * amb);
+    this.fade('amb_rain', s.rain * 0.6 * amb);
+    this.fade('amb_crowd', s.crowd * 0.4 * amb);
+    this.fade('amb_glide', s.gliding && !s.paused ? 0.5 : 0);
   }
 
   // ---------- voice ----------

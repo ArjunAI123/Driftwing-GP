@@ -10,9 +10,10 @@ import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
 import { placeScenery, checkClearance, SCENERY_CLEARANCE, GLIDE_HALF_WIDTH, type SceneryItem } from '../src/world/sceneryLayout';
 import { PRESETS } from '../src/render/quality';
+import { placeProps } from '../src/world/propsLayout';
 
 /** Smallest gap (m) from the item's footprint to the corridor edge or a glide corridor. */
-function bruteClearance(track: Track, it: SceneryItem): number {
+function bruteClearance(track: Track, it: { x: number; z: number; radius: number }): number {
   const n = track.n;
   const segs = track.closed ? n : n - 1;
   let best = Infinity;
@@ -43,8 +44,23 @@ const densities = [...new Set(Object.values(PRESETS).map((p) => Math.min(1, p.sc
 let failed = false;
 for (const id of Object.keys(ROUTES)) {
   const track = new Track(ROUTES[id]());
+  // landmarks and billboards: the same 4 m rule, measured the same two ways
+  const props = placeProps(track);
+  {
+    const own = checkClearance(track, props as unknown as SceneryItem[]);
+    let worst = Infinity;
+    const bad = props.filter((p) => {
+      const gap = bruteClearance(track, p);
+      worst = Math.min(worst, gap);
+      return gap < SCENERY_CLEARANCE;
+    });
+    const ok = own.violations.length === 0 && bad.length === 0;
+    if (!ok) failed = true;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id.padEnd(9)} props: ${props.length} landmarks and billboards, closest ${worst.toFixed(2)} m brute force, ${own.worst.toFixed(2)} m placement`);
+    for (const p of bad.slice(0, 5)) console.log(`     brute force: ${p.kind} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+  }
   for (const d of densities) {
-    const items = placeScenery(track, d);
+    const items = placeScenery(track, d, props);
     const own = checkClearance(track, items);
     let worst = Infinity;
     const bad: { it: SceneryItem; gap: number }[] = [];

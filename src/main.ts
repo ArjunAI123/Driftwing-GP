@@ -16,13 +16,14 @@ import { CarView } from './game/carView';
 import { GhostCar, packGhost, unpackGhost, type GhostData } from './game/ghost';
 import { Radio, RADIO } from './game/radio';
 import { AudioEngine } from './audio/audio';
+import { assetUrl, loadAssetIndexes } from './core/assets';
 import { buildCar } from './car/carModel';
 import { CAR_BY_ID, type CarDef } from './car/carDefs';
 import { DT, type Vehicle } from './car/physics';
 import { Race, type RaceEvent } from './game/race';
 import { AIDriver } from './game/ai';
 import { EVENTS, EVENT_BY_ID, FIRST_EVENT } from './game/events';
-import { RIVAL_BY_ID } from './game/roster';
+import { RIVAL_BY_ID, rivalCar, playerCar } from './game/roster';
 import { TitleScreen } from './ui/title';
 import { Hud } from './ui/hud';
 import { ResultsScreen, PauseMenu, type ResultData, type ResultRow } from './ui/results';
@@ -121,7 +122,7 @@ class Game {
     this.hud.units = s.units;
     this.audio.setVolumes(s);
     this.radio = new Radio(
-      (who, text, secs) => { if (this.save.data.settings.subtitles) this.hud.say(who, text, secs); },
+      (who, text, secs, speaker) => { if (this.save.data.settings.subtitles) this.hud.say(who, text, secs, assetUrl('art', `portrait_${speaker}`)); },
       (id) => this.audio.playVoice(id),
     );
     this.title = new TitleScreen(this.ui, { drive: () => this.drive() });
@@ -154,6 +155,8 @@ class Game {
   // ---------- setup ----------
 
   private pickDriveEvent() {
+    const forced = TEST ? params.get('event') : null;
+    if (forced && EVENT_BY_ID[forced]) return forced;
     const ev = this.save.data.progress.events;
     const open = EVENTS.find((e) => (ev[e.id]?.medal ?? 0) < 1);
     return open?.id ?? FIRST_EVENT;
@@ -211,9 +214,10 @@ class Game {
     race.difficulty = s.difficulty;
     def.rivals.forEach((id, k) => {
       const r = RIVAL_BY_ID[id];
-      race.addRacer(r.id, r.short, CAR_BY_ID[r.car], defaultCarSetup(r.colour), r.colour, r.style, k);
+      race.addRacer(r.id, r.short, CAR_BY_ID[rivalCar(r, def.classes)], defaultCarSetup(r.colour), r.colour, r.style, k);
     });
-    const carId = CAR_BY_ID[p.currentCar] ? p.currentCar : 'albatross';
+    // the current car if the event allows its class, else the best one that fits
+    const carId = playerCar(p.ownedCars, CAR_BY_ID[p.currentCar] ? p.currentCar : 'albatross', def.classes).id;
     const setup = this.carSetup(carId);
     const player = race.addRacer('player', p.playerName || 'You', CAR_BY_ID[carId], setup, setup.paint, null, def.rivals.length);
     player.car.assists = { tcs: s.tcs, stability: s.stability, steerSensitivity: s.steerSensitivity };
@@ -618,6 +622,15 @@ class Game {
     const live = this.mode === 'race' || this.mode === 'results';
     if (live || this.mode === 'paused') this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, coast: 0.6 });
     else this.audio.idle();
+    this.audio.setScene({
+      music: this.mode === 'title' ? 'title' : this.mode === 'results' ? 'results' : 'race',
+      sun: this.world.atm.sunDir.y,
+      place: this.track.def.theme === 'harbour' ? 'harbour' : 'coast',
+      rain: this.world.atm.rain,
+      crowd: this.crowdNear(),
+      gliding: this.mode === 'race' && !!race.player.car.glideGate,
+      paused: this.mode === 'paused',
+    });
     this.post.update(this.world.atm);
     this.post.render(dt);
     if (this.mode === 'race' || this.mode === 'paused') {
@@ -632,6 +645,14 @@ class Game {
     if (this.fpsAcc >= 500) { this.fps = (this.fpsFrames * 1000) / this.fpsAcc; this.fpsAcc = 0; this.fpsFrames = 0; }
     if (this.mode === 'race' && this.dyn.sample(frameMs, dt)) this.resize();
   };
+
+  /** 1 near the start or finish line, fading to 0 by 160 m: the crowd's ambience. */
+  private crowdNear() {
+    const t = this.track, p = this.focus;
+    let d = Math.hypot(p.x - t.x[0], p.z - t.z[0]);
+    if (!t.closed) d = Math.min(d, Math.hypot(p.x - t.x[t.n - 1], p.z - t.z[t.n - 1]));
+    return 1 - smoothstep(30, 160, d);
+  }
 
   resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);

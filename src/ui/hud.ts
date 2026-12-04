@@ -175,8 +175,15 @@ export class Hud {
     setTimeout(() => t.remove(), 2600);
   }
 
-  say(who: string, line: string, seconds = 4) {
+  say(who: string, line: string, seconds = 4, face: string | null = null) {
     this.radio.innerHTML = '';
+    this.radio.classList.toggle('with-face', !!face);
+    if (face) {
+      const img = el('img', 'radio-face');
+      img.src = face;
+      img.alt = '';
+      this.radio.append(img);
+    }
     const b = el('b');
     b.textContent = who;
     this.radio.append(b, document.createTextNode(line));

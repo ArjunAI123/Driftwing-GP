@@ -165,10 +165,23 @@ try {
   await page.keyboard.up('KeyW');
 
   // ---------- 3. restart (Enter) and leaks ----------
+  // the page advances up to a second of game time per frame here, so the countdown may be
+  // over by the time we look: record the race the moment restart() hands it over instead
+  await page.evaluate(() => {
+    const g = window.__dw;
+    const orig = g.restart.bind(g);
+    g.restart = () => {
+      const before = g.frames;
+      orig();
+      window.__pt.restart = { frame: before, state: g.race.state, time: g.race.time, countdown: g.race.countdown };
+    };
+    window.__pt.pressFrame = g.frames;
+  });
   await page.keyboard.press('Enter');
   await waitFrames(page, 2);
-  s = await state(page);
-  check('Enter restarts at once', s.state === 'countdown' && s.time === 0, { state: s.state, time: s.time });
+  const rst = await page.evaluate(() => ({ ...window.__pt.restart, pressFrame: window.__pt.pressFrame }));
+  check('Enter restarts at once', rst.frame !== undefined && rst.frame - rst.pressFrame <= 1 && rst.state === 'countdown' && rst.time === 0,
+    rst.frame === undefined ? 'Enter never reached restart' : { framesAfterKey: rst.frame - rst.pressFrame, state: rst.state, time: rst.time, countdown: rst.countdown });
   const leak = await page.evaluate(() => {
     const g = window.__dw;
     const mem = () => ({ ...g.renderer.info.memory });

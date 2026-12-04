@@ -75,7 +75,7 @@ export class Radio {
   enabled = true;
 
   constructor(
-    private show: (who: string, text: string, seconds: number) => void,
+    private show: (who: string, text: string, seconds: number, speaker: string) => void,
     /** plays the baked voice line if it exists; returns its length in seconds or 0 */
     private play: (id: string) => number = () => 0,
   ) {}
@@ -99,7 +99,7 @@ export class Radio {
     if (this.recent.size > 12) this.recent.delete(this.recent.values().next().value!);
     const voiced = this.play(line.id);
     const seconds = Math.max(2.6, voiced || 1.2 + line.text.length * 0.055);
-    this.show(SPEAKERS[line.who] ?? line.who, line.text, seconds + 0.4);
+    this.show(SPEAKERS[line.who] ?? line.who, line.text, seconds + 0.4, line.who);
     this.busyUntil = now + seconds;
     this.lastUse[key] = now;
     return true;

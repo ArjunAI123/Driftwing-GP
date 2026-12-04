@@ -9,6 +9,9 @@ import { buildTerrain, createTerrainMaterial, worldUniforms, type TerrainBuild }
 import { buildRoad, type RoadBuild } from '../world/roadMesh';
 import { buildScenery, createSceneryMaterial, type SceneryBuild } from '../world/scenery';
 import { placeScenery } from '../world/sceneryLayout';
+import { placeProps, type PropItem } from '../world/propsLayout';
+import { buildProps, type PropsBuild } from '../world/props';
+import { loadAssetIndexes } from '../core/assets';
 import type { Track } from '../world/track';
 import type { QualityPreset } from '../render/quality';
 import { smoothstep } from '../core/math';
@@ -21,6 +24,9 @@ export class World {
   terrain: TerrainBuild;
   road: RoadBuild;
   scenery: SceneryBuild;
+  /** landmarks and billboards: placed before the trees so the trees keep clear of them */
+  props: PropItem[];
+  propsBuild: PropsBuild;
   atm: Atmosphere = createAtmosphere();
   fog: THREE.FogExp2;
   private glow = new THREE.Color();
@@ -42,12 +48,17 @@ export class World {
     scene.add(this.terrain.group);
     this.road = buildRoad(track);
     scene.add(this.road.group);
+    this.props = placeProps(track);
+    this.propsBuild = buildProps(this.props, preset.shadowMap > 0);
+    scene.add(this.propsBuild.group);
     this.scenery = this.makeScenery(preset);
+    // baked models and pictures arrive after the first frame; until then the drawn ones stand in
+    void loadAssetIndexes().then(() => this.propsBuild.loadBaked());
   }
 
   private makeScenery(p: QualityPreset) {
     this.sceneryDensity = p.scenery;
-    const s = buildScenery(placeScenery(this.track, Math.min(1, p.scenery)), this.sceneryMaterial, p.shadowMap > 0);
+    const s = buildScenery(placeScenery(this.track, Math.min(1, p.scenery), this.props), this.sceneryMaterial, p.shadowMap > 0);
     this.scene.add(s.group);
     return s;
   }
@@ -61,6 +72,7 @@ export class World {
     this.sky.bakeInterval = p.envInterval;
     this.sky.setShadowExtent(p.shadowExtent, Math.max(512, p.shadowMap));
     this.sky.sun.castShadow = p.shadowMap > 0;
+    this.propsBuild?.setShadows(p.shadowMap > 0);
   }
 
   /** Set the sky from an hour and weather. */
@@ -74,6 +86,7 @@ export class World {
     this.sky.update(a, time, camera, focus, forceBake);
     this.water.update(camera);
     this.scenery.update(camera, this.sceneryDistance);
+    this.propsBuild.update(time, a.lights);
     this.fog.color.copy(a.fogColor);
     this.fog.density = a.fogDensity;
     // matches the sky's horizon haze (sky.ts) so land melts into the horizon
@@ -96,6 +109,7 @@ export class World {
     this.terrainMaterial.dispose();
     this.road.dispose();
     this.scenery.dispose();
+    this.propsBuild.dispose();
     this.sceneryMaterial.dispose();
     this.sky.dispose();
     this.water.mesh.geometry.dispose();
