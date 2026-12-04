@@ -633,7 +633,7 @@ export class Race {
       const onLip = c.airborne && t.delta(g.launch, c.index) >= -2;
       if (onLip) return true;
       if (ahead < 0 || ahead > 90) continue;
-      if (c.speed < GLIDE.minSpeed + 2) continue;
+      if (c.speed < g.minSpeed + 2) continue;
       const travel = c.speed > 1 ? Math.atan2(c.vx, c.vz) : c.heading;
       if (Math.abs(wrapAngle(travel - g.bearing)) > GLIDE.maxHeadingError - 0.07) continue;
       if (Math.abs(c.lat - g.side * (g.latIn + g.latOut) * 0.5) > 3) continue;
@@ -653,7 +653,7 @@ export class Race {
     const near = this.track.forward(car.index, g.launch) * this.track.ds < 70;
     if (!near) return null;
     const open = this.gateLatched[gi];
-    if (car.speed < GLIDE.minSpeed + (open ? 0 : 2)) return 'Too slow';
+    if (car.speed < g.minSpeed + (open ? 0 : 2)) return 'Too slow';
     // the direction of travel counts, so a drift onto the kicker is fine
     const travel = car.speed > 1 ? Math.atan2(car.vx, car.vz) : car.heading;
     const err = Math.abs(wrapAngle(travel - g.bearing));

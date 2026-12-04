@@ -19,6 +19,16 @@ export interface WingGateDef {
   launch: [number, number];
   /** approximate world position of the landing zone */
   land: [number, number];
+  /** m/s a car needs to open this gate (default GLIDE.minSpeed): a gate up a climb out of a
+   *  slow corner can ask less */
+  minSpeed?: number;
+}
+
+/** A stretch where drift points count double, in metres along the road (like barrierZones). */
+export interface DriftZoneDef {
+  from: number;
+  to: number;
+  name: string;
 }
 
 export interface RouteDef {
@@ -35,7 +45,7 @@ export interface RouteDef {
   checkpointSpacing?: number;
   /** minimum road height above the sea */
   minY?: number;
-  /** sample-distance zones that use a different barrier */
+  /** zones, in metres along the road, that use a different barrier */
   barrierZones?: { from: number; to: number; kind: BarrierKind }[];
   /** how high (m) the road may stand above the ground on an earth bank before it becomes a
    *  bridge (default 7) */
@@ -43,6 +53,8 @@ export interface RouteDef {
   /** wing charge (0..1) every car starts with: for a sprint whose one gate comes early, before
    *  there's been time to earn a full wing */
   startWing?: number;
+  /** stretches where drift points count double */
+  driftZones?: DriftZoneDef[];
 }
 
 export interface Wall {
@@ -75,6 +87,7 @@ export interface WingGate {
   bearing: number; // heading from lip to target
   span: number; // glide line length (m)
   apex: number; // glide apex above the straight lip-to-target line
+  minSpeed: number; // m/s a car needs to open it
   /** the wall gap that the holographic barrier fills (launch side) */
   holo: { from: number; to: number };
   /** gap ranges in walls (sample index ranges and side) */
@@ -88,7 +101,7 @@ export function glideShape(t: number) {
 }
 
 export const GLIDE = {
-  minSpeed: 24, // m/s (86 km/h) to open a gate
+  minSpeed: 24, // m/s (86 km/h) to open a gate, unless the gate asks less (WingGateDef.minSpeed)
   maxApex: 16, // m above the lip-to-target line
   kickLen: 18, // m
   kickH: 1.15, // m
@@ -389,6 +402,7 @@ export class Track {
       this.gates.push({
         kickFrom, launch: iL, land: iT, side, inSide, latIn, latOut, kickH: GLIDE.kickH,
         start: [lip.x, y0, lip.z], target: [tx, ty, tz], bearing, span, apex, holo, gaps,
+        minSpeed: g.minSpeed ?? GLIDE.minSpeed,
       });
     });
     this.kickRaise = new Float32Array(this.gates.length);

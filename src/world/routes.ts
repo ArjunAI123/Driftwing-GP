@@ -197,11 +197,70 @@ function greywater(): RouteDef {
   };
 }
 
+function halvard(): RouteDef {
+  // A one-way hillclimb from the top of the pines to the col: four linked bends on the Flats
+  // (the drift zone), the long left above Tarnside, the Wall, the Gap (the wing gate flies up
+  // across the mouth of the tarn loop), then Col Hairpin and Chapel Hairpin round the chapel to the line.
+  const points: RoutePoint[] = profiled([
+    { x: -2250, z: -1384, y: 241.7 }, { x: -2250, z: -1420, y: 242.3 }, { x: -2250, z: -1456, y: 243.6 }, { x: -2252, z: -1494, y: 248 },
+    { x: -2264, z: -1532 }, { x: -2290, z: -1563 }, { x: -2326, z: -1588 }, { x: -2356, z: -1622 },
+    { x: -2362.6, z: -1629.5 }, { x: -2371.1, z: -1642.3 }, { x: -2376, z: -1656.8 }, { x: -2377.2, z: -1672.1 },
+    { x: -2374.4, z: -1687.1 }, { x: -2368, z: -1701 }, { x: -2358.2, z: -1712.8 }, { x: -2343.6, z: -1726.4 },
+    { x: -2333.6, z: -1738.5 }, { x: -2327.1, z: -1752.8 }, { x: -2324.5, z: -1768.2 }, { x: -2326, z: -1783.8 },
+    { x: -2330.5, z: -1803.3 }, { x: -2332.1, z: -1817.6 }, { x: -2330.2, z: -1831.8 }, { x: -2324.9, z: -1845.2 },
+    { x: -2316.7, z: -1856.9 }, { x: -2303.3, z: -1871.8 }, { x: -2295.1, z: -1882.8 }, { x: -2289, z: -1895.1 },
+    { x: -2285.3, z: -1908.3 }, { x: -2284, z: -1922 }, { x: -2284, z: -1942 }, { x: -2286.1, z: -1960.7 },
+    { x: -2292.4, z: -1978.4 }, { x: -2302.5, z: -1994.2 }, { x: -2315.9, z: -2007.4 }, { x: -2331.9, z: -2017.2 },
+    { x: -2349.8, z: -2023.2 }, { x: -2368.5, z: -2025 }, { x: -2387.1, z: -2022.5 }, { x: -2404.7, z: -2015.9 },
+    { x: -2420.4, z: -2005.6 }, { x: -2445, z: -1990 }, { x: -2470, z: -1977 }, { x: -2495, z: -1978 },
+    { x: -2520, z: -1973 }, { x: -2545, z: -1965 }, { x: -2570, z: -1959 }, { x: -2595, z: -1957 },
+    { x: -2615, z: -1962 }, { x: -2638, z: -1975 }, { x: -2662, z: -2002 }, { x: -2682, z: -2035 },
+    { x: -2700, z: -2070 }, { x: -2714, z: -2105 }, { x: -2724, z: -2145 }, { x: -2729, z: -2188 },
+    { x: -2716, z: -2230 }, { x: -2697, z: -2268 }, { x: -2703, z: -2310 }, { x: -2704, z: -2350 },
+    { x: -2690, z: -2384 }, { x: -2670, z: -2405 }, { x: -2645, z: -2420 }, { x: -2615, z: -2426 },
+    { x: -2580, z: -2446 }, { x: -2570, z: -2450.9 }, { x: -2559.9, z: -2455.8 }, { x: -2549.9, z: -2460.6 },
+    { x: -2538.4, z: -2464.7 }, { x: -2526.2, z: -2466.2 }, { x: -2514.1, z: -2464.9 }, { x: -2502.5, z: -2461 },
+    { x: -2492.1, z: -2454.6 }, { x: -2482.5, z: -2447.2 }, { x: -2472.9, z: -2439.7 }, { x: -2463.4, z: -2432.3 },
+    { x: -2453.8, z: -2424.9 }, { x: -2444.2, z: -2417.4 }, { x: -2432.1, z: -2410.4 }, { x: -2418.6, z: -2407.1 },
+    { x: -2404.7, z: -2407.6 }, { x: -2391.5, z: -2411.9 }, { x: -2379.9, z: -2419.6 }, { x: -2371, z: -2430.3 },
+    { x: -2365.3, z: -2443 }, { x: -2363.4, z: -2456.8 }, { x: -2363, z: -2480 }, { x: -2363, z: -2500 },
+    { x: -2363, z: -2522 }, { x: -2363, z: -2532.7 }, { x: -2363, z: -2543.3 }, { x: -2363, z: -2554 },
+    { x: -2366.5, z: -2567 }, { x: -2376, z: -2576.5 }, { x: -2389, z: -2580 }, { x: -2399, z: -2580 },
+    { x: -2409, z: -2580 }, { x: -2420.5, z: -2582.3 }, { x: -2430.2, z: -2588.8 }, { x: -2436.7, z: -2598.5 },
+    { x: -2439, z: -2610 }, { x: -2436.7, z: -2621.5 }, { x: -2430.2, z: -2631.2 }, { x: -2420.5, z: -2637.7 },
+    { x: -2409, z: -2640 }, { x: -2399, z: -2640 }, { x: -2389, z: -2640 }, { x: -2376, z: -2643.5 },
+    { x: -2366.5, z: -2653 }, { x: -2363, z: -2666 }, { x: -2363, z: -2677.2 }, { x: -2363, z: -2688.5 },
+    { x: -2363, z: -2699.7 }, { x: -2363, z: -2711 }, { x: -2361, z: -2723.4 }, { x: -2355.4, z: -2734.5 },
+    { x: -2346.5, z: -2743.4 }, { x: -2335.4, z: -2749 }, { x: -2323, z: -2751 }, { x: -2313, z: -2751 },
+    { x: -2301, z: -2754.2 }, { x: -2292.2, z: -2763 }, { x: -2289, z: -2775 }, { x: -2292.2, z: -2787 },
+    { x: -2301, z: -2795.8 }, { x: -2313, z: -2799 }, { x: -2325, z: -2799 }, { x: -2336.5, z: -2801.3 },
+    { x: -2346.2, z: -2807.8 }, { x: -2352.7, z: -2817.5 }, { x: -2355, z: -2829 }, { x: -2352.7, z: -2840.5 },
+    { x: -2346.2, z: -2850.2 }, { x: -2336.5, z: -2856.7 }, { x: -2325, z: -2859 }, { x: -2313.1, z: -2859 },
+    { x: -2301.2, z: -2859 }, { x: -2289.4, z: -2859 }, { x: -2277.5, z: -2859 }, { x: -2265.6, z: -2859 },
+    { x: -2253.7, z: -2859 }, { x: -2241.9, z: -2859 }, { x: -2230, z: -2859 },
+  ], 50, 0.11);
+  return {
+    id: 'halvard', name: 'Halvard Pass', area: 'Mountain pass above the forest', theme: 'mountain', closed: false,
+    points, width: 13, barrier: 'wood',
+    // timber rails in the pines, granite walls from where the forest ends
+    barrierZones: [{ from: 300, to: 2610, kind: 'stone' }],
+    // launch at the top of the Gap, fly up across the mouth of the tarn loop, land on the straight
+    // before the Kink; the Gap climbs out of a slow corner, so this gate stays open down to 20 m/s
+    wingGates: [{ launch: [-2363, -2540], land: [-2363, -2690], minSpeed: 20 }],
+    checkpointSpacing: 330, minY: 6, bridgeAbove: 12,
+    // the gate comes about 70 s in, after the Flats: start 40 % charged
+    startWing: 0.4,
+    // the Flats and the Rim: drift points count double
+    driftZones: [{ from: 272, to: 870, name: 'The Flats' }],
+  };
+}
+
 export const ROUTES: Record<string, () => RouteDef> = {
   corniche,
   gull: gullPoint,
   porto: portoLume,
   greywater,
+  halvard,
 };
 
-export const ROUTE_ORDER = ['corniche', 'porto', 'gull', 'greywater'];
+export const ROUTE_ORDER = ['corniche', 'porto', 'gull', 'greywater', 'halvard'];
