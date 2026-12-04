@@ -188,6 +188,11 @@ kbd { font-family: var(--cond); font-weight: 700; font-size: 0.95em; padding: 0.
 .btn.primary:disabled { background: rgba(255, 176, 32, .4); box-shadow: none; }
 .btn-danger:hover, .btn-danger:focus-visible { border-color: var(--red); background: rgba(255, 75, 62, .2); }
 .switch:focus-visible, .seg-btn:focus-visible, .swatch:focus-visible, .key-btn:focus-visible, .event-row:focus-visible, .car-row:focus-visible, .range:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+/* a controller moving round a menu: its focus always shows, as the keyboard's does */
+.pad-nav .btn:focus { background: rgba(255, 176, 32, 0.18); border-color: var(--amber); outline: none; }
+.pad-nav .btn.primary:focus { background: #ffc24f; box-shadow: 0 0 0 3px rgba(255, 176, 32, .35), 0 10px 40px rgba(255, 176, 32, .35); }
+.pad-nav .tab:focus { color: var(--paper); background: rgba(255, 255, 255, .06); outline: none; }
+.pad-nav .switch:focus, .pad-nav .seg-btn:focus, .pad-nav .swatch:focus, .pad-nav .key-btn:focus, .pad-nav .event-row:focus, .pad-nav .car-row:focus, .pad-nav .range:focus { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 .field { padding: calc(10 * var(--u)) 0; border-bottom: 1px solid rgba(255, 255, 255, .06); max-width: calc(720 * var(--u)); }
 .field-head { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--u)); }

@@ -17,6 +17,9 @@ export class TitleScreen {
   private eventLine: HTMLDivElement;
   private stats: HTMLDivElement;
   private menu: HTMLDivElement;
+  private keys: HTMLDivElement;
+  private padKeys: HTMLDivElement;
+  private pad = false;
 
   constructor(parent: HTMLElement, actions: TitleActions) {
     const root = el('div', 'title-screen hidden');
@@ -37,7 +40,7 @@ export class TitleScreen {
     add('Credits', actions.credits);
     main.append(this.eventLine, this.driveBtn, this.menu, this.stats);
     const foot = el('div', 'title-foot');
-    const keys = el('div', 'keys', [
+    const keys = this.keys = el('div', 'keys', [
       '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: drive</span>',
       '<span><kbd>Space</kbd> drift</span>',
       '<span><kbd>Shift</kbd> wing boost</span>',
@@ -45,9 +48,18 @@ export class TitleScreen {
       '<span><kbd>Enter</kbd> restart</span>',
       '<span><kbd>C</kbd> camera</span>',
     ].join(''));
+    // the same help for a controller, shown once one is in use
+    this.padKeys = el('div', 'keys hidden', [
+      '<span><kbd>RT</kbd><kbd>LT</kbd> and left stick: drive</span>',
+      '<span><kbd>A</kbd> drift</span>',
+      '<span><kbd>B</kbd> wing boost</span>',
+      '<span><kbd>D-pad ↑</kbd> respawn</span>',
+      '<span><kbd>Back</kbd> restart</span>',
+      '<span><kbd>Y</kbd> camera</span>',
+    ].join(''));
     const ver = el('div');
     ver.textContent = 'OpenGame Jam #1 · made for the browser';
-    foot.append(keys, ver);
+    foot.append(keys, this.padKeys, ver);
     root.append(top, main, foot);
     parent.append(root);
     this.root = root;
@@ -74,6 +86,14 @@ export class TitleScreen {
 
   hide() {
     this.root.classList.add('hidden');
+  }
+
+  /** Show the controller's buttons in the help line instead of the keys. */
+  setPad(on: boolean) {
+    if (on === this.pad) return;
+    this.pad = on;
+    this.keys.classList.toggle('hidden', on);
+    this.padKeys.classList.toggle('hidden', !on);
   }
 
   get visible() {

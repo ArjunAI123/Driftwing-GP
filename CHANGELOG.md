@@ -4,6 +4,12 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Controller in the menus
+- Every menu now works with a controller: the d-pad or left stick moves to the nearest button that way, A chooses, B goes back (or resumes from the pause menu), the bumpers change tab and the right stick scrolls. A focused slider takes left and right. Pushing straight back returns to where you came from.
+- Once you use a controller, the title's help line, the race tips and the pause menu name its buttons ("Hold **A** to drift") instead of keys. The tips also follow your own key bindings now, not the defaults.
+- The A that presses Drive or Resume doesn't pull the handbrake as the race starts; it counts again once let go. The d-pad no longer opens photo mode from the pause menu while you're moving round it.
+- Rewind's main key is Q (Backspace still works).
+
 ### Greywater Pines
 - **A new route inland:** a 3.7 km sprint up through the pine forest above the coast, over a crest and back down through two hairpins stacked in a Z.
 - **The gorge:** a river cuts a deep slot through the forest, 45 m down to dark water. The road swings round its head; the wing gate glides straight across.
@@ -118,7 +124,7 @@ Until now only the Corniche Alta had wing gates, so 11 of the 16 events gave the
   - first frame, Drive, respawn, restart and pause;
   - photo mode, the replay and window resizing;
   - that no pop-ups open and no requests leave the machine.
-- 93 unit tests.
+- 102 unit tests.
 
 ## 3 December 2026
 

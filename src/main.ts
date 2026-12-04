@@ -5,7 +5,7 @@ import './ui/style.css';
 import * as THREE from 'three';
 import { installShaderChunks } from './render/shaderChunks';
 import { SaveStore, defaultCarSetup, type CarSetup, type EventRecord, type QualityName, type Settings } from './core/save';
-import { Input, type DriveInput } from './core/input';
+import { Input, PAD_LABELS, type Action, type DriveInput } from './core/input';
 import { Track } from './world/track';
 import { ROUTES } from './world/routes';
 import { World } from './game/world';
@@ -36,6 +36,7 @@ import { SettingsPage, keyName } from './ui/settings';
 import { PhotoPanel, defaultPhotoSettings, composePhoto, canvasBlob, downloadBlob, type PhotoSettings } from './ui/photo';
 import { CreditsPage } from './ui/credits';
 import { ReplayBar, type ReplayInfo, type ReplayState } from './ui/replay';
+import { PadNav } from './ui/padnav';
 import { Director, REPLAY_CAMS, type Subject } from './game/director';
 import { TvPlanner, buildBlockers, type BandLike } from './game/tvCams';
 import { FLAG, emptySample, type CarSample } from './game/replay';
@@ -136,6 +137,7 @@ class Game {
   /** the menu page open over the title or the pause menu */
   page: PageName | null = null;
   private pageFrom: 'title' | 'pause' = 'title';
+  private padNav = new PadNav();
   /** garage: only the player's car, framed left of the panel */
   private showroom = false;
   private showroomCar: string | null = null;
@@ -446,6 +448,8 @@ class Game {
   // ---------- flow ----------
 
   private setMode(m: Mode) {
+    // from a menu into the race: the A that pressed the button mustn't pull the handbrake
+    if (m === 'race' && this.mode !== 'race') this.input.holdOff();
     this.mode = m;
     this.input.blocked = m !== 'race';
     this.input.consume(); // drop keys pressed on the way in (Enter on a button)
@@ -478,7 +482,7 @@ class Game {
     } else this.blendT = 1;
     this.rig.snap(car, this.playerView.root);
     this.radio.say('start', this.clock, { force: true });
-    this.tip('drift', 'Hold <kbd>Space</kbd> through corners to <b>drift</b>. Drifting charges your <b>Driftwing</b>.', 6.5);
+    this.tip('drift', `Hold ${this.hint('handbrake')} through corners to <b>drift</b>. Drifting charges your <b>Driftwing</b>.`, 6.5);
   }
 
   /** Enter: a fresh start in well under half a second (no loading, views reused). */
@@ -641,6 +645,35 @@ class Game {
     this.rig.snap(race.player.car, this.playerView.root);
   }
 
+  /** The key for an action in a tip: its first binding, or the controller's button once a
+   *  controller is in use. */
+  private hint(a: Action) {
+    const name = this.input.usingPad ? PAD_LABELS[a] : keyName(this.save.data.settings.keys[a][0] ?? '');
+    return `<kbd>${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</kbd>`;
+  }
+
+  /** The menu on screen, for the controller to move round (none while racing, in photo mode or
+   *  a replay, which have controls of their own). */
+  private menuScope(): HTMLElement | null {
+    switch (this.page) {
+      case 'career': return this.careerPage.page.root;
+      case 'garage': return this.garagePage.page.root;
+      case 'settings': return this.settingsPage.page.root;
+      case 'credits': return this.creditsPage.page.root;
+      default: break;
+    }
+    if (this.mode === 'paused') return this.pauseMenu.root;
+    if (this.mode === 'results') return this.results.root;
+    if (this.mode === 'title') return this.title.root;
+    return null;
+  }
+
+  /** B in a menu: close the page, or resume from the pause menu. */
+  private padBack() {
+    if (this.page) this.closePage();
+    else if (this.mode === 'paused') this.resume();
+  }
+
   private tip(key: string, html: string, seconds = 5) {
     const tips = this.save.data.progress.tips;
     if (tips[key]) return;
@@ -747,7 +780,7 @@ class Game {
       case 'impact':
         this.rig.bump(Math.min(1, e.speed / 18));
         if (e.racer !== 'wall' && e.speed > 3) this.radio.say(`bump_${e.racer}`, now, { cooldown: 30 });
-        if (e.racer === 'wall' && e.speed > 9) this.tip('rewind', 'Made a mistake? Hold <kbd>Q</kbd> to <b>rewind</b>, or press <kbd>R</kbd> to reset.', 5);
+        if (e.racer === 'wall' && e.speed > 9) this.tip('rewind', `Made a mistake? Hold ${this.hint('rewind')} to <b>rewind</b>, or press ${this.hint('respawn')} to reset.`, 5);
         break;
       case 'finalLap':
         this.radio.say('finalLap', now, { force: true });
@@ -1258,7 +1291,7 @@ class Game {
     }
     if (!this.halfTipShown && race.meter >= 0.5) {
       this.halfTipShown = true;
-      this.tip('boost', 'Half a wing: press <kbd>Shift</kbd> for a <b>boost</b>, or keep drifting to fill it for a wing gate.', 5);
+      this.tip('boost', `Half a wing: press ${this.hint('wing')} for a <b>boost</b>, or keep drifting to fill it for a wing gate.`, 5);
     }
   }
 
@@ -1376,7 +1409,12 @@ class Game {
     const frameMs = dt * 1000;
     dt = Math.min(dt, MAX_DT);
     this.clock += dt;
+    this.input.menuPad = this.menuScope() !== null;
     this.handleActions();
+    const scope = this.menuScope();
+    if (this.padNav.update(dt, scope ? this.input.gamepad() : null, scope, () => this.padBack())) this.input.usingPad = true;
+    if (this.mode === 'title') this.title.setPad(this.input.usingPad);
+    else if (this.mode === 'paused') this.pauseMenu.setPad(this.input.usingPad);
     // a replay's world (waves, lighthouse, windmills) runs at the replay's speed, and stops with it
     this.replayStep = this.mode === 'replay' ? this.advanceReplay(dt) : 0;
     if (this.mode === 'replay') this.worldClock += this.replayStep;

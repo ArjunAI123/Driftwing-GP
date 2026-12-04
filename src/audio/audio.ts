@@ -537,7 +537,8 @@ export class AudioEngine {
     if (!this.ctx) return;
     this.player?.set(900, 0.1, 0, 0, 1);
     for (const r of this.rivals) r?.voice.set(900, 0.1, 0, 0, 1);
-    for (const b of [this.wind, this.tyre, this.tyreTone, this.gravel, this.spray, this.scrape, this.rain, this.glideWind]) b.set(0);
+    // the surf and pines beds too: they'd hold the last race's level on into the menus
+    for (const b of [this.wind, this.tyre, this.tyreTone, this.gravel, this.spray, this.scrape, this.rain, this.glideWind, this.surf, this.pines]) b.set(0);
   }
 
   // ---------- one-shots ----------

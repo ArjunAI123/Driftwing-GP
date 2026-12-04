@@ -18,14 +18,16 @@ Open the built game (`dist/index.html` served by any static web server), click *
 | Brake and reverse | S or ↓ | left trigger |
 | Steer | A / D or ← / → | left stick |
 | Drift (handbrake) | Space | A / cross |
-| Driftwing (at a green wing gate) | Left Shift or E | B / circle or right bumper |
-| Rewind (hold) | Backspace or Q | X / square |
+| Driftwing (at a wing gate) | Left Shift or E | B / circle or right bumper |
+| Rewind (hold) | Q or Backspace | X / square |
 | Respawn at the last checkpoint | R | d-pad up |
 | Restart the event | Enter | View / Select |
 | Change camera | C | Y / triangle |
 | Pause | Esc or P | Menu / Start |
-| Photo mode | F | |
+| Photo mode | F | d-pad down |
 | Hide the HUD | H | |
+
+**Menus.** Every menu works with a controller: the d-pad or left stick moves, A chooses, B goes back, the bumpers change tab and the right stick scrolls. The tips and the title's help switch to the controller's buttons once you use one.
 
 **Replays.** Pick **Replay** on the results, or **Watch replay** in the pause menu for the last 20 seconds. Space plays or pauses, ← and → skip 5 s, ↑ and ↓ change the speed, Tab follows the next car, C changes the camera, F takes a photo, H hides the bar and Esc leaves. On a controller: A plays or pauses, the bumpers skip, the triggers change the speed, X follows the next car and B leaves.
 

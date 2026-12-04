@@ -169,13 +169,15 @@ export class PauseMenu {
   private first: HTMLButtonElement;
   private cameraBtn: HTMLButtonElement;
   private replayBtn: HTMLButtonElement;
+  private hint: HTMLHeadingElement;
+  private pad = false;
 
   constructor(parent: HTMLElement, actions: PauseActions) {
     this.root = el('div', 'overlay hidden');
     const sheet = el('div', 'sheet pause');
     const h1 = el('h1');
     h1.textContent = 'Paused';
-    const h2 = el('h2');
+    const h2 = this.hint = el('h2');
     h2.textContent = 'Esc to resume';
     const list = el('div', 'menu-list');
     this.first = button('Resume', 'btn primary', actions.resume);
@@ -201,6 +203,13 @@ export class PauseMenu {
     this.replayBtn.disabled = !canReplay;
     this.root.classList.remove('hidden');
     this.first.focus({ preventScroll: true });
+  }
+
+  /** Name the controller's buttons once one is in use. */
+  setPad(on: boolean) {
+    if (on === this.pad) return;
+    this.pad = on;
+    this.hint.textContent = on ? 'Start or B to resume' : 'Esc to resume';
   }
 
   setCamera(name: string) {

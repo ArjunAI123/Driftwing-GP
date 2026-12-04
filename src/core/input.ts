@@ -11,6 +11,12 @@ export const ACTION_LABELS: Record<Action, string> = {
   restart: 'Restart event', rewind: 'Rewind (hold)', pause: 'Pause', photo: 'Photo mode', hud: 'Hide HUD',
 };
 
+/** The controller's buttons for the same actions (standard mapping), for tips and help. */
+export const PAD_LABELS: Record<Action, string> = {
+  throttle: 'RT', brake: 'LT', left: 'Left stick', right: 'Left stick', handbrake: 'A', wing: 'B',
+  camera: 'Y', respawn: 'D-pad ↑', restart: 'Back', rewind: 'X', pause: 'Start', photo: 'D-pad ↓', hud: '—',
+};
+
 export const DEFAULT_KEYS: Record<Action, string[]> = {
   throttle: ['KeyW', 'ArrowUp'],
   brake: ['KeyS', 'ArrowDown'],
@@ -21,7 +27,7 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
   camera: ['KeyC'],
   respawn: ['KeyR'],
   restart: ['Enter'],
-  rewind: ['Backspace', 'KeyQ'],
+  rewind: ['KeyQ', 'Backspace'],
   pause: ['Escape', 'KeyP'],
   photo: ['KeyF'],
   hud: ['KeyH'],
@@ -45,6 +51,10 @@ export class Input {
   private padPrev: boolean[] = [];
   blocked = false;
   usingPad = false;
+  /** a menu is up and the controller is moving round it: only Start keeps its race meaning */
+  menuPad = false;
+  /** pad buttons held when the race took over (the A that pressed Drive): ignored until let go */
+  private padIgnore = new Set<number>();
   /** Called with the raw code of the next key, for remapping. */
   captureNext: ((code: string) => void) | null = null;
 
@@ -122,13 +132,30 @@ export class Input {
     ];
     for (const [i, a] of map) {
       const b = !!p.buttons[i]?.pressed;
-      if (b && !this.padPrev[i]) { this.pressedQueue.push(a); this.usingPad = true; }
+      if (b && !this.padPrev[i] && (!this.menuPad || a === 'pause')) { this.pressedQueue.push(a); this.usingPad = true; }
       this.padPrev[i] = b;
     }
   }
 
+  /** A and B (the menu's press and back) held right now do nothing in the race until they're
+   *  let go, so the A that pressed Drive doesn't pull the handbrake. Triggers stay live. */
+  holdOff() {
+    this.padIgnore.clear();
+    const p = this.pad();
+    if (p) for (const i of [0, 1]) if (p.buttons[i]?.pressed) this.padIgnore.add(i);
+  }
+
+  /** a pad button's value, 0 while it's being ignored */
+  private padValue(p: Gamepad, i: number) {
+    const b = p.buttons[i];
+    const v = b ? Math.max(b.value, b.pressed ? 1 : 0) : 0;
+    if (v <= 0.05) { this.padIgnore.delete(i); return 0; }
+    return this.padIgnore.has(i) ? 0 : v;
+  }
+
   padRewindHeld() {
-    return !!this.pad()?.buttons[2]?.pressed;
+    const p = this.pad();
+    return !!p && this.padValue(p, 2) > 0.5;
   }
 
   drive(): DriveInput {
@@ -142,9 +169,10 @@ export class Input {
     const p = this.pad();
     if (p) {
       const ax = p.axes[0] ?? 0;
-      const rt = p.buttons[7]?.value ?? 0;
-      const lt = p.buttons[6]?.value ?? 0;
-      if (Math.abs(ax) > PAD_DEADZONE || rt > 0.05 || lt > 0.05 || p.buttons[0]?.pressed) this.usingPad = true;
+      const rt = this.padValue(p, 7);
+      const lt = this.padValue(p, 6);
+      const a = this.padValue(p, 0) > 0.5, b = this.padValue(p, 1) > 0.5, rb = this.padValue(p, 5) > 0.5;
+      if (Math.abs(ax) > PAD_DEADZONE || rt > 0.05 || lt > 0.05 || a) this.usingPad = true;
       if (Math.abs(ax) > PAD_DEADZONE) {
         const s = (Math.abs(ax) - PAD_DEADZONE) / (1 - PAD_DEADZONE);
         out.steer = Math.sign(ax) * s * s * 0.6 + Math.sign(ax) * s * 0.4;
@@ -152,8 +180,8 @@ export class Input {
       }
       out.throttle = Math.max(out.throttle, rt);
       out.brake = Math.max(out.brake, lt);
-      out.handbrake ||= !!p.buttons[0]?.pressed;
-      out.wing ||= !!p.buttons[1]?.pressed || !!p.buttons[5]?.pressed;
+      out.handbrake ||= a;
+      out.wing ||= b || rb;
     }
     return out;
   }
