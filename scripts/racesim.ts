@@ -4,7 +4,7 @@ import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
 import { CARS, CAR_BY_ID } from '../src/car/carDefs';
 import { Race, type EventDef } from '../src/game/race';
-import { AIDriver } from '../src/game/ai';
+import { AIDriver, PILOT } from '../src/game/ai';
 
 const route = process.argv[2] ?? 'corniche';
 const laps = Number(process.argv[3] ?? 1);
@@ -14,8 +14,8 @@ const def: EventDef = { id: 'test', name: 'Test', type: track.closed ? 'circuit'
 const race = new Race(def, track);
 race.addRacer('player', 'You', CAR_BY_ID.albatross, undefined, '#d9342b', null, 5);
 const names = ['Rook', 'Celeste', 'Dario', 'Nyx', 'Mags'];
-for (let k = 0; k < 5; k++) race.addRacer(names[k], names[k], CARS[k % CARS.length], undefined, '#888', { id: names[k], name: names[k], skill: 0.6 + k * 0.08, aggression: 0.5, line: 0.9, consistency: 0.9 }, k);
-const pilot = new AIDriver(race.player.car, track, { id: 'pilot', name: 'Pilot', skill: 1, aggression: 0.6, line: 1, consistency: 1 });
+for (let k = 0; k < 5; k++) race.addRacer(names[k], names[k], CARS[k % CARS.length], undefined, '#888', { id: names[k], name: names[k], skill: 0.6 + k * 0.08, aggression: 0.5, line: 0.9, consistency: 0.9, drift: 0.5 }, k);
+const pilot = new AIDriver(race.player.car, track, PILOT);
 pilot.useGates = gates;
 race.player.car.holoSolid = false;
 race.autopilot = pilot;

@@ -288,7 +288,7 @@ export class Hud {
     const v = car.speed * (this.units === 'kmh' ? 3.6 : 2.23694);
     setText(this.speed, String(Math.round(v)));
     setText(this.unit, this.units === 'kmh' ? 'KM/H' : 'MPH');
-    setText(this.gear, car.gear < 0 ? 'R' : car.speed < 0.5 && car.throttle < 0.05 ? 'N' : String(car.gear));
+    setText(this.gear, car.gear < 0 ? 'R' : car.speed < 0.5 && car.throttle < 0.05 ? 'N' : car.def.electric ? 'D' : String(car.gear));
     this.revArc.setAttribute('stroke-dashoffset', String(this.revLen * (1 - Math.min(1, Math.max(0, rpmFrac)))));
     this.revArc.setAttribute('stroke', redline ? '#ff4b3e' : '#ffb020');
     // wing

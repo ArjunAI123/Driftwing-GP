@@ -11,7 +11,7 @@ const carId = process.argv[3] ?? 'albatross';
 const skill = Number(process.argv[4] ?? 1);
 const track = new Track(ROUTES[routeId]());
 const car = new Vehicle(CAR_BY_ID[carId], track);
-const ai = new AIDriver(car, track, { id: 't', name: 'Test', skill, aggression: 0.5, line: 1, consistency: 1 });
+const ai = new AIDriver(car, track, { id: 't', name: 'Test', skill, aggression: 0.5, line: 1, consistency: 1, drift: 0 });
 car.placeOnRoad(track.startIndex, 0, 0);
 let time = 0, maxV = 0, impacts = 0, respawns = 0, maxSlip = 0, driftT = 0, airT = 0, lastPrint = 0, progress = track.startIndex;
 const finish = track.closed ? track.n * 1 : track.finishIndex;

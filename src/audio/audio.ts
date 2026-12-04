@@ -219,6 +219,91 @@ class EngineVoice {
   }
 }
 
+/** An electric car: a motor whine that climbs with speed (two inharmonic partials over
+ *  a soft hum), inverter hiss under load, and nothing at all when standing still. */
+class ElectricVoice {
+  readonly out: GainNode;
+  readonly turbo = false;
+  private oscs: OscillatorNode[] = [];
+  private parts: { osc: OscillatorNode; gain: GainNode; mul: number; level: number }[] = [];
+  private noise: AudioBufferSourceNode;
+  private hiss: GainNode;
+  private hissBand: BiquadFilterNode;
+  private tone: BiquadFilterNode;
+
+  constructor(private ctx: AudioContext, noiseBuf: AudioBuffer, dest: AudioNode, quiet = false) {
+    const c = ctx;
+    this.out = c.createGain();
+    this.out.gain.value = 0;
+    this.out.connect(dest);
+    this.tone = c.createBiquadFilter();
+    this.tone.type = 'lowpass';
+    this.tone.frequency.value = 2000;
+    this.tone.Q.value = 0.6;
+    this.tone.connect(this.out);
+    // [waveform, multiple of the shaft speed, level]: the hum, the whine, a thin overtone
+    const recipe: [OscillatorType, number, number][] = [['sine', 1, 0.34], ['triangle', 4, 0.3], ['sine', 11.3, quiet ? 0 : 0.05]];
+    for (const [type, mul, level] of recipe) {
+      if (level <= 0) continue;
+      const osc = c.createOscillator();
+      osc.type = type;
+      const gain = c.createGain();
+      gain.gain.value = 0;
+      osc.connect(gain).connect(this.tone);
+      this.parts.push({ osc, gain, mul, level });
+      this.oscs.push(osc);
+    }
+    this.noise = c.createBufferSource();
+    this.noise.buffer = noiseBuf;
+    this.noise.loop = true;
+    this.hissBand = c.createBiquadFilter();
+    this.hissBand.type = 'bandpass';
+    this.hissBand.frequency.value = 3000;
+    this.hissBand.Q.value = 1.2;
+    this.hiss = c.createGain();
+    this.hiss.gain.value = 0;
+    this.noise.connect(this.hissBand).connect(this.hiss).connect(this.out);
+    const t = c.currentTime;
+    for (const o of this.oscs) o.start(t);
+    this.noise.start(t, Math.random() * 1.5);
+  }
+
+  set(rpm: number, rpmFrac: number, throttle: number, level: number, pitch = 1, _dt = 1 / 60) {
+    const c = this.ctx, t = c.currentTime, k = 0.03;
+    const shaft = Math.max(4, (rpm / 60) * pitch);
+    const moving = smoothstep(0.004, 0.05, rpmFrac);
+    const load = 0.3 + 0.7 * throttle;
+    for (const p of this.parts) {
+      p.osc.frequency.setTargetAtTime(shaft * p.mul, t, k);
+      // the whine rises with load; coasting leaves mostly the hum (regeneration)
+      const g = p.mul === 1 ? 0.55 + 0.45 * throttle : load * (0.5 + 0.5 * rpmFrac);
+      p.gain.gain.setTargetAtTime(p.level * g * moving, t, k);
+    }
+    this.tone.frequency.setTargetAtTime(900 + 4200 * rpmFrac * (0.55 + 0.45 * throttle), t, k);
+    this.hissBand.frequency.setTargetAtTime(2400 + 3000 * rpmFrac, t, k);
+    this.hiss.gain.setTargetAtTime(0.05 * throttle * moving, t, k);
+    this.out.gain.setTargetAtTime(level * 1.15, t, 0.05);
+    return -1;
+  }
+
+  /** No gears to change. */
+  shiftCut(_level: number) {}
+
+  stop() {
+    const t = this.ctx.currentTime;
+    this.out.gain.setTargetAtTime(0, t, 0.05);
+    for (const o of this.oscs) o.stop(t + 0.3);
+    this.noise.stop(t + 0.3);
+    setTimeout(() => this.out.disconnect(), 400);
+  }
+}
+
+type Voice = EngineVoice | ElectricVoice;
+
+function makeVoice(ctx: AudioContext, noiseBuf: AudioBuffer, def: CarDef, dest: AudioNode, quiet = false): Voice {
+  return def.electric ? new ElectricVoice(ctx, noiseBuf, dest, quiet) : new EngineVoice(ctx, noiseBuf, def, dest, quiet);
+}
+
 /** A looping noise bed through a filter (wind, tyres, gravel, rain, surf). */
 class NoiseBed {
   readonly gain: GainNode;
@@ -252,9 +337,9 @@ export class AudioEngine {
   private voiceGain!: GainNode;
   private duck!: GainNode;
   private noiseBuf!: AudioBuffer;
-  private player: EngineVoice | null = null;
+  private player: Voice | null = null;
   private playerDef: CarDef | null = null;
-  private rivals: { voice: EngineVoice; def: CarDef; pan: StereoPannerNode; car: AudibleCar | null }[] = [];
+  private rivals: { voice: Voice; def: CarDef; pan: StereoPannerNode; car: AudibleCar | null }[] = [];
   private wind!: NoiseBed;
   private tyre!: NoiseBed;
   private tyreTone!: NoiseBed;
@@ -360,7 +445,7 @@ export class AudioEngine {
     this.playerDef = def;
     if (!this.ctx) return;
     this.player?.stop();
-    this.player = new EngineVoice(this.ctx, this.noiseBuf, def, this.sfxGain);
+    this.player = makeVoice(this.ctx, this.noiseBuf, def, this.sfxGain);
   }
 
   /** Engines of the nearest rivals (two voices, reassigned as cars come and go). */
@@ -371,7 +456,7 @@ export class AudioEngine {
     if (!r) {
       const pan = ctx.createStereoPanner();
       pan.connect(this.sfxGain);
-      r = { voice: new EngineVoice(ctx, this.noiseBuf, car.def, pan, true), def: car.def, pan, car };
+      r = { voice: makeVoice(ctx, this.noiseBuf, car.def, pan, true), def: car.def, pan, car };
       this.rivals[slot] = r;
     }
     r.car = car;

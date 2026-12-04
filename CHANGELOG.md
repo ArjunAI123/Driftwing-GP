@@ -4,6 +4,17 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Three new cars and smarter rivals
+- **Kittiwake** (Street): a featherweight rear-drive roadster. **Skua** (Sport): a cab-forward track car with a V10 and a big wing. **Petrel** (Hyper): an electric hypercar with one gear and full pull from a standstill. The garage now has eight cars, two in each class.
+- The Petrel sounds like a motor, not an engine: a whine that climbs with speed, a low hum and inverter hiss, and no backfires. Its gauge shows **D**.
+- Rivals race in your class: bring a hatchback and they bring hatchbacks. Each rival keeps their own car when it fits, else their favourite that does, so a grid still mixes both cars of the class.
+- Rivals drift: some flick the car sideways into tight corners (Dario and Pia most, Mags hardly ever), with smoke and skid marks.
+- Rivals glide: drifting charges their own wing, and a charged rival can use a wing gate. A ramp never rises in front of you when you can't glide, and one gate serves one rival at a time.
+  - **Easy:** rivals never glide.
+  - **Normal:** only a rival well behind you glides, which brings it back into the race.
+  - **Hard:** any rival may, leaders too.
+- The autopilot used for automated playtests now drifts and glides too, so those tests cover the wing as well.
+
 ### Tyre effects
 - Sliding and spinning tyres leave skid marks and smoke; grass and gravel throw up dust; scraping a wall throws sparks. Every car does it, and the smoke takes the colour of the light.
 - They follow the 120 Hz physics, so they look the same at any frame rate.
@@ -69,7 +80,7 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
   - first frame, Drive, respawn, restart and pause;
   - photo mode, the replay and window resizing;
   - that no pop-ups open and no requests leave the machine.
-- 73 unit tests.
+- 87 unit tests.
 
 ## 3 December 2026
 

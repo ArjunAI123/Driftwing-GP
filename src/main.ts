@@ -21,7 +21,7 @@ import { buildCar } from './car/carModel';
 import { CAR_BY_ID, type CarDef } from './car/carDefs';
 import { DT, type Vehicle } from './car/physics';
 import { Race, type RaceEvent } from './game/race';
-import { AIDriver } from './game/ai';
+import { AIDriver, PILOT } from './game/ai';
 import { EVENTS, EVENT_BY_ID, FIRST_EVENT, isRace } from './game/events';
 import { driveEvent, nextEvent as nextOpenEvent, keepClassification, newTitles, medalCount, clockLabel, CHAMPION_BONUS } from './game/career';
 import { PhotoDriver } from './game/photoMode';
@@ -377,22 +377,24 @@ class Game {
     const race = new Race(def, this.track);
     race.difficulty = s.difficulty;
     this.tyreFx.clear();
-    def.rivals.forEach((id, k) => {
-      const r = RIVAL_BY_ID[id];
-      race.addRacer(r.id, r.short, CAR_BY_ID[rivalCar(r, def.classes)], defaultCarSetup(r.colour), r.colour, r.style, k);
-    });
     // the current car if the event allows its class, else the best one that fits (in the
-    // garage, whichever car is on show)
+    // garage, whichever car is on show); the rivals race in the same class
     const carId = this.showroom && this.showroomCar && CAR_BY_ID[this.showroomCar]
       ? this.showroomCar
       : playerCar(p.ownedCars, CAR_BY_ID[p.currentCar] ? p.currentCar : 'albatross', def.classes).id;
+    def.rivals.forEach((id, k) => {
+      const r = RIVAL_BY_ID[id];
+      race.addRacer(r.id, r.short, CAR_BY_ID[rivalCar(r, def.classes, CAR_BY_ID[carId].cls)], defaultCarSetup(r.colour), r.colour, r.style, k);
+    });
     const setup = this.carSetup(carId);
     const player = race.addRacer('player', p.playerName || 'You', CAR_BY_ID[carId], setup, setup.paint, null, def.rivals.length);
     player.car.assists = { tcs: s.tcs, stability: s.stability, steerSensitivity: s.steerSensitivity };
     if (this.autopilot) {
-      race.autopilot = new AIDriver(player.car, this.track, { id: 'pilot', name: 'Pilot', skill: 1, aggression: 0.6, line: 1, consistency: 1 });
+      // the test pilot drifts to charge the wing and glides through the gates, so automated
+      // runs cover every part of a race
+      race.autopilot = new AIDriver(player.car, this.track, PILOT);
+      race.autopilot.useGates = true;
       player.car.holoSolid = false;
-      player.car.driftEnabled = true;
     }
     // ghost and splits of the best run
     const ghost = unpackGhost(this.save.loadGhost(eventId));

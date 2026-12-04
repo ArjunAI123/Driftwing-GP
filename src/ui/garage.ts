@@ -100,7 +100,7 @@ export class GaragePage {
     const blurb = el('div', 'plate-blurb');
     blurb.textContent = d.blurb;
     const spec = el('div', 'plate-spec');
-    spec.textContent = `${Math.round(st.powerKW)} kW · ${Math.round(st.massKg).toLocaleString('en-US')} kg · ${d.physics.drive} · ${Math.round(st.topKmh / 5) * 5} km/h top`;
+    spec.textContent = `${Math.round(st.powerKW)} kW${d.electric ? ' electric' : ''} · ${Math.round(st.massKg).toLocaleString('en-US')} kg · ${d.physics.drive} · ${Math.round(st.topKmh / 5) * 5} km/h top`;
     const tag = el('div', 'plate-tag');
     tag.textContent = this.carId === p.currentCar && this.owned ? 'Your current car' : this.owned ? 'In your garage' : `For sale · ${money(d.price)}`;
     this.plate.append(cls, name, blurb, spec, tag);

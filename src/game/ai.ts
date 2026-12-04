@@ -14,7 +14,11 @@ export interface AIStyle {
   aggression: number; // 0..1: how eagerly it overtakes and how late it brakes
   line: number; // 0..1: how closely it follows the racing line
   consistency: number; // 0..1: lower means it wanders and misjudges corners
+  drift: number; // 0..1: how keenly it flicks the car sideways into tight corners
 }
+
+/** The test pilot that drives the player's car in automated runs. */
+export const PILOT: AIStyle = { id: 'pilot', name: 'Pilot', skill: 1, aggression: 0.6, line: 1, consistency: 1, drift: 0.6 };
 
 export class AIDriver {
   car: Vehicle;
@@ -31,6 +35,13 @@ export class AIDriver {
   useGates = false;
   /** test pilot only: set by the race when the wing meter is full */
   wingReady = false;
+  /** rivals: the gate the race has cleared this driver to glide from, or -1 */
+  gateTarget = -1;
+  private flick = 0;
+  private flickWait = 0;
+  private slideTime = 0;
+  /** seconds a drifter keeps the power on into a slide before driving it out again */
+  static slideHold = 1.0;
   /** the gate the test pilot is lining up for, or -1 */
   private committed = -1;
   private pathTick = 0;
@@ -43,7 +54,7 @@ export class AIDriver {
     this.car = car;
     this.track = track;
     this.style = style;
-    car.driftEnabled = false;
+    car.driftEnabled = style.drift > 0;
     car.holoSolid = true;
   }
 
@@ -132,9 +143,15 @@ export class AIDriver {
       inp.steer = 0; inp.throttle = 1; inp.brake = 0;
       return inp;
     }
-    // test pilot: line up for an open gate (or one the full meter will open)
+    // line up for the gate the race cleared (rivals), or for an open gate or one the
+    // full meter will open (test pilot)
     this.committed = -1;
-    if (this.useGates) {
+    if (this.gateTarget >= 0) {
+      const gi = this.gateTarget, g = t.gates[gi];
+      const ahead = t.forward(i, g.launch) * t.ds;
+      const after = t.forward(g.launch, i) * t.ds;
+      if ((ahead >= 0 && ahead < 170) || (after >= 0 && after < 40 && t.kickRaise[gi] > 0.3)) this.committed = gi;
+    } else if (this.useGates) {
       for (let gi = 0; gi < t.gates.length && this.committed < 0; gi++) {
         const g = t.gates[gi];
         const ahead = t.forward(i, g.launch) * t.ds;
@@ -193,6 +210,19 @@ export class AIDriver {
       }
     }
     this.laneOffset += (this.laneTarget - this.laneOffset) * Math.min(1, dt * 0.9);
+    // drifters flick the handbrake into tight corners: the slide charges their wing
+    this.flickWait = Math.max(0, this.flickWait - dt);
+    if (this.flick > 0) {
+      // hold it until the tail steps out
+      this.flick = car.drifting ? 0 : this.flick - dt;
+      inp.handbrake = this.flick > 0;
+    } else if (this.style.drift > 0 && this.flickWait <= 0 && this.committed < 0 && !car.drifting && !car.airborne && speed > 17 && speed < 45 && Math.abs(inp.steer) > 0.2) {
+      // at the turn-in of a tight corner (keen drifters slide through medium ones too)
+      if (Math.abs(kappa) > 1 / (22 + 48 * this.style.drift) && Math.random() < dt * 12 * this.style.drift) {
+        this.flick = 0.5;
+        this.flickWait = 3;
+      }
+    }
     const err = vt - speed;
     if (err > 0) {
       inp.throttle = clamp(0.35 + err * 0.4, 0, 1);
@@ -202,6 +232,12 @@ export class AIDriver {
       inp.brake = clamp(-err * 0.22, 0.15, 1);
     } else {
       inp.throttle = clamp(0.3 + err * 0.2, 0, 0.6);
+      inp.brake = 0;
+    }
+    // a drifter keeps the power on into the slide (lifting would end it), then drives out
+    this.slideTime = car.drifting ? this.slideTime + dt : 0;
+    if (car.drifting && this.style.drift > 0 && err > -5 && this.slideTime < AIDriver.slideHold) {
+      inp.throttle = Math.max(inp.throttle, 0.45 + 0.3 * this.style.drift);
       inp.brake = 0;
     }
     // unstick

@@ -149,8 +149,10 @@ export class Vehicle {
     }
   }
 
-  /** Fraction of peak torque at a fraction of the redline. */
+  /** Fraction of peak torque at a fraction of the redline. An electric motor pulls
+   *  flat out from a standstill, then holds its power as the torque falls away. */
   torqueShape(r: number) {
+    if (this.def.electric) return clamp(0.3 / Math.max(r, 0.3), 0.25, 1);
     return clamp(0.62 + 0.38 * Math.sin(Math.min(1, r / 0.62) * Math.PI * 0.5) - Math.max(0, r - 0.8) * 0.9, 0.3, 1);
   }
 
@@ -355,7 +357,7 @@ export class Vehicle {
     if (!reversing && this.shiftTimer <= 0) {
       if (rpmFrac > 0.94 && this.gear < p.gears.length && !this.airborne) {
         this.gear++; this.shiftTimer = 0.13; ev.shift = 1;
-        if (input.throttle > 0.8 && Math.random() < 0.55) ev.backfire = true;
+        if (input.throttle > 0.8 && !this.def.electric && Math.random() < 0.55) ev.backfire = true;
       } else if (this.gear > 1) {
         const lower = Math.abs(wheelOmega * this.gearRatio(this.gear - 1)) * 60 / (Math.PI * 2);
         if (lower < p.redline * (input.brake > 0.2 ? 0.8 : 0.66)) { this.gear--; this.shiftTimer = 0.08; ev.shift = -1; }
