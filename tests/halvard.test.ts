@@ -1,0 +1,186 @@
+import { describe, it, expect } from 'vitest';
+import { ROUTES } from '../src/world/routes';
+import { Track, GLIDE } from '../src/world/track';
+import { biomeAt } from '../src/world/region';
+import { Vehicle, DT } from '../src/car/physics';
+import { CAR_BY_ID } from '../src/car/carDefs';
+import { AIDriver, PILOT } from '../src/game/ai';
+import { Race, type EventDef } from '../src/game/race';
+import { defaultCarSetup } from '../src/core/save';
+
+// Pins for Halvard Pass, the mountain hillclimb: the numbers its design was measured with.
+const t = new Track(ROUTES.halvard());
+const metres = (i: number) => i * t.ds;
+const gate = t.gates[0];
+
+describe('Halvard Pass: the road', () => {
+  it('climbs 2.6 km from the pines at 242 m to the col at 411 m', () => {
+    expect(t.length).toBeGreaterThan(2600);
+    expect(t.length).toBeLessThan(2608);
+    expect(Math.abs(t.y[t.startIndex] - 242.3)).toBeLessThan(0.5);
+    expect(Math.abs(t.y[t.finishIndex] - 411.4)).toBeLessThan(0.5);
+  });
+
+  it('tops out at 417 m beside the chapel', () => {
+    let top = 0;
+    for (let i = 0; i < t.n; i++) if (t.y[i] > t.y[top]) top = i;
+    expect(Math.abs(t.y[top] - 417.4)).toBeLessThan(0.5);
+    expect(Math.abs(metres(top) - 2450)).toBeLessThanOrEqual(10);
+  });
+
+  it('climbs no steeper than 12.5 % between the lines, on the ground all the way', () => {
+    for (let i = t.startIndex; i <= t.finishIndex; i++) {
+      expect(t.grade[i], `grade at ${metres(i)} m`).toBeLessThanOrEqual(0.125);
+      expect(t.grade[i], `drop at ${metres(i)} m`).toBeGreaterThan(-0.13);
+    }
+    for (let i = 0; i < t.n; i++) expect(t.bridge[i], `bridge at ${metres(i)} m`).toBe(0);
+  });
+
+  it('is a mountain route: the forest ends a few seconds after the start', () => {
+    let mountain = 0;
+    for (let i = t.startIndex; i <= t.finishIndex; i++) if (biomeAt(t.x[i], t.z[i]) === 'mountain') mountain++;
+    expect(mountain / (t.finishIndex - t.startIndex + 1)).toBeGreaterThanOrEqual(0.85);
+  });
+
+  it('puts its checkpoints on the road, none in the Gap\'s shortcut', () => {
+    const want = [366, 696, 1026, 1356, 1686, 2248, 2346];
+    expect(t.checkpoints.length).toBe(want.length + 1);
+    want.forEach((m, k) => expect(Math.abs(metres(t.checkpoints[k]) - m), `checkpoint ${k + 1}`).toBeLessThanOrEqual(4));
+    expect(t.checkpoints[want.length]).toBe(t.finishIndex);
+  });
+});
+
+describe('Halvard Pass: the Gap', () => {
+  it('is one wing gate, flown up across the mouth of the tarn loop', () => {
+    expect(t.gates.length).toBe(1);
+    expect(Math.abs(gate.kickFrom - 982)).toBeLessThanOrEqual(2);
+    expect(Math.abs(gate.launch - 991)).toBeLessThanOrEqual(2);
+    expect(Math.abs(gate.land - 1117)).toBeLessThanOrEqual(2);
+    expect(Math.abs(gate.span - 148.6)).toBeLessThanOrEqual(2);
+    expect(Math.abs(gate.apex - 9)).toBeLessThanOrEqual(0.5);
+  });
+
+  it('asks 20 m/s, where every other route\'s gates keep the usual 24', () => {
+    expect(gate.minSpeed).toBe(20);
+    for (const id of Object.keys(ROUTES).filter((r) => r !== 'halvard')) {
+      for (const g of new Track(ROUTES[id]()).gates) expect(g.minSpeed, id).toBe(GLIDE.minSpeed);
+    }
+    expect(GLIDE.minSpeed).toBe(24);
+  });
+
+  it('has no crest that throws a car into the air before the kicker', () => {
+    for (const v of [26, 33, 40]) {
+      const car = new Vehicle(CAR_BY_ID.albatross, t);
+      car.placeOnRoad(gate.kickFrom - Math.round(74 / t.ds), 0, v);
+      const ai = new AIDriver(car, t, { ...PILOT, drift: 0 });
+      ai.useGates = true;
+      ai.wingReady = true;
+      for (let k = 0; k < 600 && car.index < gate.kickFrom; k++) {
+        car.step(ai.update(DT, [car], 1));
+        expect(car.airborne, `${v} m/s, airborne at ${metres(car.index)} m`).toBe(false);
+      }
+      expect(car.index, `${v} m/s reached the kicker`).toBeGreaterThanOrEqual(gate.kickFrom);
+    }
+  });
+});
+
+describe('Halvard Pass: the gate opens at its own speed', () => {
+  const tracks: Record<string, Track> = { halvard: t, greywater: new Track(ROUTES.greywater()) };
+
+  /** The player driven up to the lip of the route's gate from `from` m out, held at `speed`,
+   *  with the wing full from `fillAt` m out: the gate's events, and whether it is open at the lip. */
+  function runUp(route: string, from: number, speed: number, fillAt: number) {
+    const tr = tracks[route], g = tr.gates[0];
+    const def: EventDef = {
+      id: 'gate-test', name: 'Gate test', type: 'timeattack', route, laps: 1, sweep: { from: 12, to: 12.5 },
+      classes: ['A', 'B', 'C', 'D'], rivals: [], targets: [1e9, 1e9, 1e9, 1e9], reward: 0, blurb: '',
+    };
+    const race = new Race(def, tr);
+    const player = race.addRacer('player', 'You', CAR_BY_ID.albatross, defaultCarSetup(), '#fff', null, 0);
+    const car = player.car;
+    car.placeOnRoad(tr.idx(g.launch - Math.round(from / tr.ds)), g.side * (g.latIn + g.latOut) * 0.5, speed);
+    car.holoSolid = false;
+    player.lastIndex = car.index;
+    player.progress = tr.sAt(car.index) - tr.sAt(tr.startIndex);
+    race.state = 'racing';
+    race.countdown = 0;
+    race.meter = 0.99;
+    const ai = new AIDriver(car, tr, { ...PILOT, drift: 0 });
+    ai.useGates = true;
+    const events: string[] = [];
+    for (let n = 0; n < 20 / DT; n++) {
+      const toLip = tr.forward(car.index, g.launch) * tr.ds;
+      if (toLip <= 2) break;
+      if (toLip <= fillAt) race.meter = 1;
+      ai.wingReady = race.meter >= 1;
+      // the pilot steers up the kicker lane; the speed is held by hand
+      const err = speed - car.speed;
+      race.step({ ...ai.update(DT, [car], 1), throttle: Math.min(1, Math.max(0, 0.5 + err)), brake: err < -0.3 ? 0.3 : 0, handbrake: false, wing: false });
+      const k = speed / Math.max(1, car.speed);
+      car.vx *= k;
+      car.vz *= k;
+      for (const e of race.events) if (e.type === 'gate') events.push(e.open ? 'open' : `shut: ${e.reason}`);
+    }
+    // the latch is private to the race
+    return { events, open: (race as unknown as { gateLatched: boolean[] }).gateLatched[0], kicker: tr.kickRaise[0] };
+  }
+
+  it('a gate the player opened 120 m out stays open to the lip at 21 m/s', () => {
+    const r = runUp('halvard', 120, 21, 120);
+    expect(r.events).toEqual(['open']);
+    expect(r.open).toBe(true);
+    expect(r.kicker).toBeGreaterThan(0.85);
+  });
+
+  it('a wing filled only 50 m out needs 22 m/s: 21 is too slow, 23 opens it', () => {
+    const slow = runUp('halvard', 120, 21, 50);
+    expect(slow.events).toEqual(['shut: Too slow']);
+    expect(slow.open).toBe(false);
+    const quick = runUp('halvard', 120, 23, 50);
+    expect(quick.events).toEqual(['open']);
+    expect(quick.open).toBe(true);
+  });
+
+  it('Greywater\'s gate still asks 24: open 120 m out, it shuts at 23 m/s', () => {
+    const r = runUp('greywater', 120, 23, 120);
+    expect(r.events).toEqual(['open', 'shut: Too slow']);
+    expect(r.open).toBe(false);
+  });
+});
+
+describe('Halvard Pass: past the finish', () => {
+  // the road's last metres, heading east along the col
+  const end = t.n - 1, back = end - 5;
+  const hx = t.x[end] - t.x[back], hz = t.z[end] - t.z[back], hl = Math.hypot(hx, hz);
+  const ux = hx / hl, uz = hz / hl;
+
+  it('runs out over falling ground: no bank for a finished car to hit', () => {
+    for (let d = 0; d <= 100; d += 1) {
+      const ground = t.terrainHeight(t.x[end] + ux * d, t.z[end] + uz * d);
+      expect(ground - t.y[end], `ground ${d} m past the road end`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('a finished car coasting on the brakes drops off the col and lands upright', () => {
+    const car = new Vehicle(CAR_BY_ID.albatross, t);
+    car.placeOnRoad(t.finishIndex, 0, 35);
+    const coast = { throttle: 0, brake: 0.3, steer: 0, handbrake: false, wing: false, analogSteer: false };
+    let up = 0, roll = 0, flew = false, landed = -1;
+    for (let k = 0; k < 15 / DT; k++) {
+      car.clearEvents();
+      car.step(coast);
+      const past = (car.x - t.x[end]) * ux + (car.z - t.z[end]) * uz;
+      up = Math.max(up, car.y - t.terrainHeight(car.x, car.z));
+      roll = Math.max(roll, Math.abs(car.roll));
+      if (past > 0 && car.airborne) flew = true;
+      if (flew && landed < 0 && car.events.landed > 0) landed = past;
+      if (landed >= 0 && car.speed < 0.5) break; // at rest
+    }
+    expect(flew).toBe(true);
+    expect(up, 'height above the ground (m)').toBeLessThanOrEqual(15);
+    expect(landed, 'landed (m past the road end)').toBeGreaterThan(0);
+    expect(landed).toBeLessThan(200);
+    expect(roll, 'roll (rad)').toBeLessThan(Math.PI / 2);
+    expect(car.speed, 'at rest').toBeLessThan(0.5);
+  });
+});
