@@ -146,8 +146,9 @@ export const EVENTS: EventDef[] = [
     id: 'tarnside-drift', name: 'Tarnside Drift', type: 'drift', route: 'halvard', laps: 1,
     sweep: { from: 16.0, to: 16.8, weather: clear(0.35), sunYaw: 0.4, baseCloud: 0.35 },
     rivals: [],
-    // timed with no drift zone in the game: the zone's own targets come with the zone
-    targets: [2500, 5500, 9500, 14500], reward: 4500,
+    // Cape Wind Drift's [5000, 10000, 17000, 27000] scaled by the drift pilot's shearwater median
+    // here, with the zone (31,363 over 7 runs), over its median on Gull Point (40,148)
+    targets: [4000, 8000, 13500, 21000], reward: 4500,
     blurb: 'Every slide on the Flats counts double. Link the four bends, hold the long left above Tarnside with the afternoon sun over the ridge, then fly the Gap and land it clean.',
   }, SERIES),
   ev({
