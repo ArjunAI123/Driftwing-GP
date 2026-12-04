@@ -507,7 +507,7 @@ export class AudioEngine {
 
   /** Photo mode: a camera shutter. */
   shutter() {
-    if (!this.ready) return;
+    if (!this.ready || this.playShot('sfx_shutter', 0.8)) return;
     this.noiseShot('bandpass', 3200, 1.4, 0.5, 0.001, 0.025);
     this.noiseShot('bandpass', 1800, 1.2, 0.42, 0.001, 0.04, 0.08);
     this.tone('square', 1250, 0.02, 0.001, 0.02, 0.08);

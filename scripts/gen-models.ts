@@ -20,12 +20,12 @@ const STYLE = 'Stylized realistic game asset, clean readable shapes, warm Medite
 
 export const PROPS: Prop[] = [
   { id: 'lighthouse', polys: 12000, use: 'Gull Point landmark', prompt: `A white Mediterranean lighthouse tower with a red lantern room, an iron balcony and a small stone keeper's house at its base. ${STYLE}` },
-  { id: 'fishing_boat', polys: 8000, use: 'Porto Lume harbour and coves', prompt: `A small wooden Mediterranean fishing boat painted blue and white with a tiny wheelhouse, coiled ropes and a lantern. ${STYLE}` },
-  { id: 'market_stall', polys: 8000, use: 'Porto Lume waterfront', prompt: `A seaside market stall with a striped yellow and white canvas awning and wooden crates full of lemons and oranges. ${STYLE}` },
-  { id: 'beach_umbrella', polys: 5000, use: 'beaches and terraces', prompt: `A teal and white striped beach umbrella with fringes, shading two wooden deck chairs. ${STYLE}` },
+  { id: 'fishing_boat', polys: 5000, use: 'Porto Lume harbour and coves', prompt: `A small wooden Mediterranean fishing boat painted blue and white with a tiny wheelhouse, coiled ropes and a lantern. ${STYLE}` },
+  { id: 'market_stall', polys: 4000, use: 'Porto Lume waterfront', prompt: `A seaside market stall with a striped yellow and white canvas awning and wooden crates full of lemons and oranges. ${STYLE}` },
+  { id: 'beach_umbrella', polys: 2500, use: 'beaches and terraces', prompt: `A teal and white striped beach umbrella with fringes, shading two wooden deck chairs. ${STYLE}` },
   { id: 'chapel', polys: 10000, use: 'Corniche Alta hilltops', prompt: `A small whitewashed Mediterranean chapel with a blue dome, a little bell tower and a wooden door. ${STYLE}` },
   { id: 'windmill', polys: 10000, use: 'Gull Point and the cliffs', prompt: `An old round stone windmill with a conical thatched roof and white triangular cloth sails. ${STYLE}` },
-  { id: 'cafe_table', polys: 5000, use: 'Porto Lume quayside', prompt: `A round bistro table with two wrought iron chairs and a small cream parasol. ${STYLE}` },
+  { id: 'cafe_table', polys: 2500, use: 'Porto Lume quayside', prompt: `A round bistro table with two wrought iron chairs and a small cream parasol. ${STYLE}` },
   { id: 'trophy', polys: 12000, use: "the winner's trophy on the results screen", prompt: 'A gleaming gold racing trophy shaped like a cup with two swept wings as handles, on a dark green marble base. Polished metal, game asset, no text or logos.' },
 ];
 

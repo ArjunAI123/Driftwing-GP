@@ -1,0 +1,59 @@
+# Changelog
+
+What changed in Driftwing GP, newest first. Every entry matches commits on GitHub, so the dates show the game was made during the jam.
+
+## 4 December 2026
+
+### Photo mode
+- **F**, or Photo mode in the pause menu or on the results, freezes the race and hands you the camera.
+- Controls: drag to swing around, right-drag to look around, the wheel to go closer, WASD and Q/E to move. A controller works too. The camera stays above the ground, outside the car and within 40 m of it.
+- Settings:
+  - **Camera:** field of view, tilt, time of day (the sky, light and reflections follow) and exposure.
+  - **Lens:** depth of field, focused on the car or by hand.
+  - **Look:** six filters, vignette, frames (16:9, cinema, square and 4:5), a thirds grid and an optional signature.
+- **Save photo** draws the frame again at least 1920 px wide and downloads it as a PNG.
+
+### Menus
+- **Career:** four championships, with route postcards, medal targets and standings scored 25-18-15-12-10-8-6-4-2-1. Winning a title pays a bonus. Championships open as you earn medals.
+- **Garage:** buy cars and fit upgrades (engine, tyres, suspension, weight). Tune tyre pressure, brake balance and the differential, and paint liveries. The car turns on a turntable beside the panel.
+- **Settings:** graphics, audio, driving aids and key remapping. Every change applies at once and is saved.
+- **Credits:** the same as CREDITS.md.
+
+### World and season
+- Trackside landmarks: a lighthouse with a night beam, a chapel, windmills, boats, market stalls, café tables, beach umbrellas and billboards for five invented brands.
+- 16 events in 4 championships: sprint, circuit, time attack, drift and race the sunset.
+
+### Sponsor tools
+- Scripts make the ElevenLabs voices, sounds and music, the fal.ai pictures and the Meshy props ahead of time. Each one has a dry run, logs what it makes, and reads its key from an environment variable only.
+- SPONSOR_USAGE.md lists what each tool makes and where the game uses it.
+
+### Look
+- An art-directed day cycle with the sun setting ahead over the sea.
+- Scenery placed by biome: stone pines, cypresses, olives, scrub and boulders.
+- ACES tone mapping and contact shadows under the cars.
+
+### Playable slice
+- Title → Drive → racing.
+- The race:
+  - car physics at 120 Hz;
+  - AI rivals;
+  - Driftwing gates and glides;
+  - rewind, ghosts, splits and medals.
+- HUD and the results sheet, synthesised engine and tyre audio, and team radio subtitles.
+- Quality presets chosen by a short benchmark, with dynamic resolution.
+
+### Checks
+- `npm run build` fails if:
+  - scenery stands too close to the road;
+  - the build holds anything shaped like an API key;
+  - the game loads from another website;
+  - the build is over its size budgets.
+- `scripts/playtest.mjs` plays the build offline in a muted headless browser. It checks:
+  - first frame, Drive, respawn, restart and pause;
+  - photo mode and window resizing;
+  - that no pop-ups open and no requests leave the machine.
+- 43 unit tests.
+
+## 3 December 2026
+
+- The repository was created. The plan (PLAN.md) and the first foundations followed.
