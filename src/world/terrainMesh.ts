@@ -26,7 +26,7 @@ const tmp = new THREE.Color(), tmp2 = new THREE.Color();
  *  rock's tone: 0 pale limestone, 1 grey granite, more for granite darkened by spray. */
 const kind = { veg: 0, rock: 0, tone: 0 };
 
-function colorFor(x: number, z: number, h: number, ny: number, roadDist: number, out: THREE.Color) {
+function colorFor(x: number, z: number, h: number, ny: number, roadDist: number, out: THREE.Color, inland: boolean) {
   const biome = biomeAt(x, z);
   const n = regionNoise(x, z, 0.012) * 0.5 + 0.5;
   kind.veg = 0; kind.rock = 0;
@@ -45,8 +45,9 @@ function colorFor(x: number, z: number, h: number, ny: number, roadDist: number,
     case 'forest': out.copy(PAL.forest).lerp(PAL.needles, n * 0.6); break;
     case 'mountain': {
       out.copy(PAL.alpine).lerp(PAL.forest, n * 0.5);
-      // the forest floor fades into alpine grass over 1700-1900 m inland, so the biome line isn't a seam
-      const f = 1 - THREE.MathUtils.smoothstep(shoreZ(x) - z, 1700, 1900);
+      // the forest floor fades into alpine grass over 1700-1900 m inland, so the biome line isn't a seam;
+      // only on the inland routes: the coast routes' far hills keep the colours they had
+      const f = inland ? 1 - THREE.MathUtils.smoothstep(shoreZ(x) - z, 1700, 1900) : 0;
       if (f > 0) out.lerp(tmp2.copy(PAL.forest).lerp(PAL.needles, n * 0.6), f);
       break;
     }
@@ -193,6 +194,7 @@ function buildChunk(spec: ChunkSpec, H: Float32Array, track: Track, skirt: boole
   const pos = new Float32Array(vCount * 3), nor = new Float32Array(vCount * 3), col = new Float32Array(vCount * 3);
   const knd = new Float32Array(vCount * 3);
   const c = new THREE.Color();
+  const inland = track.def.theme === 'forest' || track.def.theme === 'mountain';
   let p = 0;
   const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, cc: THREE.Color, veg: number, rock: number, tone: number) => {
     pos[p * 3] = x; pos[p * 3 + 1] = y; pos[p * 3 + 2] = z;
@@ -214,7 +216,7 @@ function buildChunk(spec: ChunkSpec, H: Float32Array, track: Track, skirt: boole
       const k = track.nearestGlobal(x, z);
       if (k >= 0) rd = Math.max(0, Math.abs(track.project(x, z, k).lat) - track.halfW[k] - track.shoulder);
     }
-    colorFor(x, z, h, ny, rd, c);
+    colorFor(x, z, h, ny, rd, c, inland);
     put(x, h, z, nx, ny, nz, c, kind.veg, kind.rock, kind.tone);
   }
   // skirts: copy the border ring 10 m down (only if some side needs one)
