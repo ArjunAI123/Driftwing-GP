@@ -69,11 +69,15 @@ Upgrades: engine, tyres, suspension, weight (3 levels each). Tuning: tyre pressu
 
 ### Characters
 
-- **Mags Okoye**, crew chief: dry, warm, calls corners and gaps on the radio.
-- **Rook Tamura**: aggressive, cocky. Cormorant.
-- **Celeste Varga**: clean and precise. Shearwater.
-- **Dario Fenn**: late-braker, chaotic. Gannet.
-- **Nyx**: the midnight champion and final rival. Albatross.
+- **Tess Marlow**, crew chief: calls corners, gaps and the weather on the radio.
+- **Marisol "Mags" Ferro**: three-time Solmara champion. Clean lines, never misses a braking point. Albatross.
+- **Nyx Calder**: races after sundown, late on the brakes. Gannet.
+- **Dario Venn**: a showman from Porto Lume who would rather slide past you. Cormorant.
+- **Celeste Arden**: a rookie test pilot, calm and precise. Shearwater.
+- **Hollis Rook**: drives like the road owes him money. Cormorant.
+- **Pia Okafor**: a rally kid in a hatchback older than she is. Puffin.
+
+Rivals bring a car from your class when theirs doesn't fit the event.
 
 ## Assets and where they come from
 
