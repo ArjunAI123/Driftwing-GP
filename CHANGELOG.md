@@ -4,6 +4,28 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### Halvard Pass
+- **A fifth route, up a mountain:** a 2.5 km hillclimb sprint from a forest bench at 242 m to a bare granite col at 411 m, under a snow-capped peak. It climbs 6.7% on average (12.3% at the steepest) through conifer woods, across the Flats above a small lake, Tarnside, and up the Wall, where the trees thin out among granite. Then it climbs a rock cleft, the Gap, goes round a hairpin loop (or over it, on the wing) and up two more hairpins, the last one round a granite chapel.
+- **The Gap:** its wing gate is flown uphill, 149 m across the mouth of the hairpin loop while the road goes 252 m round it, and saves 6–7 s. It comes up an 11% cleft out of a slow corner, so this gate opens from 72 km/h; every other gate still asks for 86 km/h. You start with the wing 40% charged, and the drifts on the Flats fill the rest.
+- **A drift zone:** on the Flats and the Rim (272–870 m), drift points count double. The chain multiplier and the wing meter fill just as they do anywhere else. A "Drift zone" banner and Tess announce it, and the mini-map marks it in magenta. No other route has one.
+- **Three events take the places of three others, so the season stays at 18.** Each swap is like for like, with the same rewards, and the sprint keeps its rivals:
+  - **Halvard Hillclimb** (Coast Cup, time attack) for Lighthouse Time Trial: one run against the clock and your ghost, in low cloud that lifts as you climb ("Low cloud" on its card). Medals at 2:05.0, 1:52.5 and 1:44.0, Zenith at 1:37.0.
+  - **Tarnside Drift** (Solmara Series) for Cape Wind Drift: medals at 4,000, 8,000 and 13,500 points, Zenith at 21,000, timed with the zone.
+  - **First Light over Halvard** (Grand Prix sprint) for First Light: from the dark under the pines to sunrise at the col. Zenith is a win under 1:30.5.
+- **The season keeps time:** each championship now runs through the day in order, from dawn or morning to an evening or midnight finale. The Drive button and **Next event** follow the new order:
+  - **Coast Cup:** Dawn Patrol, Lemon Grove Drift, Halvard Hillclimb, Harbour Wall, Greywater Storm, Coast Cup Final.
+  - **Solmara Series:** Quayside Hot Lap, Harbour Squall, Tarnside Drift, Race the Sunset, Moonlit Corniche.
+  - **Grand Prix:** First Light over Halvard, Storm over the Cape, Golden Pines, Last Light at Gull Point, Lanterns of Porto Lume, The Driftwing Grand Prix.
+- **Radio:** Tess and the rivals have 28 new lines for Halvard, so nobody up there talks about coves or the sunset. An event's own lines come first, then the route's, then the usual ones. They show as subtitles until the voices are made.
+- **The mountain:** conifer woods up to a treeline at 380–470 m, thinning out where the ground turns to granite; granite walls with red-and-white snow poles every 16 m from the Flats to the finish (279 of them); a granite chapel with a slate roof and a bell gable on the col; and Tarnside's water below the Rim. It sounds like Greywater's forest (wind in the trees), and has its own career card: the peak's snow, a tarn, the hairpins and the chapel.
+- The three coast routes look and play exactly as before. On Greywater, only far-off scenery and ground colour change, 570 m or more from the road, where its forest meets the mountains.
+
+**If you played before:**
+- Medals on the three retired events still count towards opening the Solmara Series (4 medals) and the Grand Prix (9), until you win a medal on the event that took their place. So no championship locks again, and no medal counts twice. A locked championship says how many of yours come from retired events: "Earn 9 medals to enter (you have 8, 1 from retired events)".
+- The **Medals** tally counts this season's 18 events only, so the three new ones show as still to win. The Drive button takes you to the first open event without a medal, which may now be on Halvard.
+- Best times and ghosts on the retired events stay saved in your browser, out of sight. The new events start with no time and no ghost. Nothing in your save is rewritten.
+- Standings count this season's races, so an old First Light result drops out of the Grand Prix table. A Grand Prix champion keeps the title and its banner, and the title bonus is never paid twice.
+
 ### Faster on Medium, same picture
 The busiest frames on Medium drew about 740 things one by one (each is a "draw call", and each costs time on a laptop's processor). Now the busiest draws about 390: the start of every route, with the whole grid in view, is 40–50% lighter. The picture looks the same: pixel-for-pixel screenshot checks found differences only on distant tree tops and a few far-off specks.
 

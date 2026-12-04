@@ -43,7 +43,7 @@ Cars: original designs named after seabirds. Each suggests a class (a 90s rally 
 | Porto Lume | pastel harbour town and quays | circuit | harbour wing jump over the boats |
 | Gull Point | lighthouse headland | circuit | fast sweepers, a wing gate across the cove |
 | Greywater Pines | pine forest | sprint | storm rolls in, then clears |
-| Halvard Pass | mountain pass | sprint (hillclimb) | hairpins, drift zone |
+| Halvard Pass | mountain pass | sprint (hillclimb) | hairpins, a drift zone on the Flats, an uphill wing gate through the Gap |
 | Meridian Neon | city stretch | circuit | night, wet streets, neon |
 
 If time runs short, cut from the bottom of this table, never the polish of the first two.
@@ -126,4 +126,4 @@ After each milestone: unit tests, the scenery-clearance check, a Playwright run 
 - **Sponsor tracks need keys.** None are in this environment. The scripts are written; the content is generated when keys are supplied.
 - **"Almost Forza" from procedural assets** depends on lighting, materials and post doing the heavy lifting. If Meshy cars don't hold up on the turntable, the procedural cars ship.
 - **Frame rate can only be measured for real on a real laptop.** The cloud's headless browser renders on the CPU, so its numbers check for errors and relative cost, not 60 fps. Test on an Intel Iris or M1 laptop before the freeze.
-- **Scope.** Six routes is the target; four polished routes beat six average ones.
+- **Scope.** Six routes is the target, and the first five in the table are built; five polished routes beat six average ones.

@@ -74,7 +74,7 @@ ELEVENLABS_API_KEY=your-key npm run gen:voice
 | Script | Key | Makes |
 |---|---|---|
 | `gen:voice` | `ELEVENLABS_API_KEY` | the crew chief's and rivals' radio lines; add `-- --design` to design each character's voice from their written brief |
-| `gen:sfx` | `ELEVENLABS_API_KEY` | ambient sound beds (coast, harbour, night, rain, crowd, glide wind) and the wing, landing, gate, win and camera sounds |
+| `gen:sfx` | `ELEVENLABS_API_KEY` | ambient sound beds (coast, harbour, forest, night, rain, crowd, glide wind) and the wing, landing, gate, win and camera sounds |
 | `gen:music` | `ELEVENLABS_API_KEY` | the title theme, three race tracks (day, dusk, night) the game crossfades as the sun sets, and the results fanfare |
 | `gen:images` | `FAL_KEY` | the loading art, route postcards, billboard pictures and character portraits |
 | `gen:models` | `MESHY_API_KEY` | trackside props (lighthouse, boats, market stalls…) and the winner's trophy |

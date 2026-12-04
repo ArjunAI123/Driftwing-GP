@@ -18,15 +18,15 @@ A 3D coastal racer for the browser where every race sweeps through the time of d
 
 **Click Drive and you're racing.** No install, no account, no loading screens between restarts.
 
-Driftwing GP is an arcade racing game set on the Solmara Coast, an invented stretch of cliff roads, harbour towns, lighthouse headlands and pine forest. Two things make it different:
+Driftwing GP is an arcade racing game set on the Solmara Coast, an invented stretch of cliff roads, harbour towns, lighthouse headlands, pine forest and a mountain pass. Two things make it different:
 
 - **Every race chases the sun.** The light, sky and weather move while you drive. Start a sprint at golden hour and finish it at dusk with the headlights on; race through a squall that rolls over the hills and clears before the line.
-- **The Driftwing.** Hold a drift and your wing meter fills. Arrive at a wing gate with a full wing and enough speed, and the car launches, unfolds its wing and glides straight across a cove, a harbour mouth or a 45-metre river gorge while the road winds the long way round.
+- **The Driftwing.** Hold a drift and your wing meter fills. Arrive at a wing gate with a full wing and enough speed, and the car launches, unfolds its wing and glides straight across a cove, a harbour mouth, a 45-metre river gorge or a mountain hairpin while the road winds the long way round.
 
 ### What's in it
 
 - **18 events in 4 championships:** sprints, circuit races, time attacks against your ghost, drift events scored in chains, and races against the sunset. Points go 25-18-15-12-10-8-6-4-2-1, and medals run from Bronze to **Zenith**.
-- **4 routes:** the Corniche Alta cliff road, the harbour town of Porto Lume, the Gull Point lighthouse headland and Greywater Pines, a forest sprint over a gorge.
+- **5 routes:** the Corniche Alta cliff road, the harbour town of Porto Lume and the Gull Point lighthouse headland on the coast; Greywater Pines, a forest sprint over a gorge; and Halvard Pass, a mountain hillclimb with a drift zone where every slide counts double.
 - **8 cars in 4 classes**, all original designs named after seabirds: a rally hatch, a roadster, a grand tourer, a muscle coupe, two mid-engine sports cars and two hypercars, one of them electric. Buy them, upgrade the engine, tyres, suspension and weight, tune pressures, brake balance and the differential, and paint your own livery.
 - **Six rivals with their own driving styles,** and a crew chief on the radio. Some brake late, some drift everything, and on Normal or Hard they use the wing gates too.
 - **Rewind, instant restart and respawn.** Hold Q to rewind a mistake, press Enter to restart in under half a second, or R to respawn.

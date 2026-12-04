@@ -14,21 +14,21 @@ The five scripts are written and tested with `--dry-run`, which shows what each 
 
 | Tool | Script | Files | Rough size of the job |
 |---|---|---|---|
-| ElevenLabs | `gen:voice` | 28 voice lines | about 1,100 characters of speech |
-| ElevenLabs | `gen:sfx` | 6 ambience loops, 5 one-shot effects | about 170 s of sound |
+| ElevenLabs | `gen:voice` | 56 voice lines | about 2,650 characters of speech |
+| ElevenLabs | `gen:sfx` | 7 ambience loops, 5 one-shot effects | about 200 s of sound |
 | ElevenLabs | `gen:music` | 5 instrumental tracks | about 9 minutes of music |
-| fal.ai | `gen:images` | 16 illustrations | about 10 megapixels |
+| fal.ai | `gen:images` | 18 illustrations | about 11 megapixels |
 | Meshy | `gen:models` | 8 textured 3D props | about 240 credits |
 
 ## ElevenLabs
 
 ### Voices (`npm run gen:voice`, files in `public/voice/`)
 
-The team radio: **Tess Marlow**, your crew chief, has 20 lines (the start, gates, glides, laps, the finish and more). Each of the four rivals has 2 lines: **Mags Ferro**, **Nyx Calder**, **Dario Venn** and **Celeste Arden**.
+The team radio: **Tess Marlow**, your crew chief, has 40 lines (the start, gates, glides, laps, the finish and more), 20 of them for Halvard Pass and its drift zone. Each of the four rivals has 4 lines, 2 of them for Halvard Pass: **Mags Ferro**, **Nyx Calder**, **Dario Venn** and **Celeste Arden**.
 
 - The lines themselves live in `src/game/radio.ts`. The game shows them as subtitles whether or not the voice files exist.
 - Model: `eleven_v4`, falling back to `eleven_multilingual_v2`. Voices are cast from `scripts/sponsor/voices.json`, from a voice in the account named after the character, or (with `--design`) designed from each character's brief with `eleven_ttv_v3`.
-- Audio tags such as `[calm]` or `[sighs]` set the delivery.
+- Audio tags such as `[calm]` or `[sighs]` set the delivery. The Halvard Pass lines have none yet.
 
 ### Sound effects and ambience (`npm run gen:sfx`, files in `public/audio/`)
 
@@ -38,7 +38,7 @@ Model: `eleven_text_to_sound_v3`, falling back to v2.
 |---|---|
 | `amb_coast` | Corniche Alta and Gull Point by day (loop) |
 | `amb_harbour` | Porto Lume (loop) |
-| `amb_forest` | Greywater Pines (loop) |
+| `amb_forest` | Greywater Pines and Halvard Pass (loop) |
 | `amb_night` | every route after sunset (loop) |
 | `amb_rain` | rain showers (loop) |
 | `amb_crowd` | the start and finish area (loop) |
@@ -72,7 +72,7 @@ Model: `fal-ai/flux/dev`. Every prompt ends with "no text, no letters, no logos"
 | File | Used for |
 |---|---|
 | `boot` | the key art: the Credits page and the jam's cover image |
-| `postcard_corniche`, `postcard_gull`, `postcard_porto`, `postcard_greywater` | the event cards in Career, one per route |
+| `postcard_corniche`, `postcard_gull`, `postcard_porto`, `postcard_greywater`, `postcard_halvard` | the event cards in Career, one per route |
 | `bb_citrus`, `bb_ferry`, `bb_tyres`, `bb_radio`, `bb_gelato` | trackside billboards for invented local businesses |
 | `portrait_tess`, `_mags`, `_nyx`, `_dario`, `_celeste`, `_rook`, `_pia` | radio subtitles and the standings |
 
@@ -85,7 +85,7 @@ Text to 3D on Meshy's latest model, textured with PBR materials and remeshed to 
 | File | Triangles | Where |
 |---|---|---|
 | `lighthouse` | 12,000 | the Gull Point landmark |
-| `chapel` | 10,000 | Corniche Alta's hilltops |
+| `chapel` | 10,000 | Corniche Alta's hilltops (Halvard Pass's granite chapel is always built in code) |
 | `windmill` | 10,000 | Gull Point and the cliffs |
 | `fishing_boat` | 5,000 | Porto Lume harbour and coves |
 | `market_stall` | 4,000 | the Porto Lume waterfront |
