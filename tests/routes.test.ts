@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { ROUTES } from '../src/world/routes';
 import { Track, GLIDE } from '../src/world/track';
 import { EVENTS } from '../src/game/events';
-import { Vehicle } from '../src/car/physics';
+import { Vehicle, DT } from '../src/car/physics';
 import { CAR_BY_ID } from '../src/car/carDefs';
+import { AIDriver, PILOT } from '../src/game/ai';
 
 const tracks = Object.fromEntries(Object.keys(ROUTES).map((id) => [id, new Track(ROUTES[id]())]));
 
@@ -45,6 +46,27 @@ describe('wing gates', () => {
         }
         expect(widest, 'past the edge (m)').toBeLessThan(1.5);
       }
+    });
+
+    it(`${id}: the wings open for a glide and fold away once it lands`, () => {
+      t.gates.forEach((g, gi) => {
+        const car = new Vehicle(CAR_BY_ID.albatross, t);
+        car.placeOnRoad(g.launch, g.side * (g.latIn + g.latOut) * 0.5, 34);
+        car.startGlide(gi);
+        const ai = new AIDriver(car, t, { ...PILOT, drift: 0 });
+        let open = 0, landed = -1, end = 0;
+        for (let k = 0; k < 20 / DT && (landed < 0 || k - landed < 1 / DT); k++) {
+          const gliding = !!car.glideGate;
+          car.step(ai.update(DT, [car], 1));
+          if (gliding) open = Math.max(open, car.wingDeploy);
+          if (gliding && !car.glideGate) [landed, end] = [k, car.events.glideEnd];
+        }
+        expect(open, `gate ${gi} opened`).toBe(1);
+        // on its wheels, not put back by a rescue (which folds them at once)
+        expect(end, `gate ${gi} landed`).not.toBe(3);
+        expect(landed, `gate ${gi} landed`).toBeGreaterThan(0);
+        expect(car.wingDeploy, `gate ${gi}, a second after landing`).toBe(0);
+      });
     });
   }
 });

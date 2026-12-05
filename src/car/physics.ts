@@ -310,6 +310,9 @@ export class Vehicle {
       lift = this.glideStep(input, lift);
       u = this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
       w = -this.vx * Math.cos(this.heading) + this.vz * Math.sin(this.heading);
+    } else {
+      // back on the road the wings fold away (nothing else ever closes them)
+      this.wingDeploy = Math.max(0, this.wingDeploy - DT * 2);
     }
     this.vy += (lift - G) * DT;
     if (this.airborne && !this.glideGate) {
