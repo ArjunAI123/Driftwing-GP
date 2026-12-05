@@ -6,7 +6,7 @@ import { FinishStop, STOP, alongS } from './finishStop';
 import type { CarDef } from '../car/carDefs';
 import type { CarSetup } from '../core/save';
 import type { DriveInput } from '../core/input';
-import { AIDriver, type AIStyle } from './ai';
+import { AIDriver, PILOT, type AIStyle } from './ai';
 import { GLIDE, type Track } from '../world/track';
 import type { SkySweep, WeatherKey } from '../render/tod';
 import { sweepHour, sweepWeather } from '../render/tod';
@@ -159,6 +159,9 @@ export class Race {
   finalLapAnnounced = false;
   sunsetHit = false;
   autopilot: AIDriver | null = null;
+  /** on a circuit, the player's car after the finish: driven round a gentle lap, as finished rivals
+   *  are, instead of braking to a stop on the racing line in front of cars still lapping */
+  coolDown: AIDriver | null = null;
   /** every car, for the replay (made on the first step, once the grid is full) */
   tape: ReplayTape | null = null;
   rubberBand = 1;
@@ -267,12 +270,15 @@ export class Race {
         r.ai.gateTarget = r.gate;
         input = r.ai.update(dt, cars, this.gripScale);
         if (r.ai.respawnRequest) { r.ai.respawnRequest = false; this.respawn(r); }
+      } else if (this.coolDown && r.finished) {
+        input = { ...this.coolDown.update(dt, cars, this.gripScale), wing: false };
+        if (this.coolDown.respawnRequest) { this.coolDown.respawnRequest = false; this.respawn(r); }
       } else if (this.autopilot) {
         this.autopilot.wingReady = this.meter >= 1;
         input = this.autopilot.update(dt, cars, this.gripScale);
         if (this.autopilot.respawnRequest) { this.autopilot.respawnRequest = false; if (!r.finished) this.respawn(r); }
       } else input = playerInput;
-      if (r.finished && !r.ai) input = { throttle: 0, brake: 0.3, steer: 0, handbrake: false, wing: false, analogSteer: false };
+      if (r.finished && !r.ai && !this.coolDown) input = { throttle: 0, brake: 0.3, steer: 0, handbrake: false, wing: false, analogSteer: false };
       if (r === this.player) this.playerControls(input);
       r.car.step(input);
     }
@@ -417,6 +423,12 @@ export class Race {
    *  near. */
   private assignStop(r: Racer) {
     const t = this.track, ro = t.def.runoff;
+    if (t.closed && r === this.player && !this.coolDown) {
+      const cool = new AIDriver(r.car, t, { ...PILOT, drift: 0 });
+      cool.pace = 0.7;
+      cool.useGates = false;
+      this.coolDown = cool;
+    }
     if (r.stop || t.closed || !ro) return;
     const car = r.car;
     const sLine = t.sAt(t.finishIndex);
@@ -851,6 +863,7 @@ export class Race {
       // a rival made unfinished again races on; one still finished starts its stop afresh
       // (the snapshot doesn't hold the stop's brake ramp)
       if (!r.finished) r.stop = undefined;
+      if (r === this.player && !r.finished) this.coolDown = null;
       else if (r.stop) r.stop = new FinishStop(r.car, this.track, r.stop.spot, this.weather.wet);
     });
     this.meter = s.meter;
