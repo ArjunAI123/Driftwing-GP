@@ -264,6 +264,13 @@ function halvard(): RouteDef {
     startWing: 0.4,
     // the Flats and the Rim: drift points count double
     driftZones: [{ from: 272, to: 870, name: 'The Flats and the Rim' }],
+    // past the line the col road runs on, along an embankment across the gully between stone
+    // walls, then left along the north flank, easing down (260 m; the first finisher stops 180 m
+    // past the line). Before, the road ended 30 m after the line and cars dropped off the col.
+    runoff: { stopAt: 180, bridgeAbove: 18, legs: [
+      { len: 30, curv: 0, grade: -0.085 }, { len: 50, curv: -2.5, grade: -0.085 }, { len: 50, curv: -4.5, grade: -0.03 },
+      { len: 50, curv: -4.5, grade: -0.03 }, { len: 80, curv: -1.5, grade: -0.05 },
+    ] },
   };
 }
 

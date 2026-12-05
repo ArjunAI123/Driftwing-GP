@@ -7,6 +7,8 @@ import { Vehicle, DT } from '../src/car/physics';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { AIDriver, PILOT } from '../src/game/ai';
 import { Race, type EventDef } from '../src/game/race';
+import { EVENT_BY_ID } from '../src/game/events';
+import { STOP, alongS } from '../src/game/finishStop';
 import { defaultCarSetup } from '../src/core/save';
 import { RIVALS } from '../src/game/roster';
 import { placeProps, PROP_SIZE } from '../src/world/propsLayout';
@@ -177,39 +179,48 @@ describe('Halvard Pass: the gate opens at its own speed', () => {
 });
 
 describe('Halvard Pass: past the finish', () => {
-  // the road's last metres, heading east along the col
-  const end = t.n - 1, back = end - 5;
-  const hx = t.x[end] - t.x[back], hz = t.z[end] - t.z[back], hl = Math.hypot(hx, hz);
-  const ux = hx / hl, uz = hz / hl;
+  // the col road runs on past the old end (30 m after the line) instead of stopping at the edge
+  const sLine = t.sAt(t.finishIndex);
 
-  it('runs out over falling ground: no bank for a finished car to hit', () => {
-    for (let d = 0; d <= 100; d += 1) {
-      const ground = t.terrainHeight(t.x[end] + ux * d, t.z[end] + uz * d);
-      expect(ground - t.y[end], `ground ${d} m past the road end`).toBeLessThanOrEqual(2);
+  it('the col road runs on 260 m: walls on both sides, no bridge, ground within 3 m of the road', () => {
+    expect(t.sAt(t.n - 1) - t.sAt(t.raceEnd)).toBeCloseTo(260, 6);
+    for (let i = t.raceEnd + 1; i < t.n; i++) {
+      const m = `${(t.sAt(i) - sLine).toFixed(0)} m past the line`;
+      expect(t.barrierAt(i), m).not.toBe('none');
+      expect(t.bridge[i], m).toBe(0);
+      for (const side of [1, -1]) {
+        const p = t.pointAt(i, (t.halfW[i] + 1) * side);
+        expect(Math.abs(t.terrainHeight(p.x, p.z) - t.y[i]), `${m}, side ${side}`).toBeLessThanOrEqual(3);
+      }
     }
   });
 
-  it('a finished car coasting on the brakes drops off the col and lands upright', () => {
-    const car = new Vehicle(CAR_BY_ID.albatross, t);
-    car.placeOnRoad(t.finishIndex, 0, 35);
-    const coast = { throttle: 0, brake: 0.3, steer: 0, handbrake: false, wing: false, analogSteer: false };
-    let up = 0, roll = 0, flew = false, landed = -1;
-    for (let k = 0; k < 15 / DT; k++) {
-      car.clearEvents();
-      car.step(coast);
-      const past = (car.x - t.x[end]) * ux + (car.z - t.z[end]) * uz;
-      up = Math.max(up, car.y - t.terrainHeight(car.x, car.z));
-      roll = Math.max(roll, Math.abs(car.roll));
-      if (past > 0 && car.airborne) flew = true;
-      if (flew && landed < 0 && car.events.landed > 0) landed = past;
-      if (landed >= 0 && car.speed < 0.5) break; // at rest
+  it('a finished car stops 180 m past the line, in a lane, on the road', () => {
+    const def: EventDef = { ...EVENT_BY_ID['halvard-hillclimb'], rivals: [] };
+    const race = new Race(def, t);
+    const p = race.addRacer('player', 'You', CAR_BY_ID.albatross, defaultCarSetup(), '#fff', null, 0);
+    p.car.placeOnRoad(t.finishIndex - 2, 0, 35);
+    p.lastIndex = p.car.index;
+    p.nextCp = t.checkpoints.length - 1;
+    race.state = 'racing';
+    race.countdown = 0;
+    const idle = { throttle: 0, brake: 0, steer: 0, handbrake: false, wing: false, analogSteer: false };
+    let up = 0, roll = 0, offRoad = 0;
+    for (let k = 0; k < 20 / DT; k++) {
+      race.step(idle);
+      up = Math.max(up, p.car.y - t.ground(p.car.x, p.car.z, p.car.index).y);
+      roll = Math.max(roll, Math.abs(p.car.roll));
+      if (Math.abs(p.car.lat) > t.halfW[p.car.index]) offRoad++;
     }
-    expect(flew).toBe(true);
-    expect(up, 'height above the ground (m)').toBeLessThanOrEqual(15);
-    expect(landed, 'landed (m past the road end)').toBeGreaterThan(0);
-    expect(landed).toBeLessThan(200);
-    expect(roll, 'roll (rad)').toBeLessThan(Math.PI / 2);
-    expect(car.speed, 'at rest').toBeLessThan(0.5);
+    expect(p.finished).toBe(true);
+    expect(p.stop!.spot.s - sLine).toBe(180);
+    expect(p.stop!.atRest, 'at rest').toBe(true);
+    expect(Math.abs(alongS(t, p.car) - (sLine + 180)), 'stop error (m)').toBeLessThanOrEqual(1);
+    expect(Math.abs(Math.abs(p.car.lat) - STOP.lane), 'in a lane').toBeLessThanOrEqual(0.2);
+    expect(t.sAt(t.n - 1) - alongS(t, p.car), 'road left ahead (m)').toBeGreaterThanOrEqual(100);
+    expect(offRoad, 'steps off the asphalt').toBe(0);
+    expect(up, 'height above the road (m)').toBeLessThan(1.5);
+    expect(roll, 'roll (rad)').toBeLessThan(0.2);
   });
 });
 

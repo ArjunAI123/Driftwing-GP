@@ -87,14 +87,14 @@ describe('snow poles on the mountain walls', () => {
   const TOP = 0.98, WIDTH = 0.55;
 
   it('stand upright on the middle of the wall top at every 16 m mark with a stone wall, on both sides', () => {
-    let marks = 0;
+    let marks = 0, runoff = 0;
     for (let i = 0; i < t.n; i += 16 / t.ds) {
       if (t.barrierAt(i) !== 'stone') continue;
       for (const side of [1, -1] as const) {
         const foot = t.pointAt(i, t.wallOffset(i) * side); // where the wall meets the shoulder
         const here = poles.filter(({ p }) => Math.hypot(p.x - foot.x, p.z - foot.z) < WIDTH + 0.5);
         if (t.inGap(i, side)) { expect(here, `gap at ${t.sAt(i)} m`).toEqual([]); continue; }
-        marks++;
+        if (i <= t.raceEnd) marks++; else runoff++;
         expect(here.length, `${t.sAt(i)} m, side ${side}`).toBe(1);
         const { p, q, s } = here[0];
         const { lat } = t.project(p.x, p.z, i);
@@ -107,9 +107,12 @@ describe('snow poles on the mountain walls', () => {
         expect(s.toArray()).toEqual([1, 1, 1]);
       }
     }
-    expect(poles.length).toBe(marks);
+    expect(poles.length).toBe(marks + runoff);
+    // the race road's poles, as before; the road past the finish carries a few more
     expect(marks).toBeGreaterThan(240);
     expect(marks).toBeLessThan(300);
+    expect(runoff).toBeGreaterThan(0);
+    expect(runoff).toBeLessThan(40);
     expect(SNOW_POLE.height).toBe(1.6);
   });
 
