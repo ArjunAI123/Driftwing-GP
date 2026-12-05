@@ -79,7 +79,7 @@ const BRIEFS: Record<string, Brief> = {
 // subtitles: the game shows the plain line.
 const TAG_MODELS = /^eleven_v(3|4)/;
 const DELIVERY: Record<string, string> = {
-  glideClean: 'excited', lead: 'excited', win: 'excited', finalLap: 'excited',
+  glideClean: 'excited', lead: 'excited', win: 'excited', win_sunset: 'excited', finalLap: 'excited',
   podium: 'happy', respawn: 'calm', lostLead: 'calm', finish: 'calm', gateRefused: 'sighs',
   passed_mags: 'sarcastic', passed_nyx: 'mischievously', passed_dario: 'laughs', passed_celeste: 'calm',
   bump_mags: 'annoyed', bump_nyx: 'mischievously', bump_dario: 'annoyed', bump_celeste: 'sighs',

@@ -807,7 +807,12 @@ class Game {
         break;
       case 'finish': {
         this.recordResult();
+        // "P1 at sunset" only from golden hour to dusk (the sun sets at 19.1 h)
+        const scope = this.radio.scope;
+        const hour = this.race.hour;
+        if (hour > 17.5 && hour < 20.5) this.radio.scope = [...scope, 'sunset'];
         this.radio.say(e.position === 1 ? 'win' : e.position <= 3 ? 'podium' : 'finish', now, { force: true });
+        this.radio.scope = scope;
         this.resultsAt = this.clock + 2.8;
         break;
       }

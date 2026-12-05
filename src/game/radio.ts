@@ -44,6 +44,9 @@ export const RADIO: Record<string, RadioLine[]> = {
   ],
   win: [
     L('tess_win_1', 'tess', 'Yes! Winner! What a drive!'),
+  ],
+  // main.ts adds the 'sunset' scope when the sun is going down as the player wins
+  win_sunset: [
     L('tess_win_2', 'tess', 'P1 at sunset. The whole coast saw that.'),
   ],
   podium: [

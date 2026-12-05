@@ -14,7 +14,7 @@ const PLAIN = [
   'finalLap', 'respawn', 'win', 'podium', 'finish',
   ...RIVALS.filter((r) => r.voiced).flatMap((r) => [`passed_${r.id}`, `bump_${r.id}`]),
 ];
-const SCOPES = [...EVENTS.map((e) => e.id), ...Object.keys(ROUTES)];
+const SCOPES = [...EVENTS.map((e) => e.id), ...Object.keys(ROUTES), 'sunset'];
 
 /** A radio with this scope and a fake show: `ids` and `texts` list what it said, in order. */
 function radio(...scope: string[]) {
@@ -34,6 +34,17 @@ describe('team radio', () => {
     expect(group('wingFull_halvard')).toContain(ids[1]);
     expect(r.say('win', 40, { force: true })).toBe(true);
     expect(group('win_halvard-hillclimb')).toContain(ids[2]);
+  });
+
+  it('says "P1 at sunset" only when main.ts adds the sunset scope', () => {
+    for (let k = 0; k < 6; k++) {
+      const { r, ids } = radio('harbour-wall', 'porto');
+      r.say('win', 0, { force: true });
+      expect(ids[0]).not.toBe('tess_win_2');
+    }
+    const { r, ids } = radio('golden-corniche', 'corniche', 'sunset');
+    r.say('win', 0, { force: true });
+    expect(ids[0]).toBe('tess_win_2');
   });
 
   it('prefers the event\'s group to the route\'s when both have one', () => {
