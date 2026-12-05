@@ -73,7 +73,7 @@ describe('heave: the caps on what the ground can do to a car', () => {
 });
 
 describe('heave: a shove between two cars in a race', () => {
-  it('Race.collideCars tells both cars it moved them, so neither reads the push as the ground rising', () => {
+  it('Race.collideCars, after the finish, tells both cars it moved them, so neither reads the push as the ground rising (and leaves racing as it was)', () => {
     const race = new Race(EVENT_BY_ID['halvard-first-light'], t);
     const me = race.addRacer('player', 'You', CAR_BY_ID.albatross, undefined, '#fff', null, 0);
     const other = race.addRacer('rival', 'Rival', CAR_BY_ID.albatross, undefined, '#f00', null, 1);
@@ -85,9 +85,17 @@ describe('heave: a shove between two cars in a race', () => {
       const own = c.movedBy.bind(c);
       c.movedBy = () => { moved.add(c); own(); };
     }
+    const collide = () => (race as unknown as { collideCars(): void }).collideCars();
     const x0 = me.car.x, z0 = me.car.z;
-    (race as unknown as { collideCars(): void }).collideCars();
+    // both still racing: the push is left to the suspension, as it always was
+    collide();
     expect(Math.hypot(me.car.x - x0, me.car.z - z0), 'pushed apart (m)').toBeGreaterThan(0.2);
+    expect(moved.size, 'marked while racing').toBe(0);
+    // the other car has finished
+    me.car.placeOnRoad(i, 0, 0);
+    other.car.placeOnRoad(i, 1, 0);
+    other.finished = true;
+    collide();
     expect(moved.has(me.car) && moved.has(other.car)).toBe(true);
   });
 });

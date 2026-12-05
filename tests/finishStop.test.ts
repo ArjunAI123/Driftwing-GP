@@ -212,8 +212,8 @@ describe('finish stop: the race before the line is unchanged', () => {
     player.car.holoSolid = false;
     player.car.driftEnabled = true;
     for (let n = 0; n < 300 / DT && !race.racers.every((r) => r.finished); n++) race.step(idle);
-    // measured on the same seed with the road ending 30 m past the line
-    const want: Record<string, number> = { mags: 110508.333, nyx: 112008.333, dario: 103608.333, celeste: 112558.333, rook: 114433.333, player: 94808.333 };
+    // measured on the same seed with the road ending 30 m past the line (9c5b8c7)
+    const want: Record<string, number> = { mags: 110508.333, nyx: 112008.333, dario: 103633.333, celeste: 112558.333, rook: 114450, player: 94808.333 };
     for (const r of race.racers) expect(r.finishMs, r.id).toBeCloseTo(want[r.id], 2);
   });
 });

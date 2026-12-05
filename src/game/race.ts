@@ -558,7 +558,9 @@ export class Race {
         const wa = mb / (ma + mb), wb = ma / (ma + mb);
         ca.x -= nx * pen * wa; ca.z -= nz * pen * wa;
         cb.x += nx * pen * wb; cb.z += nz * pen * wb;
-        ca.movedBy(); cb.movedBy();
+        // past the line, tell both cars the push was ours, not the ground rising (a rival nudging a
+        // stopped car into a hillside threw it into the sky); before it, racing is left exactly as it was
+        if (A.finished || B.finished) { ca.movedBy(); cb.movedBy(); }
         const rel = (cb.vx - ca.vx) * nx + (cb.vz - ca.vz) * nz;
         if (rel < 0) {
           const j = (-(1 + 0.25) * rel) / (1 / ma + 1 / mb);

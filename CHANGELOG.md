@@ -15,6 +15,7 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 - **The finish replay doesn't linger on a parked car**: once the cars have stopped, the director cuts to a wide shot from above or circling the cars.
 - Tess's "P1 at sunset" line now plays only after a race that ends at sunset.
 - In Race the Sunset, the Route figure shows 100% once you've won, instead of stopping in the 80s.
+- Fixed: the bump fix above also changed how cars push each other while racing, so the same driving could end in a different time, place or medal than before (on Harbour Squall, a second place became fifth). Racing before the line is back to exactly how it was; the fix applies past the line, where the launches happened.
 
 ## 4 December 2026
 
@@ -23,7 +24,7 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 - **Every car slows to a stop after the line, in a lane, one behind the other.** Yours and the rivals' cars ease off, brake smoothly with their brake lights on, and pull up on the road past the finish: the winner furthest down, each later finisher behind, in two lanes. No more rolling off the end of the road, and no more rivals reappearing on the road end again and again behind the results.
 - Cars that cross side by side split into the two lanes; a fast finisher that catches a slower one ahead eases off and follows it in. In Race the Sunset, when the sun sets before you reach the line, your car slows for the bends ahead and stops on the road.
 - **On the circuits your car does an easy-paced cool-down lap after the flag**, like the rivals, instead of braking to a stop by the wall on the racing line, where cars still racing used to run into it.
-- Fixed: after a bump, a car could be thrown hundreds of metres into the sky (seen after the finish on Halvard Pass, when a rival nudged your stopped car into the hillside). A bump can no longer launch a car: the suspension ignores being shoved, and limits how hard the ground can kick a car upward.
+- Fixed: after a bump, a car could be thrown hundreds of metres into the sky (seen after the finish on Halvard Pass, when a rival nudged your stopped car into the hillside). A bump after the line can no longer launch a car: the suspension there ignores being shoved, and limits how hard the ground can kick a car upward.
 
 ### Halvard Pass
 - **A fifth route, up a mountain:** a 2.5 km hillclimb sprint from a forest bench at 242 m to a bare granite col at 411 m, under a snow-capped peak. It climbs 6.7% on average (12.3% at the steepest) through conifer woods, across the Flats above a small lake, Tarnside, and up the Wall, where the trees thin out among granite. Then it climbs a rock cleft, the Gap, goes round a hairpin loop (or over it, on the wing) and up two more hairpins, the last one round a granite chapel.
