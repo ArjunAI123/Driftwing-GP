@@ -8,6 +8,7 @@ import { CAR_BY_ID } from '../src/car/carDefs';
 import { AIDriver, PILOT } from '../src/game/ai';
 import { Race, type EventDef } from '../src/game/race';
 import { defaultCarSetup } from '../src/core/save';
+import { RIVALS } from '../src/game/roster';
 import { placeProps, PROP_SIZE } from '../src/world/propsLayout';
 import { buildProps } from '../src/world/props';
 import { placeScenery, corridorDistance, type SceneryKind } from '../src/world/sceneryLayout';
@@ -149,6 +150,29 @@ describe('Halvard Pass: the gate opens at its own speed', () => {
     const r = runUp('greywater', 120, 23, 120);
     expect(r.events).toEqual(['open', 'shut: Too slow']);
     expect(r.open).toBe(false);
+  });
+
+  it('a rival raises the gate from the route\'s own speed too: 22 m/s up the cleft, 26 at Greywater', () => {
+    /** Does Mags, lined up 60 m before the route's lip at `speed`, want her gate raised? */
+    const wants = (route: string, speed: number) => {
+      const tr = tracks[route], g = tr.gates[0];
+      const def: EventDef = {
+        id: 'gate-test', name: 'Gate test', type: 'sprint', route, laps: 1, sweep: { from: 12, to: 12.5 },
+        classes: ['A', 'B', 'C', 'D'], rivals: [], targets: [0, 0, 0, 0], reward: 0, blurb: '',
+      };
+      const race = new Race(def, tr);
+      race.addRacer('player', 'You', CAR_BY_ID.albatross, defaultCarSetup(), '#fff', null, 0);
+      const mags = RIVALS.find((r) => r.id === 'mags')!;
+      const rival = race.addRacer(mags.id, mags.short, CAR_BY_ID[mags.car], defaultCarSetup(), mags.colour, mags.style, 1);
+      rival.car.placeOnRoad(tr.idx(g.launch - Math.round(60 / tr.ds)), g.side * (g.latIn + g.latOut) * 0.5, speed);
+      rival.gate = 0;
+      // the rivals' rule is private to the race
+      return (race as unknown as { rivalWants(gi: number): boolean }).rivalWants(0);
+    };
+    expect(wants('halvard', 21)).toBe(false);
+    expect(wants('halvard', 23)).toBe(true);
+    expect(wants('greywater', 23)).toBe(false);
+    expect(wants('greywater', 27)).toBe(true);
   });
 });
 

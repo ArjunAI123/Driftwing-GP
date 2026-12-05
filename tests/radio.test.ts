@@ -36,6 +36,23 @@ describe('team radio', () => {
     expect(group('win_halvard-hillclimb')).toContain(ids[2]);
   });
 
+  it('prefers the event\'s group to the route\'s when both have one', () => {
+    // no shipped key has both yet, so lend it two groups for the test
+    RADIO['finalLap_halvard-first-light'] = [{ id: 'test_event', who: 'tess', text: 'The event\'s line.' }];
+    RADIO.finalLap_halvard = [{ id: 'test_route', who: 'tess', text: 'The route\'s line.' }];
+    try {
+      const race = radio('halvard-first-light', 'halvard');
+      race.r.say('finalLap', 0, { force: true });
+      expect(race.ids).toEqual(['test_event']);
+      const climb = radio('halvard-hillclimb', 'halvard');
+      climb.r.say('finalLap', 0, { force: true });
+      expect(climb.ids).toEqual(['test_route']);
+    } finally {
+      delete RADIO['finalLap_halvard-first-light'];
+      delete RADIO.finalLap_halvard;
+    }
+  });
+
   it('says "First to the col!" only for First Light: the solo events have their own finish lines', () => {
     const fl = radio('halvard-first-light', 'halvard');
     fl.r.say('win', 0, { force: true });
