@@ -147,8 +147,10 @@ export const EVENTS: EventDef[] = [
     sweep: { from: 16.0, to: 16.8, weather: clear(0.35), sunYaw: 0.4, baseCloud: 0.35 },
     rivals: [],
     // Cape Wind Drift's [5000, 10000, 17000, 27000] scaled by the drift pilot's shearwater median
-    // here, with the zone (31,363 over 7 runs), over its median on Gull Point (40,148)
-    targets: [4000, 8000, 13500, 21000], reward: 4500,
+    // here, with the zone (31,148 over 49 runs), over its median on Gull Point (40,148). That median
+    // is near where silver and gold round differently (31,115 and 31,292); a first keyboard run in a
+    // C car, still to come, should land between silver and gold
+    targets: [4000, 8000, 13000, 21000], reward: 4500,
     blurb: 'Every slide on the Flats and the Rim counts double. Link the four bends, hold the long left above Tarnside with the afternoon sun over the ridge, then fly the Gap and land it clean.',
   }, SERIES),
   ev({

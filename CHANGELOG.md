@@ -10,7 +10,7 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 - **A drift zone:** on the Flats and the Rim (272–870 m), drift points count double. The chain multiplier and the wing meter fill just as they do anywhere else. A "Drift zone" banner and Tess announce it, and the mini-map marks it in magenta. No other route has one.
 - **Three events take the places of three others, so the season stays at 18.** Each swap is like for like, with the same rewards, and the sprint keeps its rivals:
   - **Halvard Hillclimb** (Coast Cup, time attack) for Lighthouse Time Trial: one run against the clock and your ghost, in low cloud that lifts as you climb ("Low cloud" on its card). Medals at 2:05.0, 1:52.5 and 1:44.0, Zenith at 1:37.0.
-  - **Tarnside Drift** (Solmara Series) for Cape Wind Drift: medals at 4,000, 8,000 and 13,500 points, Zenith at 21,000, timed with the zone.
+  - **Tarnside Drift** (Solmara Series) for Cape Wind Drift: medals at 4,000, 8,000 and 13,000 points, Zenith at 21,000, timed with the zone. They come from 49 runs of the test driver. The first run by a player on a keyboard, in a C car, which should land between silver and gold, hasn't been done yet, so they may still move.
   - **First Light over Halvard** (Grand Prix sprint) for First Light: from the dark under the pines to sunrise at the col. Zenith is a win under 1:30.5.
 - **The season keeps time:** each championship now runs through the day in order, from dawn or morning to an evening or midnight finale. The Drive button and **Next event** follow the new order:
   - **Coast Cup:** Dawn Patrol, Lemon Grove Drift, Halvard Hillclimb, Harbour Wall, Greywater Storm, Coast Cup Final.
