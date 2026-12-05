@@ -2,6 +2,7 @@
 // gates, skill chains, rewind, ghosts and the time-of-day sweep. Pure TypeScript.
 
 import { Vehicle, DT } from '../car/physics';
+import { FinishStop, STOP, alongS } from './finishStop';
 import type { CarDef } from '../car/carDefs';
 import type { CarSetup } from '../core/save';
 import type { DriveInput } from '../core/input';
@@ -47,6 +48,8 @@ export interface Racer {
   position: number;
   lastIndex: number;
   ghostTimer: number; // seconds of no car collisions after a respawn
+  /** open routes, once finished: drives the car to its own spot on the run-off */
+  stop?: FinishStop;
   /** rivals: their own wing charge 0..1 (the player's is Race.meter) */
   wing: number;
   /** rivals: the gate they are cleared to glide from, or -1 */
@@ -247,6 +250,12 @@ export class Race {
     const cars = this.racers.map((r) => r.car);
     for (const r of this.racers) {
       let input: DriveInput;
+      if (r.stop) {
+        input = r.stop.update(dt, cars);
+        r.car.step(input);
+        this.keepOnRunoff(r, dt);
+        continue;
+      }
       if (r.ai) {
         if (r.finished) { r.ai.pace = 0.7; }
         else {
@@ -373,6 +382,7 @@ export class Race {
         if (r.nextCp >= total) {
           r.finished = true;
           r.finishMs = ms;
+          this.assignStop(r);
           if (r === this.player) this.finishPlayer();
         }
       }
@@ -390,6 +400,7 @@ export class Race {
     if (this.state === 'finished') return;
     const p = this.player;
     if (!p.finished) { p.finished = true; p.finishMs = this.time * 1000; }
+    this.assignStop(p);
     this.bankChain();
     this.state = 'finished';
     this.updatePositions();
@@ -397,6 +408,66 @@ export class Race {
     const done = this.racers.filter((r) => r.finished).length;
     this.racers.filter((r) => !r.finished).sort((a, b) => b.progress - a.progress).forEach((r, k) => { r.position = done + k + 1; });
     this.events.push({ type: 'finish', position: p.position, ms: p.finishMs });
+  }
+
+  /** Open routes with a run-off: a finished car's own spot to stop at. Spots go by finishing order,
+   *  the first finisher furthest down the run-off, each later car behind: 10 m apart in a lane, and
+   *  13 m from the player's either side, so the results camera's orbit stays clear. The lane is the
+   *  side the car crossed on, split left/right for a photo finish, or the emptier one when nobody is
+   *  near. */
+  private assignStop(r: Racer) {
+    const t = this.track, ro = t.def.runoff;
+    if (r.stop || t.closed || !ro) return;
+    const car = r.car;
+    const sLine = t.sAt(t.finishIndex);
+    const sCar = alongS(t, car);
+    const plan = lerp(STOP.plan, STOP.planWet, clamp(this.weather.wet, 0, 1));
+    let spot: number, lane: number;
+    if (sCar < sLine - 4) {
+      // the sun set before the line: stop on the road ahead, in the lane it is in
+      lane = car.lat >= 0 ? 1 : -1;
+      spot = sCar + (car.speed * car.speed) / (2 * plan) + 20;
+    } else {
+      const first = sLine + ro.stopAt;
+      const spotIn = (ln: number) => {
+        let sp = first;
+        for (const o of this.racers) {
+          if (!o.stop || o === r) continue;
+          const sep = o === this.player || r === this.player ? STOP.playerGap : Math.sign(o.stop.spot.lane) === ln ? STOP.gap : 0;
+          if (sep) sp = Math.min(sp, o.stop.spot.s - sep);
+        }
+        return sp;
+      };
+      const own = car.lat >= 0 ? 1 : -1;
+      lane = own;
+      // a car alongside (within 9 m along the road, a photo finish): the one on the left takes the
+      // left lane and the one on the right the right lane, so neither crosses the other
+      let dBeside = 9, beside = 0;
+      for (const o of this.racers) {
+        if (o === r) continue;
+        const d = Math.abs(alongS(t, o.car) - sCar);
+        if (d < dBeside) { dBeside = d; beside = o.car.lat > car.lat ? -1 : 1; }
+      }
+      if (beside) lane = beside;
+      else {
+        const near = this.racers.some((o) => o !== r && Math.abs(alongS(t, o.car) - sCar) < 40);
+        if (!near && spotIn(-own) > spotIn(own) + 0.5) lane = -own;
+      }
+      spot = spotIn(lane);
+    }
+    r.stop = new FinishStop(car, t, { s: spot, lane: lane * STOP.lane }, this.weather.wet);
+    if (r.ai) this.dropGate(r);
+  }
+
+  /** A stopping car shoved well off the asphalt or into the water for 3 s goes back to its spot. */
+  private keepOnRunoff(r: Racer, dt: number) {
+    const stop = r.stop!, car = r.car, t = this.track;
+    const off = Math.abs(car.lat) > t.halfW[car.index] + 3 || car.surface === 'water';
+    stop.lost = off ? stop.lost + dt : 0;
+    if (stop.lost < 3) return;
+    stop.lost = 0;
+    car.placeOnRoad(Math.round(stop.spot.s / t.ds), stop.spot.lane, 0);
+    r.lastIndex = car.index;
   }
 
   private updatePositions() {
@@ -777,6 +848,10 @@ export class Race {
       r.car.restore(s.cars[k]);
       Object.assign(r, s.racers[k]);
       if (r.ai) r.car.holoSolid = r.gate < 0 && !r.car.glideGate;
+      // a rival made unfinished again races on; one still finished starts its stop afresh
+      // (the snapshot doesn't hold the stop's brake ramp)
+      if (!r.finished) r.stop = undefined;
+      else if (r.stop) r.stop = new FinishStop(r.car, this.track, r.stop.spot, this.weather.wet);
     });
     this.meter = s.meter;
     this.track.kickRaise.set(s.raise);

@@ -4,6 +4,13 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 4 December 2026
 
+### A clean finish on the open roads
+- **The road carries on past the finish line.** On Corniche Alta the coast road no longer ends 30 m after the line: it runs on 630 m, down to the shore and round a gentle bend along the water. The race itself is exactly the same length, with the finish line in the same place, so your best times and ghosts still count.
+- **Every car slows to a stop after the line, in a lane, one behind the other.** Yours and the rivals' cars ease off, brake smoothly with their brake lights on, and pull up on the road past the finish: the winner furthest down, each later finisher behind, in two lanes, never touching. No more tyre smoke, no more rolling off the end of the road, and no more rivals reappearing on the road end again and again behind the results.
+- Cars that cross side by side split into the two lanes; a fast finisher that catches a slower one ahead eases off and follows it in. In Race the Sunset, when the sun sets before you reach the line, your car slows for the bends ahead and stops on the road.
+- Fixed: after a bump, a car could be thrown hundreds of metres into the sky (seen after the finish on Halvard Pass, when a rival nudged your stopped car into the hillside). A shove now only ever moves a car sideways.
+- Fixed: rewinding just after a rival crossed the line made that rival brake for a finish it hadn't reached yet, so its time changed.
+
 ### Halvard Pass
 - **A fifth route, up a mountain:** a 2.5 km hillclimb sprint from a forest bench at 242 m to a bare granite col at 411 m, under a snow-capped peak. It climbs 6.7% on average (12.3% at the steepest) through conifer woods, across the Flats above a small lake, Tarnside, and up the Wall, where the trees thin out among granite. Then it climbs a rock cleft, the Gap, goes round a hairpin loop (or over it, on the wing) and up two more hairpins, the last one round a granite chapel.
 - **The Gap:** its wing gate is flown uphill, 149 m across the mouth of the hairpin loop while the road goes 252 m round it, and saves 6–7 s. It comes up an 11% cleft out of a slow corner, so this gate opens from 72 km/h; every other gate still asks for 86 km/h. You start with the wing 40% charged, and the drifts on the Flats fill the rest.
