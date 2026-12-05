@@ -168,6 +168,7 @@ interface Candidate { side: 1 | -1; off: number; h: number; high: boolean }
 export class TvPlanner {
   readonly step: number;
   readonly buckets: number;
+  private readonly raceN: number;
   /** per bucket: undefined = not worked out yet, null = no good spot there */
   readonly spots: (TvSpot | null | undefined)[];
   private queue: number[] = [];
@@ -177,7 +178,10 @@ export class TvPlanner {
 
   constructor(readonly track: Track, readonly blockers: Blockers | null, spacing = 84) {
     this.step = Math.max(10, Math.round(spacing / track.ds));
-    this.buckets = Math.max(1, Math.floor(track.n / this.step));
+    // an open route's run-off (past raceEnd) gets buckets of its own after the race's, whose
+    // places and seeds stay as they were without it
+    this.raceN = track.raceEnd + 1;
+    this.buckets = Math.max(1, Math.floor(this.raceN / this.step), Math.floor(track.n / this.step));
     this.spots = new Array(this.buckets).fill(undefined);
     for (let b = 0; b < this.buckets; b++) this.queue.push(b);
   }
@@ -241,7 +245,7 @@ export class TvPlanner {
 
   private startBucket(b: number) {
     const t = this.track;
-    const h = (k: number) => hash2(b * 7 + k, t.n);
+    const h = (k: number) => hash2(b * 7 + k, this.raceN);
     // jitter the spot along the road so cameras don't stand at even intervals
     const at = t.idx(b * this.step + Math.round((h(1) - 0.5) * this.step * 0.5));
     let curv = 0;

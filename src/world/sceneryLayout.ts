@@ -50,14 +50,25 @@ class DistanceField {
   private ox: number; private oz: number; private nx: number; private nz: number;
   private d: Float32Array;
   constructor(track: Track, pad: number, private cell = 16) {
+    // the lattice is anchored on the race's own samples (up to raceEnd): an open route's run-off
+    // only adds whole cells, so every distance the race's scenery is banded by stays as it was
+    const race = track.raceEnd + 1;
     let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
-    for (let i = 0; i < track.n; i++) {
+    for (let i = 0; i < race; i++) {
       minx = Math.min(minx, track.x[i]); maxx = Math.max(maxx, track.x[i]);
       minz = Math.min(minz, track.z[i]); maxz = Math.max(maxz, track.z[i]);
     }
     this.ox = minx - pad; this.oz = minz - pad;
-    const nx = (this.nx = Math.ceil((maxx - minx + 2 * pad) / cell) + 1);
-    const nz = (this.nz = Math.ceil((maxz - minz + 2 * pad) / cell) + 1);
+    let nx = Math.ceil((maxx - minx + 2 * pad) / cell) + 1;
+    let nz = Math.ceil((maxz - minz + 2 * pad) / cell) + 1;
+    for (let i = race; i < track.n; i++) {
+      const x = track.x[i], z = track.z[i];
+      if (x - pad < this.ox) { const k = Math.ceil((this.ox - (x - pad)) / cell); this.ox -= k * cell; nx += k; }
+      if (z - pad < this.oz) { const k = Math.ceil((this.oz - (z - pad)) / cell); this.oz -= k * cell; nz += k; }
+      nx = Math.max(nx, Math.ceil((x + pad - this.ox) / cell) + 1);
+      nz = Math.max(nz, Math.ceil((z + pad - this.oz) / cell) + 1);
+    }
+    this.nx = nx; this.nz = nz;
     const d = (this.d = new Float32Array(nx * nz).fill(1e9));
     for (let i = 0; i < track.n; i++) {
       const ix = Math.round((track.x[i] - this.ox) / cell), iz = Math.round((track.z[i] - this.oz) / cell);

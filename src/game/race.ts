@@ -332,7 +332,9 @@ export class Race {
     } else if (step >= t.n * 0.5 && t.closed) {
       r.lastIndex = i;
     }
-    r.progress = t.closed ? r.lap * t.length + t.sAt(r.lastIndex) : t.sAt(r.lastIndex) - t.sAt(t.startIndex);
+    // open routes: progress stops at the old road end, where it always stopped (the rubber band,
+    // positions and the sky read it; the run-off past it is only for stopping)
+    r.progress = t.closed ? r.lap * t.length + t.sAt(r.lastIndex) : t.sAt(Math.min(r.lastIndex, t.raceEnd)) - t.sAt(t.startIndex);
     // rivals keep counting after the player finishes, so they get real finishing times
     if (r.finished || this.state === 'countdown' || (this.state === 'finished' && !r.ai)) return;
     // checkpoints count only when crossed inside the road width

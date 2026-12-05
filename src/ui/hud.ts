@@ -331,12 +331,14 @@ export class Hud {
     g.lineJoin = 'round';
     g.lineCap = 'round';
     // `keep`: the samples to draw; the line breaks where it says no
+    // open routes: the road past the old end (the run-off) shows once the player has finished
+    const nRoad = t.closed || race.player.finished ? t.n : t.raceEnd + 1;
     const drawRoad = (w: number, col: string, keep = (_i: number) => true) => {
       g.strokeStyle = col;
       g.lineWidth = w;
       g.beginPath();
       let started = false;
-      for (let i = 0; i < t.n; i += 3) {
+      for (let i = 0; i < nRoad; i += 3) {
         const dx = t.x[i] - car.x, dz = t.z[i] - car.z;
         if (dx * dx + dz * dz > 700 * 700 || !keep(i)) { started = false; continue; }
         if (!started) { g.moveTo(t.x[i], t.z[i]); started = true; } else g.lineTo(t.x[i], t.z[i]);

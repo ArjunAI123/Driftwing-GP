@@ -1637,7 +1637,7 @@ class Game {
   private crowdNear() {
     const t = this.track, p = this.focus;
     let d = Math.hypot(p.x - t.x[0], p.z - t.z[0]);
-    if (!t.closed) d = Math.min(d, Math.hypot(p.x - t.x[t.n - 1], p.z - t.z[t.n - 1]));
+    if (!t.closed) d = Math.min(d, Math.hypot(p.x - t.x[t.raceEnd], p.z - t.z[t.raceEnd]));
     return 1 - smoothstep(30, 160, d);
   }
 

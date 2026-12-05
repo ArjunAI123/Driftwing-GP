@@ -183,7 +183,8 @@ function placeBillboards(track: Track, out: PropItem[]) {
   const count = Math.max(3, Math.min(7, Math.round(track.length / 520)));
   const size = PROP_SIZE.billboard;
   const ds = track.ds;
-  const n = track.n;
+  // open routes: placed along the race only (the run-off past the old end is not a place for them)
+  const n = track.closed ? track.n : track.raceEnd + 1;
   const runIn = Math.round(120 / ds); // the road before it must be straight-ish for this far
   const keepOut: [number, number][] = [];
   // the start and finish area keeps its gantry; the wing gates keep their approach clear
