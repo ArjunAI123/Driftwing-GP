@@ -63,6 +63,12 @@ function corniche(): RouteDef {
   return {
     id: 'corniche', name: 'Corniche Alta', area: 'Cliffs of Solmara', theme: 'cliff', closed: false,
     points, width: 13.5, barrier: 'guardrail', wingGates: [c1.gate, c2.gate], checkpointSpacing: 330, minY: 6,
+    // past the finish line the coast road runs on: a long straight descent to the shore flat, then
+    // a gentle right along the water (630 m; the first finisher stops 500 m past the line)
+    runoff: { stopAt: 500, legs: [
+      { len: 30, curv: 0.3, grade: -0.06 }, { len: 170, curv: 0.3, grade: -0.08 }, { len: 120, curv: 0.9, grade: -0.10 },
+      { len: 80, curv: 1.8, grade: -0.04 }, { len: 100, curv: 1.8, grade: 0 }, { len: 130, curv: 1.0, grade: 0 },
+    ] },
   };
 }
 
