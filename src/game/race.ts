@@ -460,6 +460,7 @@ export class Race {
         const wa = mb / (ma + mb), wb = ma / (ma + mb);
         ca.x -= nx * pen * wa; ca.z -= nz * pen * wa;
         cb.x += nx * pen * wb; cb.z += nz * pen * wb;
+        ca.movedBy(); cb.movedBy();
         const rel = (cb.vx - ca.vx) * nx + (cb.vz - ca.vz) * nz;
         if (rel < 0) {
           const j = (-(1 + 0.25) * rel) / (1 / ma + 1 / mb);

@@ -10,6 +10,10 @@ import { clamp, lerp, smoothstep, wrapAngle } from '../core/math';
 
 export const DT = 1 / 120;
 const G = 9.81;
+/** The heave damper never reads the ground as moving faster than this (m/s); normal racing stays well under it. */
+export const GROUND_VEL_MAX = 30;
+/** A bottom-out never gives the body more upward speed than this (m/s). */
+export const BOTTOM_OUT_VY_MAX = 12;
 
 export interface VehicleAssists {
   tcs: boolean; // traction control
@@ -114,6 +118,9 @@ export class Vehicle {
   assists: VehicleAssists = { tcs: true, stability: true, steerSensitivity: 1 };
   private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 'asphalt', onRoad: true, index: 0, lat: 0 };
   private lastHeave = 0;
+  /** Something other than the car's own motion moved it since the last step (a car push, a respawn,
+   *  a rewind), so lastHeave no longer describes the ground it was on: the next step reads no ground rate. */
+  private heaveStale = false;
   private wasAir = false;
   private airPeakVy = 0;
 
@@ -199,6 +206,12 @@ export class Vehicle {
     this.rpm = this.def.physics.idle;
     for (const w of this.wheels) { w.hint = k; w.omega = speed / this.def.wheelR; }
     this.lastHeave = this.y;
+    this.heaveStale = true;
+  }
+
+  /** Something outside the car's own motion moved it (Race.collideCars pushing two cars apart). */
+  movedBy() {
+    this.heaveStale = true;
   }
 
   private gearRatio(g: number) {
@@ -280,7 +293,10 @@ export class Vehicle {
 
     // ---------- vertical (heave spring, unilateral) ----------
     const heaveTarget = groundY;
-    const groundVel = (heaveTarget - this.lastHeave) / DT;
+    // the ground's vertical speed under the car, from its own motion only: a push sideways into a
+    // hillside isn't the ground rising, and must not throw the car into the air
+    const groundVel = this.heaveStale ? 0 : clamp((heaveTarget - this.lastHeave) / DT, -GROUND_VEL_MAX, GROUND_VEL_MAX);
+    this.heaveStale = false;
     this.lastHeave = heaveTarget;
     const comp = heaveTarget - this.y;
     const droop = 0.14;
@@ -297,7 +313,7 @@ export class Vehicle {
       if (comp > 0.35) {
         // bottomed out: never sink through the ground
         this.y = heaveTarget - 0.35;
-        if (this.vy < groundVel) this.vy = groundVel;
+        if (this.vy < groundVel) this.vy = Math.max(this.vy, Math.min(groundVel, BOTTOM_OUT_VY_MAX));
       }
       this.airborne = false;
     } else {
@@ -705,6 +721,7 @@ export class Vehicle {
     [this.x, this.y, this.z, this.heading, this.vx, this.vy, this.vz, this.yawRate, this.pitch, this.roll, this.steer, this.rpm, this.gear, this.index, this.boost, this.wingDeploy, this.glideGateIndex, this.glideTime, this.airTime] = s;
     this.glideGate = this.glideGateIndex >= 0 ? this.track.gates[this.glideGateIndex] : null;
     this.lastHeave = this.y;
+    this.heaveStale = true;
     for (const w of this.wheels) w.hint = this.index;
   }
 }
