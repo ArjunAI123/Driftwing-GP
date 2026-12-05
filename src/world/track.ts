@@ -726,7 +726,9 @@ export class Track {
       const vc = Math.sqrt((1.05 * 9.81) / Math.max(Math.abs(this.curv[i]), 1e-4));
       this.speed[i] = Math.min(95, vc, Math.sqrt(2 * 6 * (N - 1 - i) * ds));
     }
-    // bridges, as computeHeights marks them (the run-offs are designed to need none)
+    // bridges, as computeHeights marks them. Greywater's and Halvard's run-offs need none; on the
+    // Corniche the shore dips under the road's lowest height (minY) 488-502 m past the line, round
+    // the first car's spot, and that stretch gets a short deck (8 samples)
     const bank = ro.bridgeAbove ?? this.def.bridgeAbove ?? 7;
     for (let i = K + 1; i < N; i++) if (this.y[i] - naturalHeight(this.x[i], this.z[i]) > bank) this.bridge[i] = 1;
     for (const side of [1, -1] as const) for (let i = K; i < N - 1; i++) this.wallEdge(i, i + 1, side);

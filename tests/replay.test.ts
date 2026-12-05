@@ -297,6 +297,18 @@ describe('trackside cameras', () => {
     expect(picked).toBeGreaterThan(track.n / 37 * 0.7);
   });
 
+  it('films the race to the line from the race\'s own cameras, and the run-off from its own', () => {
+    for (const id of Object.keys(ROUTES)) {
+      const t = new Track(ROUTES[id]());
+      if (t.closed) continue;
+      const p = new TvPlanner(t, null);
+      const raceBuckets = Math.floor((t.raceEnd + 1) / p.step);
+      for (let i = 0; i <= t.raceEnd; i++) expect(p.bucketOf(i), `${id} sample ${i}`).toBeLessThan(raceBuckets);
+      expect(p.bucketOf(t.raceEnd + 1), id).toBeGreaterThanOrEqual(raceBuckets - 1);
+      expect(p.bucketOf(t.n - 1), id).toBe(p.buckets - 1);
+    }
+  });
+
   it('works a little at a time: one candidate per slice when time is up', () => {
     const p = new TvPlanner(track, blockers);
     let clock = 0;
@@ -353,6 +365,24 @@ describe('replay director', () => {
     expect(labels.has('Trackside')).toBe(true);
     expect(labels.size).toBeGreaterThanOrEqual(5);
     expect(cuts).toBeGreaterThan(10);
+  });
+
+  it('moves off a standing camera once the car has parked after its finish', () => {
+    const cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 5000);
+    const root = new THREE.Object3D();
+    const d = new Director(track, planner);
+    const sub = { sample: emptySample(), root, length: 4.4, width: 1.9, mirror: null };
+    const dt = 1 / 30;
+    const labels = new Set<string>();
+    for (let t = -2; t < 60; t += dt) {
+      // racing to 30 s, then parked past the line
+      carAt(Math.min(t, 30), root, sub.sample);
+      if (t >= 30) { sub.sample.speed = 0; sub.sample.vx = 0; sub.sample.vz = 0; sub.sample.flags |= FLAG.FINISHED; }
+      d.update(cam, sub, t, dt, dt);
+      // 2 s to count as parked, then at most 3 s more of whatever shot was running
+      if (t > 35.2) labels.add(d.label);
+    }
+    expect([...labels].sort()).toEqual(['Fly-around', 'Helicopter']);
   });
 
   it('holds one kind of shot in the other modes', () => {

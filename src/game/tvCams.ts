@@ -190,8 +190,17 @@ export class TvPlanner {
     return this.queue.length === 0 && this.pending.size === 0;
   }
 
+  /** buckets that cover the race itself, before the run-off's */
+  private get raceBuckets() {
+    return Math.max(1, Math.floor(this.raceN / this.step));
+  }
+
   bucketOf(i: number) {
-    return Math.min(this.buckets - 1, Math.max(0, Math.floor(this.track.idx(i) / this.step)));
+    const j = this.track.idx(i);
+    // the race's samples keep the buckets they had before the run-off: the last ones to the line
+    // stay in the race's last bucket, as they did when the road ended there
+    const last = j < this.raceN ? this.raceBuckets - 1 : this.buckets - 1;
+    return Math.min(last, Math.max(0, Math.floor(j / this.step)));
   }
 
   /** Do the buckets ahead of sample i first. */
@@ -247,7 +256,9 @@ export class TvPlanner {
     const t = this.track;
     const h = (k: number) => hash2(b * 7 + k, this.raceN);
     // jitter the spot along the road so cameras don't stand at even intervals
-    const at = t.idx(b * this.step + Math.round((h(1) - 0.5) * this.step * 0.5));
+    let at = t.idx(b * this.step + Math.round((h(1) - 0.5) * this.step * 0.5));
+    // a run-off bucket's camera stands on the run-off, past the line
+    if (b >= this.raceBuckets) at = Math.max(at, this.raceN);
     let curv = 0;
     for (let k = -15; k <= 15; k++) curv += t.curv[t.idx(at + k)];
     curv /= 31;

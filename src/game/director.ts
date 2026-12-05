@@ -37,6 +37,8 @@ const MOTION: Record<Kind, number> = {
   hood: 1, bumper: 1, door: 0.8, tail: 0.7, glideSide: 0.35, glideFront: 0,
 };
 const ONBOARD: Kind[] = ['hood', 'bumper', 'door', 'tail'];
+/** under this speed (m/s) the followed car counts as standing still */
+const STILL_SPEED = 0.5;
 const TV_WEIGHTS: [Kind, number][] = [
   ['trackside', 44], ['chase', 11], ['lead', 11], ['heli', 9], ['orbit', 6], ['door', 6], ['tail', 5], ['hood', 4], ['bumper', 3],
 ];
@@ -91,6 +93,8 @@ export class Director {
   private glideOff = 0;
   private wobble = 0;
   private seeked = false;
+  /** replay seconds the followed car has been standing still after its finish */
+  private still = 0;
 
   constructor(private track: Track, private planner: TvPlanner | null) {}
 
@@ -128,6 +132,7 @@ export class Director {
       if (gliding && this.mode === 'tv') this.shot = null;
     }
     if (!gliding) this.glideOff += Math.abs(playDt);
+    this.still = s.speed < STILL_SPEED && (s.flags & FLAG.FINISHED) !== 0 ? this.still + Math.abs(playDt) : 0;
     if (s.jumped) this.shot = null;
     let fresh = false;
     if (this.seeked) {
@@ -161,6 +166,9 @@ export class Director {
   private finished(sh: Shot, sub: Subject, t: number, realDt: number) {
     const s = sub.sample;
     if (this.mode === 'tv' && this.gliding && sh.kind !== 'glideSide' && sh.kind !== 'glideFront') return true;
+    // the car has stopped (after the finish): a standing camera on a parked car is a still
+    // picture, so the TV director moves on to a moving one after 3 s
+    if (this.mode === 'tv' && this.still > 2 && sh.age > 3 && sh.kind !== 'heli' && sh.kind !== 'orbit') return true;
     switch (sh.kind) {
       case 'establish': return t > 0.6;
       case 'trackside': {
@@ -204,6 +212,11 @@ export class Director {
     }
     if (t < 0.4) return { kind: 'establish', spot: null };
     if (this.gliding) return { kind: this.rng() < 0.55 ? 'glideFront' : 'glideSide', spot: null };
+    // parked after the finish: fly around it or look down on it from the helicopter
+    if (this.still > 2) {
+      const k: Kind = this.last === 'heli' ? 'orbit' : this.last === 'orbit' ? 'heli' : this.rng() < 0.6 ? 'heli' : 'orbit';
+      return { kind: k, spot: null };
+    }
     // just after the start: the field launching, seen from in front
     if (t < 3 && this.last === 'establish') return { kind: 'lead', spot: null };
     const options = TV_WEIGHTS.filter(([k]) => {
