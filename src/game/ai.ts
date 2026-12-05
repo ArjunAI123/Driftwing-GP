@@ -104,9 +104,9 @@ export class AIDriver {
   private pathHd = 0;
   private pathCurv(k: number, step: number): number {
     const t = this.track;
-    this.pathPoint(t.idx(k - step), 0);
+    this.pathPoint(t.raceIdx(k - step), 0);
     this.pathPoint(k, 1);
-    this.pathPoint(t.idx(k + step), 2);
+    this.pathPoint(t.raceIdx(k + step), 2);
     const ax = this.px[1] - this.px[0], az = this.pz[1] - this.pz[0];
     const bx = this.px[2] - this.px[1], bz = this.pz[2] - this.pz[1];
     const cx = this.px[2] - this.px[0], cz = this.pz[2] - this.pz[0];
@@ -124,7 +124,7 @@ export class AIDriver {
     for (let m = 1; m <= 12; m++) {
       const d = m * step;
       if (stop >= 0 && d > stop) break;
-      const kap = Math.abs(this.pathCurv(t.idx(i + d), step));
+      const kap = Math.abs(this.pathCurv(t.raceIdx(i + d), step));
       const vc = Math.sqrt((1.05 * 9.81) / Math.max(kap, 1e-4));
       v = Math.min(v, Math.sqrt(vc * vc + 2 * 9.5 * d * t.ds));
     }
@@ -162,10 +162,10 @@ export class AIDriver {
     // steering: curvature feedforward + heading and lateral feedback (Stanley style)
     // on the path this driver wants, a little ahead of the front axle
     const look = clamp(7 + speed * 0.5, 9, 42);
-    const j = t.idx(i + Math.round(look / t.ds));
+    const j = t.raceIdx(i + Math.round(look / t.ds));
     const wob = Math.sin(this.wobble * 0.37) * (1 - this.style.consistency) * 1.2;
     const offHere = lerp(this.pathOff(i), this.pathOff(j), 0.35) + wob;
-    const pre = t.idx(i + Math.round((2 + speed * 0.12) / t.ds));
+    const pre = t.raceIdx(i + Math.round((2 + speed * 0.12) / t.ds));
     const kappa = this.pathCurv(pre, 4);
     const pathHd = this.pathHd;
     const wb = car.a + car.b;
@@ -175,8 +175,8 @@ export class AIDriver {
     const delta = ff + eHead * 0.9 - Math.atan((1.4 * eLat) / (speed + 3)) - car.yawRate * 0.02;
     inp.steer = clamp(delta / car.maxSteerAt(speed), -1, 1);
     // target speed: the profile a little ahead, scaled by skill, grip and pace
-    const k = t.idx(i + Math.round((6 + speed * 0.25) / t.ds));
-    let vt = Math.min(t.speed[k], t.speed[t.idx(k + 4)]);
+    const k = t.raceIdx(i + Math.round((6 + speed * 0.25) / t.ds));
+    let vt = Math.min(t.speed[k], t.speed[t.raceIdx(k + 4)]);
     // off the racing line (a gate lane, a passing move) the path itself may be tighter;
     // a raised gate's lip ends the look (the wing takes over there)
     const lipStop = this.committed >= 0 && t.kickRaise[this.committed] > 0.3 ? t.forward(i, t.gates[this.committed].launch) : -1;

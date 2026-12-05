@@ -55,6 +55,37 @@ export interface RouteDef {
   startWing?: number;
   /** stretches where drift points count double */
   driftZones?: DriftZoneDef[];
+  /** open routes: road that carries on past the old end, where finished cars stop (see RunoffDef) */
+  runoff?: RunoffDef;
+}
+
+/**
+ * One leg of a run-off. Curvature and grade change linearly over the leg, from where the previous
+ * leg left them (at the old road end: the road's own) to the leg's values; a value left out is held.
+ */
+export interface RunoffLeg {
+  /** length along the road (m) */
+  len: number;
+  /** curvature at the end of the leg (1/km, + = turning right) */
+  curv?: number;
+  /** grade at the end of the leg (rise/run, + = uphill) */
+  grade?: number;
+}
+
+/**
+ * Road built past an open route's old end, so finished cars have somewhere to stop. The race never
+ * reaches it: the finish line, the race distance and every sample up to the old end are unchanged,
+ * because the run-off is appended after the old road is built.
+ */
+export interface RunoffDef {
+  legs: RunoffLeg[];
+  /** metres past the finish line where the first finisher's centre comes to rest (game/finishStop.ts) */
+  stopAt: number;
+  /** barrier along the run-off (default: the barrier at the old end) */
+  barrier?: BarrierKind;
+  /** fill (m above the natural ground) past which a run-off sample counts as a bridge
+   *  (default: the route's bridgeAbove); an embankment can be taller than the route's bridges */
+  bridgeAbove?: number;
 }
 
 export interface Wall {
@@ -151,6 +182,9 @@ export class Track {
   checkpoints: number[] = [];
   startIndex = 0;
   finishIndex = 0;
+  /** the last sample the race uses: the old road end (n - 1 on closed routes and on open routes
+   *  without a run-off). Samples after it are the run-off. */
+  raceEnd = 0;
   /** the route's drift zones, and the one each sample lies in (-1 for none) */
   zones: DriftZoneDef[] = [];
   zoneAt = new Int8Array(0);
@@ -233,6 +267,8 @@ export class Track {
     this.computeCheckpoints();
     this.computeDriftZones();
     this.computeRacingLine();
+    this.raceEnd = this.n - 1;
+    this.appendRunoff();
     this.buildGrid();
   }
 
@@ -240,6 +276,12 @@ export class Track {
     const n = this.n;
     if (this.closed) return ((i % n) + n) % n;
     return clamp(i, 0, n - 1);
+  }
+
+  /** idx() that never looks past the old road end: what racing (the AI's look-ahead) may see. */
+  raceIdx(i: number) {
+    if (this.closed) return this.idx(i);
+    return clamp(i, 0, this.raceEnd);
   }
 
   private smoothXZ(iter: number, k: number) {
@@ -448,6 +490,7 @@ export class Track {
   }
 
   barrierAt(i: number): BarrierKind {
+    if (!this.closed && i > this.raceEnd) return this.def.runoff?.barrier ?? this.barrierAt(this.raceEnd);
     const s = i * this.ds;
     for (const z of this.def.barrierZones ?? []) if (s >= z.from && s <= z.to) return z.kind;
     return this.def.barrier;
@@ -458,23 +501,25 @@ export class Track {
     return this.halfW[i] + this.shoulder + 0.4;
   }
 
+  /** a wall segment along the road edge on one side, from sample a to b */
+  private wallEdge(a: number, b: number, side: 1 | -1, extra: Partial<Wall> = {}) {
+    const oa = this.wallOffset(a) * side, ob = this.wallOffset(b) * side;
+    const x1 = this.x[a] + this.rx[a] * oa, z1 = this.z[a] + this.rz[a] * oa;
+    const x2 = this.x[b] + this.rx[b] * ob, z2 = this.z[b] + this.rz[b] * ob;
+    let nx = -(z2 - z1), nz = x2 - x1;
+    const l = Math.hypot(nx, nz) || 1;
+    nx /= l; nz /= l;
+    // point the normal towards the centreline
+    if (nx * (this.x[a] - x1) + nz * (this.z[a] - z1) < 0) { nx = -nx; nz = -nz; }
+    const y = Math.min(this.y[a], this.y[b]) + Math.tan(this.bank[a]) * -oa;
+    this.walls.push({ x1, z1, x2, z2, nx, nz, y, top: 1.25, ...extra });
+  }
+
   private computeWalls() {
     this.walls = [];
     const n = this.n;
     const last = this.closed ? n : n - 1;
-    /** a wall segment along the road edge on one side, from sample a to b */
-    const edge = (a: number, b: number, side: 1 | -1, extra: Partial<Wall> = {}) => {
-      const oa = this.wallOffset(a) * side, ob = this.wallOffset(b) * side;
-      const x1 = this.x[a] + this.rx[a] * oa, z1 = this.z[a] + this.rz[a] * oa;
-      const x2 = this.x[b] + this.rx[b] * ob, z2 = this.z[b] + this.rz[b] * ob;
-      let nx = -(z2 - z1), nz = x2 - x1;
-      const l = Math.hypot(nx, nz) || 1;
-      nx /= l; nz /= l;
-      // point the normal towards the centreline
-      if (nx * (this.x[a] - x1) + nz * (this.z[a] - z1) < 0) { nx = -nx; nz = -nz; }
-      const y = Math.min(this.y[a], this.y[b]) + Math.tan(this.bank[a]) * -oa;
-      this.walls.push({ x1, z1, x2, z2, nx, nz, y, top: 1.25, ...extra });
-    };
+    const edge = (a: number, b: number, side: 1 | -1, extra: Partial<Wall> = {}) => this.wallEdge(a, b, side, extra);
     for (const side of [1, -1] as const) {
       for (let i = 0; i < last; i++) {
         const a = i, b = this.idx(i + 1);
@@ -492,7 +537,10 @@ export class Track {
       const land = g.gaps[1];
       for (let i = land.from; i < land.to; i++) edge(this.idx(i), this.idx(i + 1), land.side, { land: gi });
     });
-    // spatial hash
+    this.hashWalls();
+  }
+
+  private hashWalls() {
     this.wallGrid.clear();
     this.walls.forEach((w, wi) => {
       const minx = Math.floor(Math.min(w.x1, w.x2) / this.wallCell), maxx = Math.floor(Math.max(w.x1, w.x2) / this.wallCell);
@@ -599,6 +647,90 @@ export class Track {
       hd[i] = Math.atan2(px[b] - px[a], pz[b] - pz[a]);
     }
     this.lineHeading = hd;
+  }
+
+  /**
+   * Builds the run-off (RouteDef.runoff) past an open route's old end. Every sample up to the old end
+   * (raceEnd) keeps its values bit for bit: the run-off's samples, walls and line are only appended.
+   */
+  private appendRunoff() {
+    const ro = this.def.runoff;
+    if (this.closed || !ro || !ro.legs.length) return;
+    const K = this.n - 1, ds = this.ds;
+    const total = ro.legs.reduce((a, l) => a + l.len, 0);
+    const M = Math.round(total / ds);
+    const N = K + 1 + M;
+    const grow = <T extends Float32Array | Uint8Array | Int8Array>(a: T): T => {
+      const b = new (a.constructor as new (n: number) => T)(N);
+      b.set(a);
+      return b;
+    };
+    this.x = grow(this.x); this.y = grow(this.y); this.z = grow(this.z);
+    this.tx = grow(this.tx); this.tz = grow(this.tz); this.rx = grow(this.rx); this.rz = grow(this.rz);
+    this.halfW = grow(this.halfW); this.bank = grow(this.bank); this.curv = grow(this.curv); this.grade = grow(this.grade);
+    this.bridge = grow(this.bridge); this.lineOff = grow(this.lineOff); this.lineCurv = grow(this.lineCurv);
+    this.lineHeading = grow(this.lineHeading); this.speed = grow(this.speed);
+    this.zoneAt = grow(this.zoneAt);
+    // curvature (1/m) and grade knots: each leg eases linearly from the last value to its own
+    const ks = [0], kv = [this.curv[K]], kg = [this.grade[K]];
+    for (const leg of ro.legs) {
+      ks.push(ks[ks.length - 1] + leg.len);
+      kv.push(leg.curv !== undefined ? leg.curv / 1000 : kv[kv.length - 1]);
+      kg.push(leg.grade ?? kg[kg.length - 1]);
+    }
+    const knot = (s: number, v: number[]) => {
+      let j = 1;
+      while (j < ks.length - 1 && ks[j] < s) j++;
+      return lerp(v[j - 1], v[j], clamp((s - ks[j - 1]) / (ks[j] - ks[j - 1]), 0, 1));
+    };
+    let h = Math.atan2(this.z[K] - this.z[K - 1], this.x[K] - this.x[K - 1]); // from +x towards +z
+    let px = this.x[K], pz = this.z[K], py = this.y[K];
+    const minY = this.def.minY ?? 2.5;
+    for (let j = 1; j <= M; j++) {
+      const sm = (j - 0.5) * ds, k = knot(sm, kv);
+      const hm = h + (k * ds) / 2;
+      px += Math.cos(hm) * ds; pz += Math.sin(hm) * ds;
+      h += k * ds;
+      // the coast's floor (minY) is met on a sag curve (radius 1500 m), never as a kink
+      const g = Math.max(knot(sm, kg), -Math.sqrt((2 * Math.max(0, py - minY)) / 1500));
+      py = Math.max(minY, py + g * ds);
+      const i = K + j;
+      this.x[i] = px; this.y[i] = py; this.z[i] = pz;
+      this.curv[i] = knot(j * ds, kv);
+    }
+    this.n = N;
+    const base = (this.def.width ?? 13) / 2;
+    for (let i = K + 1; i < N; i++) {
+      const a = i - 1, b = Math.min(i + 1, N - 1);
+      let dx = this.x[b] - this.x[a], dz = this.z[b] - this.z[a];
+      const l = Math.hypot(dx, dz) || 1;
+      dx /= l; dz /= l;
+      this.tx[i] = dx; this.tz[i] = dz;
+      this.rx[i] = -dz; this.rz[i] = dx;
+      this.grade[i] = (this.y[b] - this.y[a]) / l;
+      // width and bank settle from the old end's to the run-off's own over 30 m; the racing line
+      // eases to the centre over 40 m
+      const sr = (i - K) * ds, t = smoothstep(0, 30, sr);
+      this.halfW[i] = lerp(this.halfW[K], base + clamp(Math.abs(this.curv[i]) * 70, 0, 3), t);
+      this.bank[i] = lerp(this.bank[K], clamp(this.curv[i] * 5, -0.07, 0.07), t);
+      this.lineOff[i] = this.lineOff[K] * (1 - smoothstep(0, 40, sr));
+      this.lineCurv[i] = this.curv[i];
+      this.zoneAt[i] = -1;
+    }
+    for (let i = K + 1; i < N; i++) {
+      const a = i - 1, b = Math.min(i + 1, N - 1);
+      const ax = this.x[a] + this.rx[a] * this.lineOff[a], az = this.z[a] + this.rz[a] * this.lineOff[a];
+      const bx = this.x[b] + this.rx[b] * this.lineOff[b], bz = this.z[b] + this.rz[b] * this.lineOff[b];
+      this.lineHeading[i] = Math.atan2(bx - ax, bz - az);
+      // nothing races here; the profile just says "slow to a stop by the end"
+      const vc = Math.sqrt((1.05 * 9.81) / Math.max(Math.abs(this.curv[i]), 1e-4));
+      this.speed[i] = Math.min(95, vc, Math.sqrt(2 * 6 * (N - 1 - i) * ds));
+    }
+    // bridges, as computeHeights marks them (the run-offs are designed to need none)
+    const bank = ro.bridgeAbove ?? this.def.bridgeAbove ?? 7;
+    for (let i = K + 1; i < N; i++) if (this.y[i] - naturalHeight(this.x[i], this.z[i]) > bank) this.bridge[i] = 1;
+    for (const side of [1, -1] as const) for (let i = K; i < N - 1; i++) this.wallEdge(i, i + 1, side);
+    this.hashWalls();
   }
 
   private buildGrid() {
