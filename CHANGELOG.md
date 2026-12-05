@@ -20,6 +20,7 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 - **The mountain:** conifer woods up to a treeline at 380–470 m, thinning out where the ground turns to granite; granite walls with red-and-white snow poles every 16 m from the Flats to the finish (279 of them); a granite chapel with a slate roof and a bell gable on the col; and Tarnside's water below the Rim. It sounds like Greywater's forest (wind in the trees), and has its own career card: the peak's snow, a tarn, the hairpins and the chapel.
 - The three coast routes look and play exactly as before, apart from the fixes below. On Greywater, only far-off scenery and ground colour change, 570 m or more from the road, where its forest meets the mountains.
 - Fixed: a car's wings stayed out from its first glide to the finish, on every route (and in replays and ghosts). They fold away once it lands.
+- Fixed: the steel arm over every wing gate ran along the road, crossing its sign, instead of reaching from the pylon across the kicker lane. It holds the sign up now.
 
 **If you played before:**
 - Medals on the three retired events still count towards opening the Solmara Series (4 medals) and the Grand Prix (9), until you win a medal on the event that took their place. So no championship locks again, and no medal counts twice. A locked championship says how many of yours come from retired events: "Earn 9 medals to enter (you have 8, 1 from retired events)".

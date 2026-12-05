@@ -467,11 +467,12 @@ export function buildRoad(track: Track): RoadBuild {
     const reach = track.wallOffset(gi) + 1.4 - gate.latIn + 0.5;
     const inner = track.pointAt(gi, (track.wallOffset(gi) + 1.4 - reach / 2) * gate.side);
     // the pylon and its arm cast shadows: one mesh where the pylon stood, the arm baked in a few metres
-    // off (vertices that near their mesh's origin keep the precision they had on their own)
+    // off (vertices that near their mesh's origin keep the precision they had on their own). The arm
+    // turns like the sign, across the road, so it reaches from the pylon over the kicker lane.
     const mid = (top + ground) / 2;
     const steel = mergedMesh([
       new THREE.BoxGeometry(0.8, top - ground, 0.8),
-      new THREE.BoxGeometry(reach, 0.35, 0.5).applyMatrix4(placeAt(inner.x - outer.x, top - mid, inner.z - outer.z, heading + Math.PI / 2)),
+      new THREE.BoxGeometry(reach, 0.35, 0.5).applyMatrix4(placeAt(inner.x - outer.x, top - mid, inner.z - outer.z, heading)),
     ], pylonMat, 'gate-steel');
     steel.position.set(outer.x, mid, outer.z);
     steel.castShadow = true;
