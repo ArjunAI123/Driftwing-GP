@@ -317,7 +317,12 @@ export function buildRoad(track: Track): RoadBuild {
     for (let i = 0; i <= last; i++) {
       const k = track.idx(i);
       if (i === last && !track.closed) { run.push(k); flush(); break; }
-      if (track.inGap(k, side) || (run.length && track.barrierAt(k) !== track.barrierAt(run[0]))) { flush(); if (!track.inGap(k, side)) run.push(k); continue; }
+      if (track.inGap(k, side)) { flush(); continue; }
+      if (run.length && track.barrierAt(k) !== track.barrierAt(run[0])) {
+        // a change of kind: the old run reaches this sample too, so the two meet with no hole
+        if (track.barrierAt(k) !== 'none') run.push(k);
+        flush();
+      }
       run.push(k);
       if (i === last) flush();
     }

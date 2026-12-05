@@ -52,4 +52,28 @@ describe('road mesh', () => {
       });
     }
   });
+
+  it('runs a barrier on unbroken where it changes kind', () => {
+    const ray = new THREE.Raycaster();
+    let changes = 0;
+    for (const [id, { track, road }] of Object.entries(roads)) {
+      const walls = road.group.children.filter((o) => o.name.startsWith('barrier-'));
+      for (let i = 1; i < track.n - 1; i++) {
+        if (track.barrierAt(i) === track.barrierAt(i - 1) || track.barrierAt(i) === 'none' || track.barrierAt(i - 1) === 'none') continue;
+        changes++;
+        // look out from the road at rail height across every segment either side of the change
+        for (const side of [1, -1] as const) for (let k = i - 3; k <= i + 2; k++) {
+          if (track.inGap(k, side) || track.inGap(k + 1, side)) continue;
+          const a = track.pointAt(k, 0), b = track.pointAt(k + 1, 0);
+          const foot = (track.pointAt(k, track.wallOffset(k) * side).y + track.pointAt(k + 1, track.wallOffset(k + 1) * side).y) / 2;
+          ray.set(new THREE.Vector3((a.x + b.x) / 2, foot + 0.6, (a.z + b.z) / 2),
+            new THREE.Vector3(track.rx[k] * side, 0, track.rz[k] * side).normalize());
+          ray.far = track.wallOffset(k) + 2;
+          expect(ray.intersectObjects(walls).length, `${id}: side ${side} at ${(k + 0.5) * track.ds} m`).toBeGreaterThan(0);
+        }
+      }
+    }
+    // Halvard's timber rails turn to granite at 300 m
+    expect(changes).toBeGreaterThan(0);
+  });
 });
