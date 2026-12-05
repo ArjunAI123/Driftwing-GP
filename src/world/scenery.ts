@@ -188,7 +188,8 @@ function rock(lod: number) {
   return assemble([{ geo: g, colour: C('#b2a894'), sway: 0, shade: [0.62, 1.05] }], null);
 }
 
-function kindGeometry(kind: SceneryKind, lod: number) {
+/** One kind's shape at scale 1, at a level of detail (0 is the nearest). */
+export function kindGeometry(kind: SceneryKind, lod: number) {
   const rng = mulberry32(kind.length * 97 + lod * 13);
   switch (kind) {
     case 'pine': return stonePine(lod, rng);

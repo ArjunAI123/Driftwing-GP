@@ -286,9 +286,12 @@ export function placeScenery(track: Track, density = 1, props: PropItem[] = []):
       if (band.far && kind === 'bush') scale *= 1.3; // far scrub reads as texture, keep it chunky
       const stretch = 0.85 + hash2(gz * 19, gx * 23 + b) * 0.35;
       const radius = KIND_RADIUS[kind] * scale;
+      // on steep mountain ground a flat base set at its centre's height hangs off the downhill side,
+      // so rocks and bushes there settle into the face by its slope
+      const sink = biome === 'mountain' ? slope : 0;
       const item: SceneryItem = {
-        kind, x, z, y: h - (kind === 'rock' ? 0.28 * scale : 0.25), rot: hash2(gx * 5 + 1, gz * 9 - 2) * Math.PI * 2,
-        scale, stretch, tint: hash2(gx * 41, gz * 43 + b), radius, far: band.far,
+        kind, x, z, y: h - (kind === 'rock' ? (0.28 + 0.75 * sink) * scale : kind === 'bush' ? 0.25 + 0.6 * sink * scale : 0.25),
+        rot: hash2(gx * 5 + 1, gz * 9 - 2) * Math.PI * 2, scale, stretch, tint: hash2(gx * 41, gz * 43 + b), radius, far: band.far,
       };
       if (props.length && propBlocks(props, x, z, radius)) continue;
       // keep clear of the road and the glide lines, with a margin to spare
