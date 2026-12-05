@@ -55,6 +55,12 @@ const MAX_DT = TEST && params.has('maxdt') ? Math.min(1, Math.max(0.02, Number(p
 const MAX_STEPS = Math.ceil(MAX_DT / DT) + 2;
 
 type Mode = 'title' | 'race' | 'paused' | 'results' | 'photo' | 'replay';
+
+/** On a screen at least 3:2, the results sheet stands at the left (style.css, the same media
+ *  query) and the camera frames the car this fraction of the screen right of centre. */
+const RESULTS_SHIFT = 0.24;
+const RESULTS_BESIDE = matchMedia('(min-aspect-ratio: 3/2)');
+const resultsBeside = () => RESULTS_BESIDE.matches;
 type PageName = 'career' | 'garage' | 'settings' | 'credits';
 
 /** Relative GPU cost of each preset against High, to read a benchmark taken at any preset. */
@@ -461,6 +467,8 @@ class Game {
     // from a menu into the race: the A that pressed the button mustn't pull the handbrake
     if (m === 'race' && this.mode !== 'race') this.input.holdOff();
     this.mode = m;
+    // the results' framing beside the sheet goes with them (the garage sets its own)
+    if (m !== 'results' && this.rig.shift < 0) { this.rig.shift = 0; this.rig.applyShift(); }
     this.input.blocked = m !== 'race';
     this.input.consume(); // drop keys pressed on the way in (Enter on a button)
     document.body.classList.toggle('racing', m === 'race');
@@ -1339,6 +1347,8 @@ class Game {
     } else if (this.mode === 'title') {
       this.rig.hero(this.clock, root.position, this.track, car.index, this.heroSide());
     } else if (this.mode === 'results') {
+      // the sheet stands at the left on a wide screen: the car is framed in the space on its right
+      this.rig.shift = resultsBeside() ? -RESULTS_SHIFT : 0;
       this.rig.orbit(this.clock, root.position, 8.5, 1.8, 0.09, this.track, car.index);
     } else if (this.mode === 'race') {
       this.rig.follow(dt, car, root, this.track);

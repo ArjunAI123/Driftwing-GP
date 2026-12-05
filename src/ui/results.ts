@@ -50,7 +50,7 @@ export class ResultsScreen {
 
   constructor(parent: HTMLElement, actions: ResultActions) {
     this.actions = actions;
-    this.root = el('div', 'overlay hidden');
+    this.root = el('div', 'overlay results hidden');
     this.sheet = el('div', 'sheet');
     this.root.append(this.sheet);
     parent.append(this.root);

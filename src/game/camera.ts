@@ -47,7 +47,7 @@ export class CameraRig {
   }
 
   /** filmOffset slides the image sideways without turning the camera. */
-  private applyShift() {
+  applyShift() {
     const cam = this.camera;
     const want = this.shift ? this.shift * cam.getFilmWidth() * cam.aspect * 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) : 0;
     if (Math.abs(cam.filmOffset - want) > 1e-4) {
@@ -162,9 +162,15 @@ export class CameraRig {
     const a = t * speed + 2.4;
     const cam = this.camera;
     let y = focus.y + height + Math.sin(t * 0.21) * 0.35;
-    const x = focus.x + Math.sin(a) * radius;
-    const z = focus.z + Math.cos(a) * radius;
-    if (track) y = Math.max(y, track.terrainHeight(x, z, hint) + 0.7);
+    let x = focus.x + Math.sin(a) * radius;
+    let z = focus.z + Math.cos(a) * radius;
+    if (track) {
+      // swung round the road's direction rather than the world's, and pulled in so it stays inside
+      // the walls: a car stopped by a parapet or a quay wall never has it across the picture
+      aroundCar(track, hint, focus, a, radius, ORBIT_AT);
+      x = ORBIT_AT.x; z = ORBIT_AT.z;
+      y = Math.max(y, track.terrainHeight(x, z, hint) + 0.7);
+    }
     cam.position.set(x, y, z);
     cam.lookAt(focus.x, focus.y + 0.75, focus.z);
     this.fovNow = 42;
@@ -188,6 +194,8 @@ export class CameraRig {
     this.applyShift();
   }
 }
+
+const ORBIT_AT = new THREE.Vector3();
 
 /** How far above the car's root the title camera aims (and the Drive swing, to match). */
 export const HERO_LOOK_UP = 0.7;

@@ -157,6 +157,12 @@ kbd { font-family: var(--cond); font-weight: 700; font-size: 0.95em; padding: 0.
 .table .dot { display: inline-block; width: .55em; height: .55em; border-radius: 50%; margin-right: .5em; vertical-align: .08em; }
 .hud-value.record { color: var(--green); }
 .sheet.pause { min-width: calc(420 * var(--u)); }
+/* on a wide screen the results sheet stands at the left, and the car stopping in its lane is
+   framed on the right (main.ts shifts the camera by the same media query) */
+@media (min-aspect-ratio: 3/2) {
+  .overlay.results { place-items: center start; padding-left: 4vw; background: linear-gradient(90deg, rgba(8, 10, 14, .55), rgba(8, 10, 14, .4) 50%, rgba(8, 10, 14, 0) 72%); }
+  .overlay.results .sheet { max-width: 56vw; }
+}
 .stats { display: flex; gap: calc(28 * var(--u)); margin-bottom: calc(22 * var(--u)); }
 .actions { display: flex; gap: calc(12 * var(--u)); flex-wrap: wrap; }
 .menu-list { display: flex; flex-direction: column; gap: calc(10 * var(--u)); align-items: stretch; min-width: calc(320 * var(--u)); }
