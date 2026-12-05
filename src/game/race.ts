@@ -180,6 +180,16 @@ export class Race {
     return this.track.closed ? this.track.length * this.laps : this.track.sAt(this.track.finishIndex) - this.track.sAt(this.track.startIndex);
   }
 
+  /** Whether a racer still has a wing gate's lip to reach before the finish: none after a
+   *  sprint's last gate, or once past a circuit's last gate on the last lap. */
+  gateAhead(r: Racer = this.player) {
+    const t = this.track;
+    return t.gates.some((g) => {
+      const d = t.forward(r.lastIndex, g.launch);
+      return d > 0 && r.progress + d * t.ds < this.totalLength;
+    });
+  }
+
   addRacer(id: string, name: string, def: CarDef, setup: CarSetup | undefined, colour: string, style: AIStyle | null, grid: number) {
     const car = new Vehicle(def, this.track, setup);
     const ai = style ? new AIDriver(car, this.track, style) : null;

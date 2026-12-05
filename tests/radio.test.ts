@@ -3,6 +3,10 @@ import { RADIO, Radio, SPEAKERS } from '../src/game/radio';
 import { EVENTS } from '../src/game/events';
 import { ROUTES } from '../src/world/routes';
 import { RIVALS } from '../src/game/roster';
+import { Track } from '../src/world/track';
+import { Race, type EventDef } from '../src/game/race';
+import { CAR_BY_ID } from '../src/car/carDefs';
+import { defaultCarSetup } from '../src/core/save';
 
 /** The groups main.ts fires (driftZone once the drift zone is built), rivals by id. */
 const PLAIN = [
@@ -76,5 +80,36 @@ describe('team radio', () => {
     const lines = Object.values(RADIO).flat();
     expect(new Set(lines.map((l) => l.id)).size).toBe(lines.length);
     for (const l of lines) expect(SPEAKERS[l.who], l.id).toBeDefined();
+  });
+});
+
+describe('the wing line', () => {
+  /** A race on `route` over `laps` laps, with the player at sample i on lap `lap` (0 is the first). */
+  function playerAt(route: string, laps: number, i: number, lap = 0) {
+    const track = new Track(ROUTES[route]());
+    const def: EventDef = {
+      id: 'wing-test', name: 'Wing test', type: track.closed ? 'circuit' : 'sprint', route, laps, sweep: { from: 12, to: 12.5 },
+      classes: ['A', 'B', 'C', 'D'], rivals: [], targets: [0, 0, 0, 0], reward: 0, blurb: '',
+    };
+    const race = new Race(def, track);
+    const p = race.addRacer('player', 'You', CAR_BY_ID.albatross, defaultCarSetup(), '#fff', null, 0);
+    p.lastIndex = i;
+    p.lap = lap;
+    p.progress = track.closed ? lap * track.length + track.sAt(i) : track.sAt(i) - track.sAt(track.startIndex);
+    return { race, gate: track.gates[track.gates.length - 1] };
+  }
+
+  it('sends the player to a gate only while one is still ahead before the finish', () => {
+    // past Halvard's Gap and Greywater's gorge the sprints have no gate left to name
+    for (const route of ['halvard', 'greywater']) {
+      const { gate } = playerAt(route, 1, 0);
+      expect(playerAt(route, 1, gate.launch - 30).race.gateAhead(), `${route}, before the lip`).toBe(true);
+      expect(playerAt(route, 1, gate.launch + 30).race.gateAhead(), `${route}, past it`).toBe(false);
+    }
+    // a circuit's gate comes round again, until the last lap
+    const { gate } = playerAt('gull', 2, 0);
+    expect(playerAt('gull', 2, gate.launch + 30, 0).race.gateAhead(), 'lap 1, past the gate').toBe(true);
+    expect(playerAt('gull', 2, gate.launch - 30, 1).race.gateAhead(), 'last lap, before it').toBe(true);
+    expect(playerAt('gull', 2, gate.launch + 30, 1).race.gateAhead(), 'last lap, past it').toBe(false);
   });
 });

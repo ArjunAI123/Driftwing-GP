@@ -769,8 +769,11 @@ class Game {
     const now = this.clock;
     switch (e.type) {
       case 'wingFull':
-        this.radio.say('wingFull', now, { cooldown: 30 });
-        this.tip('gate', 'Wing charged! Drive onto a ramp with a <b>cyan wing gate</b>, fast and straight, to glide the shortcut.', 6);
+        // the line and the tip send the player to a gate, so only while one is still ahead
+        if (race.gateAhead()) {
+          this.radio.say('wingFull', now, { cooldown: 30 });
+          this.tip('gate', 'Wing charged! Drive onto a ramp with a <b>cyan wing gate</b>, fast and straight, to glide the shortcut.', 6);
+        }
         break;
       case 'gate':
         if (!e.open && e.reason && e.reason !== 'Wing not charged') this.radio.say('gateRefused', now, { cooldown: 25 });

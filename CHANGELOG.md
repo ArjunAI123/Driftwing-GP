@@ -21,6 +21,7 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 - The three coast routes look and play exactly as before, apart from the fixes below. On Greywater, only far-off scenery and ground colour change, 570 m or more from the road, where its forest meets the mountains.
 - Fixed: a car's wings stayed out from its first glide to the finish, on every route (and in replays and ghosts). They fold away once it lands.
 - Fixed: the steel arm over every wing gate ran along the road, crossing its sign, instead of reaching from the pylon across the kicker lane. It holds the sign up now.
+- Fixed: when the wing filled after a sprint's last gate (or a circuit's, on the last lap), Tess still sent you to the next gate and the gate tip showed. Both now wait for a gate that's still ahead.
 
 **If you played before:**
 - Medals on the three retired events still count towards opening the Solmara Series (4 medals) and the Grand Prix (9), until you win a medal on the event that took their place. So no championship locks again, and no medal counts twice. A locked championship says how many of yours come from retired events: "Earn 9 medals to enter (you have 8, 1 from retired events)".

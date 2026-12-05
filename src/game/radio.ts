@@ -85,7 +85,7 @@ export const RADIO: Record<string, RadioLine[]> = {
     L('tess_halvard_zone_2', 'tess', 'Into the Flats. Hang the tail out, it all counts twice to the end of the Rim.'),
   ],
   lead_halvard: [L('tess_halvard_lead_1', 'tess', 'You are leading up the pass. The col hairpins are tight, brake early.')],
-  lostLead_halvard: [L('tess_halvard_lost_1', 'tess', 'They got you on the climb. Brake later into the next hairpin.')],
+  lostLead_halvard: [L('tess_halvard_lost_1', 'tess', 'They got you on the climb. Brake later and take it back.')],
   respawn_halvard: [L('tess_halvard_reset_1', 'tess', 'Reset. The mountain is not going anywhere.')],
   // a solo event always finishes first, so "First to the col!" belongs to the race alone
   'win_halvard-first-light': [L('tess_halvard_win_1', 'tess', 'First to the col! That is how you climb a mountain.')],
