@@ -281,7 +281,7 @@ export class Hud {
       setText(this.lap, `${Math.min(race.laps, Math.max(1, p.lap + 1))}/${race.laps}`);
     } else {
       setText(this.lapLabel, 'Route');
-      setText(this.lap, `${Math.round(race.progress01 * 100)}%`);
+      setText(this.lap, `${Math.round(race.routeShare * 100)}%`);
     }
     setText(this.time, fmtTime(p.finished ? p.finishMs : race.time * 1000));
     setText(this.best, fmtTime(race.track.closed ? Math.min(race.bestLap, this.bestMs) : this.bestMs));

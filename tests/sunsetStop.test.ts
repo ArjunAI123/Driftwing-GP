@@ -53,3 +53,23 @@ describe('Race the Sunset: the sun setting mid-route', () => {
     });
   }
 });
+
+describe('Race the Sunset: the HUD\'s route share', () => {
+  it('follows the car along the road, not the clock, and reads 100% once over the line', () => {
+    seed = 7;
+    const def = { ...base, targets: [...base.targets] as typeof base.targets };
+    def.targets[0] = base.targets[0] * 3; // the sun waits: the car reaches the end
+    const race = new Race(def, track);
+    const car = playerCar(CARS.map((c) => c.id), 'albatross', def.classes).id;
+    const player = race.addRacer('player', 'You', CAR_BY_ID[car], defaultCarSetup(), '#fff', null, 0);
+    race.autopilot = new AIDriver(player.car, track, { ...PILOT, drift: 0.6 });
+    let worst = 0;
+    for (let n = 0; n < 900 / DT && !player.finished; n++) {
+      race.step(idle);
+      if (race.state === 'racing') worst = Math.max(worst, Math.abs(race.routeShare - Math.min(1, Math.max(0, player.progress / race.totalLength))));
+    }
+    expect(player.finished, 'reached the end').toBe(true);
+    expect(worst, 'route share against the car\'s progress').toBeLessThan(1e-9);
+    expect(race.routeShare).toBe(1);
+  }, 30_000);
+});

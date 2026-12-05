@@ -186,6 +186,14 @@ export class Race {
     return this.track.closed ? this.track.length * this.laps : this.track.sAt(this.track.finishIndex) - this.track.sAt(this.track.startIndex);
   }
 
+  /** The HUD's "Route" figure on an open road: the player's own share of it, 1 once over the
+   *  line. (progress01 drives the sky, and in a sunset run it is the clock, not the road.) */
+  get routeShare() {
+    const p = this.player;
+    if (p.finished) return 1;
+    return this.def.type === 'sunset' ? clamp(p.progress / this.totalLength, 0, 1) : this.progress01;
+  }
+
   /** Whether a racer still has a wing gate's lip to reach before the finish: none after a
    *  sprint's last gate, or once past a circuit's last gate on the last lap. */
   gateAhead(r: Racer = this.player) {
