@@ -40,7 +40,7 @@ export function drawPostcard(canvas: HTMLCanvasElement, theme: string, hour: num
   const W = canvas.width, H = canvas.height;
   const g = canvas.getContext('2d')!;
   const [zen, hor] = skyColours(hour);
-  const grey = weather === 'Storm' || weather === 'Showers' ? 0.45 : weather === 'Mist' ? 0.3 : 0;
+  const grey = weather === 'Storm' || weather === 'Showers' ? 0.45 : weather === 'Mist' ? 0.3 : weather === 'Low cloud' ? 0.2 : 0;
   const z = shade(zen, [120, 126, 136], grey), hz = shade(hor, [150, 154, 160], grey);
   const horizon = H * 0.62;
   // sky
@@ -225,6 +225,15 @@ export function drawPostcard(canvas: HTMLCanvasElement, theme: string, hour: num
       g.beginPath(); g.moveTo(W * bx, H * 0.88); g.lineTo(W * (bx + 0.08), H * 0.88); g.lineTo(W * (bx + 0.065), H * 0.94); g.lineTo(W * (bx + 0.012), H * 0.94); g.fill();
       g.fillRect(W * (bx + 0.035), H * 0.8, 2, H * 0.08);
     }
+  }
+  // low cloud: one soft band across the ranges' middle, under the peaks
+  if (weather === 'Low cloud') {
+    const c = g.createLinearGradient(0, H * 0.3, 0, H * 0.7);
+    c.addColorStop(0, 'rgba(232,235,240,0)');
+    c.addColorStop(0.5, 'rgba(232,235,240,0.55)');
+    c.addColorStop(1, 'rgba(232,235,240,0)');
+    g.fillStyle = c;
+    g.fillRect(0, 0, W, H);
   }
   // mist
   if (weather === 'Mist') {
