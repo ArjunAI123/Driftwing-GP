@@ -100,6 +100,27 @@ describe('finish stop: one car', () => {
   });
 });
 
+describe('finish stop: the fastest finish in the wet', () => {
+  it('Greywater in the storm: a car crossing flat out at 79 m/s still stops on its spot, well short of the road end', () => {
+    const gw = new Track(ROUTES.greywater());
+    const line = gw.sAt(gw.finishIndex), spotS = line + gw.def.runoff!.stopAt;
+    const car = new Vehicle(CAR_BY_ID.petrel, gw);
+    car.placeOnRoad(gw.finishIndex, 1.5, 79);
+    car.wetness = 0.45;
+    const stop = new FinishStop(car, gw, { s: spotS, lane: STOP.lane }, 0.45);
+    let slip = 0;
+    for (let n = 0; n < 40 / DT; n++) {
+      car.step(stop.update(DT, [car]));
+      for (const w of car.wheels) if (w.contact) slip = Math.max(slip, w.slip);
+    }
+    expect(stop.atRest).toBe(true);
+    expect(Math.abs(alongS(gw, car) - spotS), 'stop error (m)').toBeLessThanOrEqual(1);
+    expect(gw.sAt(gw.n - 1) - alongS(gw, car), 'road left ahead (m)').toBeGreaterThanOrEqual(100);
+    expect(stop.maxBrake).toBeLessThanOrEqual(STOP.brakeMax + 1e-9);
+    expect(slip).toBeLessThanOrEqual(0.18);
+  });
+});
+
 describe('finish stop: several cars', () => {
   it('two cars crossing side by side take opposite lanes and never touch', () => {
     // both right of the centre, the player on the inside, half a metre behind

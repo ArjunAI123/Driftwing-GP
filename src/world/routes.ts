@@ -200,6 +200,12 @@ function greywater(): RouteDef {
     // the gorge comes 40 s in and only once: start half charged, so a couple of drifts on the
     // climb are enough to fly it
     startWing: 0.5,
+    // past the finish line the forest road runs on down through the pines, bending gently left
+    // (650 m; the first finisher stops 530 m past the line)
+    runoff: { stopAt: 530, legs: [
+      { len: 80, curv: -0.4, grade: -0.025 }, { len: 150, curv: -0.5, grade: -0.04 }, { len: 100, curv: -0.8, grade: -0.10 },
+      { len: 150, curv: -1.5, grade: -0.10 }, { len: 170, curv: -1.5, grade: -0.05 },
+    ] },
   };
 }
 
