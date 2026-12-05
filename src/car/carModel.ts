@@ -550,8 +550,17 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   });
   // The body's vertex colour darkens the wheel arches; use it as occlusion for reflections
   // too, or the clearcoat in the arches mirrors the bright sky as a white haze.
+  // The nose and tail caps keep one station's u right across, so the flake map runs along v
+  // alone there and its flakes smear into fine streaks. The tangent frame's shorter side
+  // (the short UV gradient over the long) is near 0 only where the map is stretched like that,
+  // so the flakes fade to the flat normal there and stay as they were on the rest of the body.
+  // The map's z fades too: left alone, a flake's z can point the normal into the body.
   paint.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(
+      'mapN.xy *= normalScale;', `float flakeFade = smoothstep(0.02, 0.1, min(length(tbn[0]), length(tbn[1])));
+      mapN.xy *= normalScale * flakeFade;
+      mapN.z = mix(1.0, mapN.z, flakeFade);`,
+    )).replace('#include <aomap_fragment>', `#include <aomap_fragment>
       #ifdef USE_COLOR
         float archOcc = vColor.r;
         reflectedLight.indirectDiffuse *= archOcc;
@@ -563,7 +572,7 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
         #endif
       #endif`);
   };
-  paint.customProgramCacheKey = () => 'dw-paint-arch-occlusion';
+  paint.customProgramCacheKey = () => 'dw-paint-arch-occlusion-flake-fade';
   const glass = new THREE.MeshPhysicalMaterial({
     color: 0x0a0e13, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.86,
     envMapIntensity: 1.8, clearcoat: 1, clearcoatRoughness: 0.02,

@@ -85,6 +85,38 @@ const lookOf = (m: THREE.Mesh, vertex: number) => {
   return (Object.keys(OLD_LOOKS) as Look[]).find((k) => oldValues(k).every((x, i) => x === got[i]));
 };
 
+/** Each triangle of a car's paint: its area, and how evenly the flake map lies on it, as the
+ *  shader's tangent frame sees it: the shorter of its two UV gradients (with the map's repeat)
+ *  over the longer. */
+function flakeStretch(v: CarVisual) {
+  const rep = v.paint.normalMap!.repeat, out: { area: number; even: number }[] = [];
+  for (const m of meshes(v)) {
+    const mats = ([] as THREE.Material[]).concat(m.material);
+    const pos = m.geometry.getAttribute('position'), uv = m.geometry.getAttribute('uv'), index = m.geometry.index;
+    const at = (k: number) => (index ? index.getX(k) : k);
+    const groups = m.geometry.groups.length ? m.geometry.groups : [{ start: 0, count: index?.count ?? pos.count, materialIndex: 0 }];
+    for (const g of groups) {
+      if (mats[g.materialIndex ?? 0] !== v.paint) continue;
+      for (let k = g.start; k < g.start + g.count; k += 3) {
+        const a = at(k), b = at(k + 1), c = at(k + 2);
+        const p = new THREE.Vector3().fromBufferAttribute(pos, a);
+        const e1 = new THREE.Vector3().fromBufferAttribute(pos, b).sub(p), e2 = new THREE.Vector3().fromBufferAttribute(pos, c).sub(p);
+        const area = e1.clone().cross(e2).length() / 2;
+        if (area < 1e-9) continue;
+        // a value's gradient in the triangle's plane, from how it changes along the two edges
+        const d11 = e1.dot(e1), d12 = e1.dot(e2), d22 = e2.dot(e2), det = d11 * d22 - d12 * d12;
+        const grad = (f: (i: number) => number) => {
+          const f1 = f(b) - f(a), f2 = f(c) - f(a);
+          return e1.clone().multiplyScalar((d22 * f1 - d12 * f2) / det).addScaledVector(e2, (d11 * f2 - d12 * f1) / det).length();
+        };
+        const gu = grad((i) => uv.getX(i) * rep.x), gv = grad((i) => uv.getY(i) * rep.y);
+        out.push({ area, even: Math.min(gu, gv) / Math.max(gu, gv) });
+      }
+    }
+  }
+  return out;
+}
+
 describe.each(CARS.map((d) => d.id))('car %s', (id) => {
   const def = CARS.find((d) => d.id === id)!;
 
@@ -144,6 +176,23 @@ describe.each(CARS.map((d) => d.id))('car %s', (id) => {
       expect(m.geometry.index).not.toBeNull();
       expect(m.geometry.groups.length).toBe(0);
     }
+    v.dispose();
+  });
+
+  it('fades its paint\'s flakes only where their map is stretched flat, across the nose and tail', () => {
+    const v = buildCar(def, defaultCarSetup());
+    const sh = { ...THREE.ShaderLib.physical, uniforms: {} };
+    v.paint.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as never);
+    expect(sh.fragmentShader).toContain('float flakeFade = smoothstep(0.02, 0.1, min(length(tbn[0]), length(tbn[1])));');
+    expect(sh.fragmentShader).toContain('mapN.xy *= normalScale * flakeFade;');
+    // toward the flat normal, z included, so a faded flake can't turn the normal into the body
+    expect(sh.fragmentShader).toContain('mapN.z = mix(1.0, mapN.z, flakeFade);');
+    expect(sh.fragmentShader).toContain('float archOcc = vColor.r;');
+    // the caps have no u across them at all; little else comes under the 0.1 the fade starts at
+    const tris = flakeStretch(v), total = tris.reduce((s, t) => s + t.area, 0);
+    const share = (below: number) => tris.filter((t) => t.even < below).reduce((s, t) => s + t.area, 0) / total;
+    expect(share(1e-3)).toBeGreaterThan(0.05);
+    expect(share(0.1) - share(1e-3)).toBeLessThan(0.01);
     v.dispose();
   });
 
