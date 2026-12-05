@@ -68,7 +68,7 @@ export const RADIO: Record<string, RadioLine[]> = {
     L('tess_halvard_climb_2', 'tess', 'The cloud is lifting off the col. Brake late, the hill helps you stop.'),
   ],
   'start_tarnside-drift': [
-    L('tess_tarnside_start_1', 'tess', 'No clock today. Every slide on the Flats counts double, so link all four bends and hold the long left above the tarn.'),
+    L('tess_tarnside_start_1', 'tess', 'No clock today. Every slide on the Flats and the Rim counts double, so link all four bends and hold the long left above the tarn.'),
   ],
   'start_halvard-first-light': [
     L('tess_halvard_dawn_1', 'tess', 'Lights on, it is still dark under the pines. Climb out of the mist and meet the sun at the col.'),
@@ -81,7 +81,7 @@ export const RADIO: Record<string, RadioLine[]> = {
   glideRough_halvard: [L('tess_halvard_rough_1', 'tess', 'Heavy landing, and the Kink is right there. Brake first, then turn.')],
   driftZone: [L('tess_zone_1', 'tess', 'Drift zone. Every slide counts double in here.')],
   driftZone_halvard: [
-    L('tess_halvard_zone_1', 'tess', 'Drift zone! Every slide on the Flats counts double.'),
+    L('tess_halvard_zone_1', 'tess', 'Drift zone! Every slide from here to the end of the Rim counts double.'),
     L('tess_halvard_zone_2', 'tess', 'Into the Flats. Hang the tail out, it all counts twice to the end of the Rim.'),
   ],
   lead_halvard: [L('tess_halvard_lead_1', 'tess', 'You are leading up the pass. The col hairpins are tight, brake early.')],

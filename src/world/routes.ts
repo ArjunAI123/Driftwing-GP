@@ -251,7 +251,7 @@ function halvard(): RouteDef {
     // the gate comes about 70 s in, after the Flats: start 40 % charged
     startWing: 0.4,
     // the Flats and the Rim: drift points count double
-    driftZones: [{ from: 272, to: 870, name: 'The Flats' }],
+    driftZones: [{ from: 272, to: 870, name: 'The Flats and the Rim' }],
   };
 }
 

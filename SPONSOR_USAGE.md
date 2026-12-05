@@ -14,7 +14,7 @@ The five scripts are written and tested with `--dry-run`, which shows what each 
 
 | Tool | Script | Files | Rough size of the job |
 |---|---|---|---|
-| ElevenLabs | `gen:voice` | 56 voice lines | about 2,650 characters of speech |
+| ElevenLabs | `gen:voice` | 56 voice lines | about 2,680 characters of speech |
 | ElevenLabs | `gen:sfx` | 7 ambience loops, 5 one-shot effects | about 200 s of sound |
 | ElevenLabs | `gen:music` | 5 instrumental tracks | about 9 minutes of music |
 | fal.ai | `gen:images` | 18 illustrations | about 11 megapixels |

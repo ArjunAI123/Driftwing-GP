@@ -43,7 +43,7 @@ Cars: original designs named after seabirds. Each suggests a class (a 90s rally 
 | Porto Lume | pastel harbour town and quays | circuit | harbour wing jump over the boats |
 | Gull Point | lighthouse headland | circuit | fast sweepers, a wing gate across the cove |
 | Greywater Pines | pine forest | sprint | storm rolls in, then clears |
-| Halvard Pass | mountain pass | sprint (hillclimb) | hairpins, a drift zone on the Flats, an uphill wing gate through the Gap |
+| Halvard Pass | mountain pass | sprint (hillclimb) | hairpins, a drift zone on the Flats and the Rim, an uphill wing gate through the Gap |
 | Meridian Neon | city stretch | circuit | night, wet streets, neon |
 
 If time runs short, cut from the bottom of this table, never the polish of the first two.

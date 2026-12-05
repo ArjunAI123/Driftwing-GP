@@ -149,7 +149,7 @@ export const EVENTS: EventDef[] = [
     // Cape Wind Drift's [5000, 10000, 17000, 27000] scaled by the drift pilot's shearwater median
     // here, with the zone (31,363 over 7 runs), over its median on Gull Point (40,148)
     targets: [4000, 8000, 13500, 21000], reward: 4500,
-    blurb: 'Every slide on the Flats counts double. Link the four bends, hold the long left above Tarnside with the afternoon sun over the ridge, then fly the Gap and land it clean.',
+    blurb: 'Every slide on the Flats and the Rim counts double. Link the four bends, hold the long left above Tarnside with the afternoon sun over the ridge, then fly the Gap and land it clean.',
   }, SERIES),
   ev({
     id: 'race-the-sunset', name: 'Race the Sunset', type: 'sunset', route: 'corniche', laps: 1,

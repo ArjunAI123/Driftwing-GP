@@ -1,6 +1,6 @@
-// Halvard Pass's drift zone, the Flats (272–870 m): drift points scored there count exactly
-// DRIFT_ZONE_MULT times over, in the same chunks as without the zone, with the same meter, and the
-// zone is announced once on the way in and once on the way out (DESIGN.md 1.5, 2.5 and 5.6).
+// Halvard Pass's drift zone, the Flats and the Rim (272–870 m): drift points scored there count
+// exactly DRIFT_ZONE_MULT times over, in the same chunks as without the zone, with the same meter,
+// and the zone is announced once on the way in and once on the way out (DESIGN.md 1.5, 2.5 and 5.6).
 
 import { describe, it, expect, vi } from 'vitest';
 import { Track } from '../src/world/track';
@@ -132,7 +132,7 @@ function expectZoneDoubles(zoned: Step[], plain: Step[]) {
 
 describe('where the drift zone is', () => {
   it('zoneAt is 0 on 272–870 m of Halvard Pass and -1 everywhere else', () => {
-    expect(halvard.zones).toEqual([{ from: FROM, to: TO, name: 'The Flats' }]);
+    expect(halvard.zones).toEqual([{ from: FROM, to: TO, name: 'The Flats and the Rim' }]);
     expect(halvard.zoneAt.length).toBe(halvard.n);
     const wrong: number[] = [];
     for (let i = 0; i < halvard.n; i++) {
@@ -215,8 +215,8 @@ describe('scripted drifts', () => {
   it('is announced once on the way in and once on the way out', () => {
     const run = scripted(halvard, 250, 900, () => 0);
     expect(zoneEvents(run.steps).map(({ on, name, s }) => ({ on, name, s }))).toEqual([
-      { on: true, name: 'The Flats', s: FROM },
-      { on: false, name: 'The Flats', s: TO + halvard.ds },
+      { on: true, name: 'The Flats and the Rim', s: FROM },
+      { on: false, name: 'The Flats and the Rim', s: TO + halvard.ds },
     ]);
   });
 });
@@ -235,7 +235,7 @@ describe('the pilot through the Flats', () => {
 
   it('hears of the zone once on the way in and once on the way out, and never without one', () => {
     expect(zoneEvents(zoned.steps).map(({ on, name }) => ({ on, name }))).toEqual([
-      { on: true, name: 'The Flats' }, { on: false, name: 'The Flats' },
+      { on: true, name: 'The Flats and the Rim' }, { on: false, name: 'The Flats and the Rim' },
     ]);
     expect(zoneEvents(plain.steps)).toEqual([]);
   });
