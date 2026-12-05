@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { ROUTES } from '../src/world/routes';
 import { Track, type RouteDef, type RunoffDef } from '../src/world/track';
+import { Vehicle, DT } from '../src/car/physics';
+import { CAR_BY_ID } from '../src/car/carDefs';
+import { AIDriver, PILOT } from '../src/game/ai';
 
 // The run-off: road built past an open route's old end, where finished cars stop. It must leave
 // the race exactly as it was: every sample up to the old end, the finish line, the race distance,
@@ -48,6 +51,19 @@ for (const id of ['corniche', 'greywater', 'halvard']) {
       expect(t.raceIdx(t.raceEnd + 40)).toBe(t.raceEnd);
       expect(t.raceIdx(t.finishIndex)).toBe(t.finishIndex);
       expect(t.idx(t.n + 5)).toBe(t.n - 1);
+    });
+
+    it('a racing driver near the line plans on the race\'s samples only, never the run-off\'s', () => {
+      // a copy whose run-off is poison: a driver that read any of it would steer or brake by NaN
+      const p = new Track(withDef);
+      for (const k of ['x', 'z', 'curv', 'lineOff', 'lineCurv', 'lineHeading', 'speed'] as const) p[k].fill(NaN, p.raceEnd + 1);
+      const car = new Vehicle(CAR_BY_ID.albatross, p);
+      car.placeOnRoad(p.raceEnd - 12, 0, 60);
+      const ai = new AIDriver(car, p, PILOT);
+      for (let k = 0; k < 10; k++) {
+        const inp = ai.update(DT, []);
+        expect(Number.isFinite(inp.throttle + inp.brake + inp.steer), `step ${k}`).toBe(true);
+      }
     });
 
     it('carries on smoothly from the old end, with no drift zone on it', () => {

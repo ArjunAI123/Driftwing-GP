@@ -9,6 +9,7 @@ import { EVENT_BY_ID } from '../src/game/events';
 import { RIVAL_BY_ID, rivalCar, playerCar } from '../src/game/roster';
 import { defaultCarSetup } from '../src/core/save';
 import { FinishStop, STOP, alongS } from '../src/game/finishStop';
+import { wrapAngle } from '../src/core/math';
 
 // After the finish on an open route every car drives to its own spot on the run-off and stops
 // there smoothly, in a lane, without smoke, without reversing and without touching another car.
@@ -214,5 +215,143 @@ describe('finish stop: the race before the line is unchanged', () => {
     // measured on the same seed with the road ending 30 m past the line
     const want: Record<string, number> = { mags: 110508.333, nyx: 112008.333, dario: 103608.333, celeste: 112558.333, rook: 114433.333, player: 94808.333 };
     for (const r of race.racers) expect(r.finishMs, r.id).toBeCloseTo(want[r.id], 2);
+  });
+});
+
+/** a lone car handed to a stop at `lat` and `speed` `before` m short of the line on `route`, with
+ *  its spot `past` m past the line */
+function lone(route: string, carId: string, before: number, lat: number, speed: number, past: number, lane: number) {
+  const t = route === 'corniche' ? corniche : new Track(ROUTES[route]());
+  const car = new Vehicle(CAR_BY_ID[carId], t);
+  car.placeOnRoad(t.finishIndex - Math.round(before / t.ds), lat, speed);
+  const spotS = t.sAt(t.finishIndex) + past;
+  return { t, car, spotS, stop: new FinishStop(car, t, { s: spotS, lane }, 0) };
+}
+
+describe('finish stop: a fast lane change', () => {
+  it('a car crossing at 74 m/s on the far side of its lane changes lanes without sliding', () => {
+    // (Golden Pines' fastest finishers, on Greywater's run-off: the old 90 m lane change asked for 2.3 g sideways)
+    const { t, car, stop, spotS } = lone('greywater', 'petrel', 0, 2.5, 74, 530, -STOP.lane);
+    let rear = 0, overshoot = 0, maxLat = 0;
+    for (let n = 0; n < 40 / DT; n++) {
+      car.step(stop.update(DT, [car]));
+      for (const w of car.wheels.slice(2)) if (w.contact) rear = Math.max(rear, w.slip);
+      overshoot = Math.max(overshoot, -car.lat - STOP.lane);
+      maxLat = Math.max(maxLat, Math.abs(car.lat));
+    }
+    // marks and smoke start at 0.18; a calm lane change barely loads the rear (the old 90 m one reached 0.07)
+    expect(rear, 'rear wheel slip').toBeLessThan(0.03);
+    expect(maxLat, 'widest (m)').toBeLessThanOrEqual(STOP.lane + 1);
+    expect(overshoot, 'past its lane (m)').toBeLessThanOrEqual(0.5);
+    expect(stop.atRest).toBe(true);
+    expect(Math.abs(alongS(t, car) - spotS)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('finish stop: catching a slow car', () => {
+  it('a car at 52 m/s that finds a car rolling at 20 m/s in its lane brakes early and smoothly for it', () => {
+    const lead = new Vehicle(CAR_BY_ID.albatross, corniche);
+    lead.placeOnRoad(corniche.finishIndex + Math.round(150 / corniche.ds), STOP.lane, 20);
+    const { car, stop } = lone('corniche', 'petrel', 0, STOP.lane, 52, 500, STOP.lane);
+    // the slow car rolls on at 20 m/s down its lane, then stops 200 m on
+    const slow = new FinishStop(lead, corniche, { s: sLine + 360, lane: STOP.lane }, 0);
+    const cars = [lead, car];
+    let slip = 0, gap = Infinity;
+    for (let n = 0; n < 40 / DT; n++) {
+      const li = slow.update(DT, cars);
+      const ci = stop.update(DT, cars);
+      lead.step(li);
+      car.step(ci);
+      for (const w of car.wheels) if (w.contact) slip = Math.max(slip, w.slip);
+      gap = Math.min(gap, alongS(corniche, lead) - alongS(corniche, car) - (lead.def.length + car.def.length) / 2);
+    }
+    expect(stop.maxBrake, 'brake (a lock needs more than 0.8)').toBeLessThanOrEqual(0.8);
+    expect(stop.emergencies, 'steps in an emergency stop').toBe(0);
+    expect(slip, 'wheel slip').toBeLessThan(0.18);
+    expect(gap, 'bumper gap (m)').toBeGreaterThan(STOP.standstill - 0.5);
+    expect(slow.atRest && stop.atRest).toBe(true);
+  });
+
+  it('an emergency never brakes hard enough to lock a wheel', () => {
+    expect(STOP.brakeEmergency).toBeLessThanOrEqual(0.8);
+    expect(STOP.brakeMax).toBeLessThanOrEqual(STOP.brakeEmergency);
+  });
+});
+
+describe('finish stop: spun across the line', () => {
+  for (const route of ['corniche', 'halvard']) {
+    it(`${route}: a car crossing backwards at 35 m/s stops without hitting anything and ends on its spot`, () => {
+      const t = route === 'corniche' ? corniche : new Track(ROUTES[route]());
+      const def = EVENT_BY_ID[route === 'corniche' ? 'golden-corniche' : 'halvard-hillclimb'];
+      const race = new Race({ ...def, rivals: [] }, t);
+      const p = race.addRacer('player', 'You', CAR_BY_ID.albatross, defaultCarSetup(), '#fff', null, 0);
+      p.car.placeOnRoad(t.finishIndex - 2, 0, 35);
+      p.car.heading += Math.PI;
+      p.lastIndex = p.car.index;
+      p.nextCp = t.checkpoints.length - 1;
+      race.state = 'racing';
+      race.countdown = 0;
+      let impact = 0, reverse = false;
+      for (let n = 0; n < 25 / DT; n++) {
+        race.step(idle);
+        if (!p.stop) continue;
+        impact = Math.max(impact, p.car.events.impact);
+        if (p.car.gear < 0) reverse = true;
+      }
+      expect(p.stop, 'stopping').toBeTruthy();
+      expect(impact, 'wall impact (m/s)').toBe(0);
+      expect(reverse, 'reverse gear').toBe(false);
+      expect(p.stop!.atRest).toBe(true);
+      expect(Math.abs(alongS(t, p.car) - p.stop!.spot.s), 'on its spot (m)').toBeLessThanOrEqual(1);
+      expect(Math.abs(p.car.lat - p.stop!.spot.lane)).toBeLessThanOrEqual(0.3);
+      expect(Math.abs(wrapAngle(p.car.heading - t.pointAt(p.car.index).heading)), 'facing along the road').toBeLessThan(0.2);
+    });
+  }
+});
+
+describe('finish stop: the safety net', () => {
+  it('a stopping car shoved off the road is back on its spot within 3.5 s', () => {
+    const { race, racers: [p] } = lastStretch([{ id: 'player', car: 'albatross', before: 4, lat: -3, speed: 30 }]);
+    for (let n = 0; n < 1 / DT; n++) race.step(idle);
+    expect(p.stop).toBeTruthy();
+    // a shove 12 m off the road's side
+    const i = p.car.index;
+    p.car.placeOnRoad(i, -(corniche.halfW[i] + 12), 0);
+    let back = -1;
+    for (let n = 0; n < 5 / DT && back < 0; n++) {
+      race.step(idle);
+      if (Math.abs(alongS(corniche, p.car) - p.stop!.spot.s) < 1 && Math.abs(p.car.lat - p.stop!.spot.lane) < 0.3) back = n * DT;
+    }
+    expect(back, 'seconds until it is back on its spot').toBeGreaterThan(0);
+    expect(back).toBeLessThanOrEqual(3.5);
+  });
+
+  it('a stopping car never selects reverse, even braking to rest on a downhill', () => {
+    const { race, racers: [p] } = lastStretch([{ id: 'player', car: 'albatross', before: 4, lat: 3, speed: 40 }]);
+    let reverse = 0;
+    for (let n = 0; n < 40 / DT; n++) {
+      race.step(idle);
+      if (p.car.gear < 0) reverse++;
+    }
+    expect(reverse).toBe(0);
+    expect(p.stop!.atRest).toBe(true);
+  });
+});
+
+describe('finish stop: the results camera\'s room', () => {
+  it('the player\'s spot keeps the orbit clear: rivals stop at least playerGap from it, in either lane', () => {
+    const { race, racers } = lastStretch([
+      { id: 'player', car: 'albatross', before: 4, lat: 3, speed: 45 },
+      { id: 'mags', car: 'albatross', before: 60, lat: -3, speed: 45 },
+      { id: 'nyx', car: 'albatross', before: 120, lat: 3, speed: 45 },
+    ]);
+    for (let n = 0; n < 50 / DT; n++) race.step(idle);
+    const p = racers[0];
+    expect(STOP.playerGap).toBeGreaterThanOrEqual(13);
+    for (const r of racers.slice(1)) {
+      expect(p.stop!.spot.s - r.stop!.spot.s, r.id).toBeGreaterThanOrEqual(STOP.playerGap);
+      const d = Math.hypot(r.car.x - p.car.x, r.car.z - p.car.z);
+      expect(d, `${r.id} from the player (m)`).toBeGreaterThan(8.5 + 1);
+    }
   });
 });

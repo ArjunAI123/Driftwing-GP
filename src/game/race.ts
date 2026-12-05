@@ -268,6 +268,7 @@ export class Race {
         continue;
       }
       if (r.ai) {
+        r.ai.cooling = r.finished;
         if (r.finished) { r.ai.pace = 0.7; }
         else {
           const gap = this.player.progress - r.progress; // positive: AI is behind the player
@@ -434,6 +435,7 @@ export class Race {
     if (t.closed && r === this.player && !this.coolDown) {
       const cool = new AIDriver(r.car, t, { ...PILOT, drift: 0 });
       cool.pace = 0.7;
+      cool.cooling = true;
       cool.useGates = false;
       this.coolDown = cool;
     }
@@ -471,7 +473,8 @@ export class Race {
       if (beside) lane = beside;
       else {
         const near = this.racers.some((o) => o !== r && Math.abs(alongS(t, o.car) - sCar) < 40);
-        if (!near && spotIn(-own) > spotIn(own) + 0.5) lane = -own;
+        // (a fast car keeps its side: crossing the road at speed is a long lane change)
+        if (!near && car.speed < STOP.farLaneBelow && spotIn(-own) > spotIn(own) + 0.5) lane = -own;
       }
       spot = spotIn(lane);
     }
@@ -479,14 +482,16 @@ export class Race {
     if (r.ai) this.dropGate(r);
   }
 
-  /** A stopping car shoved well off the asphalt or into the water for 3 s goes back to its spot. */
+  /** A stopping car shoved well off the asphalt or into the water, stuck (throttle on and going
+   *  nowhere) or at rest facing back along the road, for 3 s, goes back to its spot. */
   private keepOnRunoff(r: Racer, dt: number) {
     const stop = r.stop!, car = r.car, t = this.track;
-    const off = Math.abs(car.lat) > t.halfW[car.index] + 3 || car.surface === 'water';
+    const off = Math.abs(car.lat) > t.halfW[car.index] + 3 || car.surface === 'water' || stop.stuck > 0.5 || stop.restingBackwards;
     stop.lost = off ? stop.lost + dt : 0;
     if (stop.lost < 3) return;
     stop.lost = 0;
     car.placeOnRoad(Math.round(stop.spot.s / t.ds), stop.spot.lane, 0);
+    stop.placed();
     r.lastIndex = car.index;
   }
 

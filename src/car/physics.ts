@@ -83,6 +83,8 @@ export class Vehicle {
   throttle = 0;
   brake = 0;
   handbrake = false;
+  /** brake lights on whatever the brake (a car easing to a stop after the finish) */
+  lamp = false;
   ax = 0; // longitudinal accel (for load transfer)
   ay = 0;
   airborne = false;
@@ -207,6 +209,7 @@ export class Vehicle {
     for (const w of this.wheels) { w.hint = k; w.omega = speed / this.def.wheelR; }
     this.lastHeave = this.y;
     this.heaveStale = true;
+    this.lamp = false;
   }
 
   /** Something outside the car's own motion moved it (Race.collideCars pushing two cars apart). */
@@ -722,6 +725,7 @@ export class Vehicle {
     this.glideGate = this.glideGateIndex >= 0 ? this.track.gates[this.glideGateIndex] : null;
     this.lastHeave = this.y;
     this.heaveStale = true;
+    this.lamp = false;
     for (const w of this.wheels) w.hint = this.index;
   }
 }

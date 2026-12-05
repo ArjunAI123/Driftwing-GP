@@ -2,15 +2,28 @@
 
 What changed in Driftwing GP, newest first. Every entry matches commits on GitHub, so the dates show the game was made during the jam.
 
+## 5 December 2026
+
+### The finish, polished
+- **Brake lights come on as soon as you cross the line**, and stay on while the car slows to its spot, yours and the rivals'.
+- **Fast finishers change lanes calmly after the line.** The lane change now stretches out with speed (about 300 m to cross the road at 75 m/s), so cars no longer slide or leave skid marks moving over to their lane, and a fast car isn't sent across the road to the far lane at all.
+- **A fast finisher that catches a slower car brakes early and smoothly for it**, instead of stamping on the brakes at the last moment. When a car really does have to stop hard, it never locks its wheels.
+- A car that spins and crosses the line backwards now brakes to a stop and is set on its spot, instead of creeping into the barrier with full lock. A car shoved off the run-off is put back on its spot.
+- A car held back by a car beside it waits on the asphalt, never out on the verge.
+- **On the circuits, the cool-down lap gives way**: a finished car that comes up beside another eases off and moves over, instead of rubbing along it.
+- **The results screen shows your car.** On a wide screen the results sheet sits on the left and the camera frames your car on the right, so you can watch it pull up and the rivals stop behind it. The camera circling your car stays on your side of the walls and parapets.
+- **The finish replay doesn't linger on a parked car**: once the cars have stopped, the director cuts to a wide shot from above or circling the cars.
+- Tess's "P1 at sunset" line now plays only after a race that ends at sunset.
+- In Race the Sunset, the Route figure shows 100% once you've won, instead of stopping in the 80s.
+
 ## 4 December 2026
 
 ### A clean finish on the open roads
 - **The road carries on past the finish line.** On Corniche Alta the coast road no longer ends 30 m after the line: it runs on 630 m, down to the shore and round a gentle bend along the water. On Greywater Pines the forest road runs on 650 m, curving left down through the trees. On Halvard Pass the road no longer stops at the edge of the col: it carries on 260 m between stone walls, across the gully and round to the left along the mountainside, so finished cars no longer drop off the col. The race itself is exactly the same length, with the finish line in the same place, so your best times and ghosts still count.
-- **Every car slows to a stop after the line, in a lane, one behind the other.** Yours and the rivals' cars ease off, brake smoothly with their brake lights on, and pull up on the road past the finish: the winner furthest down, each later finisher behind, in two lanes, never touching. No more tyre smoke, no more rolling off the end of the road, and no more rivals reappearing on the road end again and again behind the results.
+- **Every car slows to a stop after the line, in a lane, one behind the other.** Yours and the rivals' cars ease off, brake smoothly with their brake lights on, and pull up on the road past the finish: the winner furthest down, each later finisher behind, in two lanes. No more rolling off the end of the road, and no more rivals reappearing on the road end again and again behind the results.
 - Cars that cross side by side split into the two lanes; a fast finisher that catches a slower one ahead eases off and follows it in. In Race the Sunset, when the sun sets before you reach the line, your car slows for the bends ahead and stops on the road.
-- **On the circuits your car does a gentle cool-down lap after the flag**, like the rivals, instead of braking to a stop by the wall on the racing line, where cars still racing used to run into it.
-- Fixed: after a bump, a car could be thrown hundreds of metres into the sky (seen after the finish on Halvard Pass, when a rival nudged your stopped car into the hillside). A shove now only ever moves a car sideways.
-- Fixed: rewinding just after a rival crossed the line made that rival brake for a finish it hadn't reached yet, so its time changed.
+- **On the circuits your car does an easy-paced cool-down lap after the flag**, like the rivals, instead of braking to a stop by the wall on the racing line, where cars still racing used to run into it.
+- Fixed: after a bump, a car could be thrown hundreds of metres into the sky (seen after the finish on Halvard Pass, when a rival nudged your stopped car into the hillside). A bump can no longer launch a car: the suspension ignores being shoved, and limits how hard the ground can kick a car upward.
 
 ### Halvard Pass
 - **A fifth route, up a mountain:** a 2.5 km hillclimb sprint from a forest bench at 242 m to a bare granite col at 411 m, under a snow-capped peak. It climbs 6.7% on average (12.3% at the steepest) through conifer woods, across the Flats above a small lake, Tarnside, and up the Wall, where the trees thin out among granite. Then it climbs a rock cleft, the Gap, goes round a hairpin loop (or over it, on the wing) and up two more hairpins, the last one round a granite chapel.

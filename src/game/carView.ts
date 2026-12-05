@@ -63,7 +63,7 @@ export class CarView {
     let gy = 0;
     for (const w of car.wheels) gy += w.groundY;
     this.shadow(r.position.y - gy / car.wheels.length);
-    const braking = car.brake > 0.1 || car.handbrake;
+    const braking = car.brake > 0.1 || car.handbrake || car.lamp;
     v.setLights(lights, braking);
     if (this.beam) this.beam.intensity = lights * 60;
   }

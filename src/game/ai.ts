@@ -30,6 +30,8 @@ export class AIDriver {
   private wobble = Math.random() * 100;
   /** extra speed multiplier set by the race (rubber band, difficulty, weather) */
   pace = 1;
+  /** finished, on a cool-down lap: gives way to a car alongside instead of rubbing against it */
+  cooling = false;
   respawnRequest = false;
   /** test pilot only: drive through open wing gates */
   useGates = false;
@@ -207,6 +209,13 @@ export class AIDriver {
           if (this.style.aggression > 0.3) this.laneTarget = r > 0 ? -3.2 : 3.2;
           else vt = Math.min(vt, o.speed + 1);
         }
+      }
+      // a cool-down lap: a car alongside (or about to be) gets the room, and when it is level or
+      // ahead, the lead as well
+      if (this.cooling && Math.abs(f) < (car.def.length + o.def.length) / 2 + 3 && Math.abs(r) < (car.def.width + o.def.width) / 2 + 1.5) {
+        this.laneTarget = r > 0 ? -3.2 : 3.2;
+        // (never below a walking pace: asked to stop, the brake would put it in reverse)
+        if (f > -1) vt = Math.min(vt, Math.max(4, o.speed - 2));
       }
     }
     this.laneOffset += (this.laneTarget - this.laneOffset) * Math.min(1, dt * 0.9);

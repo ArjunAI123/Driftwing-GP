@@ -26,7 +26,7 @@ export const FLAG = {
 /** What the tape needs from a car (the physics Vehicle has all of it). */
 export interface TapeCar {
   x: number; y: number; z: number; heading: number; pitch: number; roll: number; steer: number;
-  wingDeploy: number; speed: number; rpm: number; throttle: number; brake: number; handbrake: boolean;
+  wingDeploy: number; speed: number; rpm: number; throttle: number; brake: number; handbrake: boolean; lamp?: boolean;
   boost: number; glideGate: unknown; drifting: boolean; airborne: boolean; surface: string; index: number;
   /** metres right of the road's centre line (which wall a scrape is on) */
   lat: number;
@@ -138,7 +138,7 @@ export class ReplayTape {
       arr[o + C.SLIP_R] = slipR;
       arr[o + C.SCRAPE] = c.events.scrape * (c.lat < 0 ? -1 : 1);
       arr[o + C.FLAGS] =
-        (c.brake > 0.1 || c.handbrake ? FLAG.BRAKE : 0) | (c.boost > 0 ? FLAG.BOOST : 0) | (c.glideGate ? FLAG.GLIDE : 0) |
+        (c.brake > 0.1 || c.handbrake || c.lamp ? FLAG.BRAKE : 0) | (c.boost > 0 ? FLAG.BOOST : 0) | (c.glideGate ? FLAG.GLIDE : 0) |
         (c.drifting ? FLAG.DRIFT : 0) | (c.airborne ? FLAG.AIR : 0) | (c.surface === 'grass' || c.surface === 'gravel' ? FLAG.OFFROAD : 0) |
         (w.some((wh) => wh.contact) ? FLAG.CONTACT : 0) | (r.finished ? FLAG.FINISHED : 0);
       for (let q = 0; q < 4; q++) arr[o + C.C0 + q] = w[q]?.compress ?? 0;
