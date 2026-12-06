@@ -72,6 +72,9 @@ export interface RunoffLeg {
   grade?: number;
 }
 
+/** level ground carried on past a run-off's end (m), before it meets the land (Track.terrainHeight) */
+export const RUNOFF_APRON = 6;
+
 /**
  * Road built past an open route's old end, so finished cars have somewhere to stop. The race never
  * reaches it: the finish line, the race distance and every sample up to the old end are unchanged,
@@ -825,6 +828,13 @@ export class Track {
     if (idx < 0) return nat;
     const p = this.project(x, z, idx);
     const dist = Math.abs(p.lat);
+    const e = this.n - 1;
+    if (idx >= e - 1 && this.raceEnd < e) {
+      // past the run-off's end the ground carries on level for a few metres, then meets the land
+      // the way the road's own sides do, so the asphalt never ends on a raw edge over a drop
+      const past = (x - this.x[e]) * this.tx[e] + (z - this.z[e]) * this.tz[e];
+      if (past > 0) return this.endApron(nat, past, (x - this.x[e]) * this.rx[e] + (z - this.z[e]) * this.rz[e]);
+    }
     const along = Math.hypot(x - lerp(this.x[p.a], this.x[p.b], p.f), z - lerp(this.z[p.a], this.z[p.b], p.f));
     if (along > Math.abs(p.lat) + 6) return nat; // beyond the end of an open route
     const edge = this.halfW[p.a] + this.shoulder + 1.2;
@@ -840,6 +850,19 @@ export class Track {
     const t = smoothstep(edge, edge + fade, dist);
     if (isBridge && nat < roadY) return nat;
     return lerp(roadY, nat, t);
+  }
+
+  /** The ground past the run-off's end, `past` metres beyond it and `lat` across: level with the
+   *  road (as under it) for RUNOFF_APRON metres, then easing to the land as a fill or a cut does. */
+  private endApron(nat: number, past: number, lat: number) {
+    const e = this.n - 1;
+    const edge = this.halfW[e] + this.shoulder + 1.2;
+    const roadY = this.y[e] - Math.tan(this.bank[e]) * clamp(lat, -edge, edge) - 0.25;
+    const dist = Math.hypot(Math.max(0, Math.abs(lat) - edge), Math.max(0, past - RUNOFF_APRON));
+    if (dist <= 0) return roadY;
+    const diff = Math.abs(nat - roadY);
+    const fade = nat < roadY ? Math.min(3 + diff * 0.3, 16) : Math.min(5 + diff * 0.9, 45);
+    return lerp(roadY, nat, smoothstep(0, fade, dist));
   }
 
   ground(x: number, z: number, hint: number, out: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 'asphalt', onRoad: true, index: 0, lat: 0 }): GroundHit {

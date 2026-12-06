@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ROUTES } from '../src/world/routes';
 import { Track, type RouteDef, type RunoffDef } from '../src/world/track';
+import { naturalHeight } from '../src/world/region';
 import { Vehicle, DT } from '../src/car/physics';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { AIDriver, PILOT } from '../src/game/ai';
@@ -72,6 +73,20 @@ for (const id of ['corniche', 'greywater', 'halvard']) {
         expect(Math.abs(t.y[i + 1] - t.y[i]), `rise at ${i}`).toBeLessThan(0.25);
         expect(t.zoneAt[i + 1]).toBe(-1);
       }
+    });
+
+    it('the ground past the asphalt carries on level with the road, then meets the land', () => {
+      const e = t.n - 1;
+      const at = (past: number, lat = 0) => {
+        const x = t.x[e] + t.tx[e] * past + t.rx[e] * lat, z = t.z[e] + t.tz[e] * past + t.rz[e] * lat;
+        return { h: t.terrainHeight(x, z), nat: naturalHeight(x, z) };
+      };
+      for (const past of [1, 4, 6.5]) for (const lat of [-5, 0, 5]) expect(Math.abs(at(past, lat).h - (t.y[e] - 0.25)), `${past} m past, ${lat} across`).toBeLessThan(0.3);
+      // and far enough on, it is the land again
+      const far = at(60);
+      expect(far.h).toBeCloseTo(far.nat, 3);
+      // never a cliff: from the apron to the land, no step of more than 2 m in a metre
+      for (const lat of [-4, 0, 4]) for (let p = 6; p < 40; p += 1) expect(Math.abs(at(p + 1, lat).h - at(p, lat).h)).toBeLessThan(2);
     });
   });
 }
