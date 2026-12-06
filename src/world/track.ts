@@ -74,6 +74,8 @@ export interface RunoffLeg {
 
 /** level ground carried on past a run-off's end (m), before it meets the land (Track.terrainHeight) */
 export const RUNOFF_APRON = 6;
+/** the corner radius of that level apron (m) */
+export const RUNOFF_APRON_ROUND = 3.5;
 
 /**
  * Road built past an open route's old end, so finished cars have somewhere to stop. The race never
@@ -858,10 +860,16 @@ export class Track {
     const e = this.n - 1;
     const edge = this.halfW[e] + this.shoulder + 1.2;
     const roadY = this.y[e] - Math.tan(this.bank[e]) * clamp(lat, -edge, edge) - 0.25;
-    const dist = Math.hypot(Math.max(0, Math.abs(lat) - edge), Math.max(0, past - RUNOFF_APRON));
+    // the level apron's outline is a rectangle with rounded corners, so it never ends as a square plinth
+    const round = RUNOFF_APRON_ROUND;
+    const side = Math.max(0, Math.abs(lat) - edge + round), ahead = Math.max(0, past - RUNOFF_APRON + round);
+    const dist = Math.hypot(side, ahead) - round;
     if (dist <= 0) return roadY;
     const diff = Math.abs(nat - roadY);
-    const fade = nat < roadY ? Math.min(3 + diff * 0.3, 16) : Math.min(5 + diff * 0.9, 45);
+    // ahead of the end, an embankment of about 1:1.5 down to the land; beside it the road's own
+    // sides, which fall steeper (keeping the cliffs on cliff roads); round the corners, between the two
+    const fill = lerp(Math.min(3 + diff * 0.3, 16), Math.min(4 + diff * 2.3, 50), smoothstep(0, 1, ahead / (side + ahead)));
+    const fade = nat < roadY ? fill : Math.min(5 + diff * 0.9, 45);
     return lerp(roadY, nat, smoothstep(0, fade, dist));
   }
 

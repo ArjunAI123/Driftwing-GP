@@ -87,6 +87,12 @@ for (const id of ['corniche', 'greywater', 'halvard']) {
       expect(far.h).toBeCloseTo(far.nat, 3);
       // never a cliff: from the apron to the land, no step of more than 2 m in a metre
       for (const lat of [-4, 0, 4]) for (let p = 6; p < 40; p += 1) expect(Math.abs(at(p + 1, lat).h - at(p, lat).h)).toBeLessThan(2);
+      // where it falls away it is a built bank, about 1:1.5, not a square plinth over a drop
+      const road = t.y[e] - 0.25;
+      for (const lat of [-4, 0, 4]) for (let p = 6; p < 40; p += 0.5) {
+        const a = at(p, lat).h, b = at(p + 0.5, lat).h;
+        if (a < road && b < road) expect(Math.abs(b - a) / 0.5, `${p} m past, ${lat} across`).toBeLessThan(0.72);
+      }
     });
   });
 }
