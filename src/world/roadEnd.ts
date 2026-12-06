@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Track, Theme } from './track';
 import { canvasTexture } from '../render/textures';
 import type { GantryBand } from './gantry';
+import { worldUniforms } from './terrainMesh';
 
 const FONT = "'Barlow Condensed', 'Arial Narrow', Impact, sans-serif";
 
@@ -84,15 +85,22 @@ const SIGN: Rect = [0, 0, 512, 256];
 /** the sign's face in UV space, [u0, v0, u1, v1]: how a test finds which way it faces */
 export const SIGN_UV = [SIGN[0] / ATLAS, 1 - SIGN[3] / ATLAS, SIGN[2] / ATLAS, 1 - SIGN[1] / ATLAS] as const;
 const STRIPES: Rect = [0, 256, 512, 320];
+/** the stripe band's right-hand edge in UV space: no face mapped to it may run past this */
+export const STRIPES_U1 = STRIPES[2] / ATLAS;
 /** the stripe band holds this many metres of board */
 const STRIPE_M = 4;
 const sw = (col: number, row: number): Rect => [col * 64 + 24, 320 + row * 64 + 24, col * 64 + 40, 320 + row * 64 + 40];
 const ORANGE = sw(0, 0), WHITE = sw(1, 0), STEEL = sw(2, 0), RUBBER = sw(3, 0), CONCRETE = sw(4, 0), BARK = sw(5, 0), LOGEND = sw(6, 0), GRAVEL = sw(7, 0);
-const LAMP = sw(0, 1), SIGNBACK = sw(1, 1), RED = sw(2, 1), EARTH = sw(3, 1);
+const LAMP = sw(0, 1), SIGNBACK = sw(1, 1), RED = sw(2, 1), EARTH = sw(3, 1), ASPHALT = sw(4, 1);
+/** the lamps' whole 64 px cell in UV space, [u0, v0, u1, v1]: the shader makes only these blink and glow */
+export const LAMP_CELL_UV = [0, 1 - 448 / ATLAS, 64 / ATLAS, 1 - 384 / ATLAS] as const;
+// [rect, colour, emissive]: the emissive is what shows after dark (scaled by the world's lights, see
+// nightGlow): the boards, the cones' bands and the discs are retroreflective, so they catch the light
 const SWATCH: [Rect, string, string][] = [
-  [ORANGE, '#f0641e', '#000000'], [WHITE, '#eeeeea', '#2a2a28'], [STEEL, '#8d939b', '#000000'], [RUBBER, '#1a1b1e', '#000000'],
+  [ORANGE, '#f0641e', '#4a1a08'], [WHITE, '#eeeeea', '#6a6a66'], [STEEL, '#8d939b', '#000000'], [RUBBER, '#1a1b1e', '#000000'],
   [CONCRETE, '#b9b5ac', '#000000'], [BARK, '#5a4330', '#000000'], [LOGEND, '#c7a172', '#000000'], [GRAVEL, '#8a8274', '#000000'],
-  [LAMP, '#ffb020', '#ffb020'], [SIGNBACK, '#5d636b', '#000000'], [RED, '#c4231b', '#1a0302'], [EARTH, '#5b4a3a', '#000000'],
+  [LAMP, '#ffb020', '#ffb020'], [SIGNBACK, '#5d636b', '#000000'], [RED, '#c4231b', '#5a0c08'], [EARTH, '#7a6248', '#000000'],
+  [ASPHALT, '#33322f', '#000000'],
 ];
 
 /** The ROAD CLOSED sign, in the gantries' style: ink, chequered edges, amber rules, cream type. */
@@ -148,8 +156,8 @@ function drawAtlas(g: CanvasRenderingContext2D, emissive: boolean) {
   g.fillStyle = '#000000';
   g.fillRect(0, 0, ATLAS, ATLAS);
   drawSign(g, SIGN, emissive ? 0.7 : 0);
-  // the boards' white is retroreflective: it shows faintly in the dark
-  drawStripes(g, STRIPES, emissive ? '#2a2a28' : '#eeeeea', emissive ? '#000000' : '#c4231b');
+  // the boards are retroreflective: after dark their bands still read, white and red
+  drawStripes(g, STRIPES, emissive ? '#8a8a84' : '#eeeeea', emissive ? '#5a0c08' : '#c4231b');
   for (const [[a, b, c, d], col, em] of SWATCH) {
     g.fillStyle = emissive ? em : col;
     // swatches fill their whole 64 px cell, so mipmaps never bleed into their centres
@@ -187,6 +195,26 @@ function cylinder(rTop: number, rBottom: number, h: number, r: Rect, segs = 10, 
   mapUV(g, r, 1, 0, side);
   mapUV(g, caps, 1, side);
   return g;
+}
+
+/** After dark (the world's lights, 0 by day and 1 at night) the retroreflective parts and the sign
+ *  show; by day they hardly glow at all. The amber lamps blink, and at night glow bright enough to
+ *  bloom. The lamps are told apart by their cell of the atlas. */
+export const NIGHT_GLOW = { day: 0.15, lampDay: 0.6, lampNight: 3.2, blinkHz: 0.9 };
+function nightGlow(material: THREE.MeshStandardMaterial) {
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.uLights = worldUniforms.uLights;
+    sh.uniforms.uTime = worldUniforms.uTime;
+    const [u0, v0, u1, v1] = LAMP_CELL_UV, f = (x: number) => x.toFixed(5);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uLights; uniform float uTime;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float dwLamp = step(${f(u0)}, vMapUv.x) * step(vMapUv.x, ${f(u1)}) * step(${f(v0)}, vMapUv.y) * step(vMapUv.y, ${f(v1)});
+  float dwBlink = 0.45 + 0.55 * step(fract(uTime * ${f(NIGHT_GLOW.blinkHz)}), 0.55);
+  float dwLampK = mix(${f(NIGHT_GLOW.lampDay)}, ${f(NIGHT_GLOW.lampNight)}, uLights) * dwBlink;
+  totalEmissiveRadiance *= mix(mix(${f(NIGHT_GLOW.day)}, 1.0, uLights), dwLampK, dwLamp);`);
+  };
+  material.customProgramCacheKey = () => 'road-end-night';
 }
 
 export interface RoadEndBuild {
@@ -269,8 +297,11 @@ export function buildRoadEnd(track: Track): RoadEndBuild | null {
       put(box(0.5, 0.12, 0.5, CONCRETE), s, postLat, 0, 0.06, 0, undefined, false);
       // the counterweight behind the hinge
       put(box(0.4, 0.32, 0.3, RUBBER), s, postLat, e * 0.3, 1.05, 0, undefined, false);
-      const boomL = reach - 0.85;
-      put(box(boomL, 0.13, 0.13, WHITE, STRIPES, boomL / STRIPE_M), s, postLat, -e * (boomL / 2 + 0.12), 1.02, 0, undefined, false);
+      // the boom, in pieces no longer than the stripe band holds, so it is striped all the way out
+      const boomL = reach - 0.85, pieces = Math.ceil(boomL / STRIPE_M), pieceL = boomL / pieces;
+      for (let q = 0; q < pieces; q++) {
+        put(box(pieceL, 0.13, 0.13, WHITE, STRIPES, pieceL / STRIPE_M), s, postLat, -e * (0.12 + pieceL * (q + 0.5)), 1.02, 0, undefined, false);
+      }
       put(box(0.16, 0.2, 0.1, LAMP), s, postLat, 0, 1.36, 0.05, undefined, false);
       // a red "closed" disc on each boom
       const disc = new THREE.CircleGeometry(0.32, 20);
@@ -299,11 +330,11 @@ export function buildRoadEnd(track: Track): RoadEndBuild | null {
     put(geo, c.s, c.lat, 0, 0, 0, undefined, false);
   }
 
-  // the end of the asphalt: its edge, down to the ground
+  // the end of the asphalt: its raw edge, dark like the road and just under its surface, down to the ground
   const end = track.sAt(track.n - 1);
   const hwEnd = track.halfW[track.n - 1] + track.shoulder;
-  const lip = box(hwEnd * 2, 0.5, 0.1, GRAVEL);
-  put(lip, end - 0.05, 0, 0, -0.2, 0, undefined, false);
+  const lip = box(hwEnd * 2, 0.5, 0.1, ASPHALT);
+  put(lip, end - 0.05, 0, 0, -0.3, 0, undefined, false);
 
   // what lies past the barrier
   for (const x of plan.extras) {
@@ -325,18 +356,26 @@ export function buildRoadEnd(track: Track): RoadEndBuild | null {
         put(log, end + 3.2, -hwEnd * 0.35, 0, 0.33 + ri * 0.57, z, undefined, ri === 0);
       }));
     } else {
-      // a heap of grit or gravel by the closure, on the asphalt past it
-      // a tipped pile: a cone whose middle bulges out a little unevenly, its foot just into the road
-      const heap = new THREE.ConeGeometry(2.2, 1.05, 11, 2, true);
-      const hp = heap.getAttribute('position');
-      for (let v = 0; v < hp.count; v++) {
-        if (Math.abs(hp.getY(v)) > 0.1) continue;
-        const k = 1.22 + 0.09 * Math.sin(Math.atan2(hp.getZ(v), hp.getX(v)) * 3 + 1);
-        hp.setXYZ(v, hp.getX(v) * k, hp.getY(v) + 0.06, hp.getZ(v) * k);
+      // a heap of grit (the pass) or tipped earth (the forest) by the closure, on the asphalt past it:
+      // a cone whose middle bulges out a little unevenly, its foot just into the road
+      const heap = (r: number, h: number, phase: number) => {
+        const g = new THREE.ConeGeometry(r, h, 11, 2, true);
+        const hp = g.getAttribute('position');
+        for (let v = 0; v < hp.count; v++) {
+          if (Math.abs(hp.getY(v)) > 0.1) continue;
+          const k = 1.22 + 0.09 * Math.sin(Math.atan2(hp.getZ(v), hp.getX(v)) * 3 + phase);
+          hp.setXYZ(v, hp.getX(v) * k, hp.getY(v) + 0.06 * h, hp.getZ(v) * k);
+        }
+        g.computeVertexNormals();
+        mapUV(g, plan.style === 'gate' ? GRAVEL : EARTH);
+        return g;
+      };
+      if (plan.style === 'gate') put(heap(2.2, 1.05, 1), s + 5.2, -reach * 0.45, 0, 0.47, 0);
+      else {
+        // a taller main heap and a smaller lump tipped beside it
+        put(heap(1.6, 1.5, 1), s + 5.2, reach * 0.4, 0, 0.7, 0);
+        put(heap(1.0, 0.85, 2.6), s + 6.4, reach * 0.4 - 2.0, 0, 0.39, 0);
       }
-      heap.computeVertexNormals();
-      mapUV(heap, plan.style === 'gate' ? GRAVEL : EARTH);
-      put(heap, s + 5.2, plan.style === 'gate' ? -reach * 0.45 : reach * 0.4, 0, 0.47, 0);
     }
   }
 
@@ -345,7 +384,8 @@ export function buildRoadEnd(track: Track): RoadEndBuild | null {
   geo.computeBoundingSphere();
   const map = canvasTexture(ATLAS, ATLAS, (g) => drawAtlas(g, false));
   const emissiveMap = canvasTexture(ATLAS, ATLAS, (g) => drawAtlas(g, true));
-  const material = new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.8, roughness: 0.62, metalness: 0.05 });
+  const material = new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 1, roughness: 0.62, metalness: 0.05 });
+  nightGlow(material);
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = 'road-end';
   mesh.castShadow = true;

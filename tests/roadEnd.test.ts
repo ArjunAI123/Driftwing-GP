@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import * as THREE from 'three';
 import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
-import { closurePlan, buildRoadEnd, ROAD_END, SIGN_UV, type RoadEndBuild } from '../src/world/roadEnd';
+import { closurePlan, buildRoadEnd, ROAD_END, SIGN_UV, STRIPES_U1, LAMP_CELL_UV, type RoadEndBuild } from '../src/world/roadEnd';
 import { STOP } from '../src/game/finishStop';
 
 // The end of each open route's run-off is closed like a real road: a barrier across it facing the
@@ -96,6 +96,27 @@ for (const id of OPEN) {
         faces++;
       }
       expect(faces).toBe(2);
+    });
+
+    it('every face stays inside the atlas: the stripes run the whole length of each board and boom', () => {
+      const uv = built[id].end.mesh.geometry.getAttribute('uv');
+      for (let v = 0; v < uv.count; v++) {
+        // a u past the stripe band's edge would clamp, leaving a smeared plain bar
+        expect(uv.getX(v), `vertex ${v}`).toBeLessThanOrEqual(STRIPES_U1 + 1e-6);
+        expect(uv.getX(v)).toBeGreaterThanOrEqual(-1e-6);
+        expect(uv.getY(v)).toBeGreaterThanOrEqual(-1e-6);
+        expect(uv.getY(v)).toBeLessThanOrEqual(1 + 1e-6);
+      }
+    });
+
+    it('glows after dark: its shader follows the world\'s lights, and only the lamps blink and bloom', () => {
+      const shader = { uniforms: {} as Record<string, unknown>, fragmentShader: THREE.ShaderLib.standard.fragmentShader, vertexShader: THREE.ShaderLib.standard.vertexShader };
+      built[id].end.material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, undefined as unknown as THREE.WebGLRenderer);
+      expect(shader.uniforms.uLights).toBeDefined();
+      expect(shader.uniforms.uTime).toBeDefined();
+      expect(shader.fragmentShader).toContain('uniform float uLights');
+      expect(shader.fragmentShader).toMatch(/emissivemap_fragment>\s+float dwLamp/);
+      expect(shader.fragmentShader).toContain(`step(vMapUv.x, ${LAMP_CELL_UV[2].toFixed(5)})`);
     });
 
     it('is a single draw call', () => {
