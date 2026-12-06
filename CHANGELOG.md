@@ -4,6 +4,12 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 5 December 2026
 
+### The run-off roads end like real closed roads
+- **Each road past the finish now ends at a road-closed barrier** instead of stopping dead in mid-air. Past the parked cars you see a row of red-and-white striped boards on trestles from wall to wall (a pair of red-and-white swing gates on Halvard Pass), amber lamps that glow after dark, a black and amber ROAD CLOSED sign facing you, and a line of cones in front.
+- Behind the barrier each route shows why the road stops: concrete blocks along the end of the asphalt above the shore on Corniche Alta, a stack of logs and a heap of earth in the forest on Greywater Pines, a heap of grit and concrete blocks on Halvard Pass.
+- **The ground carries on past the asphalt**: it stays level with the road for a few metres and then slopes down to the beach or up into the bank, so the road no longer ends on a raw edge over a 6 m drop (Corniche) or against an earth wall (Greywater).
+- The barrier stands well past the furthest parked car (more than 70 m on every route), so no finished car ever reaches it, and it costs one extra draw call.
+
 ### The finish, polished
 - **Brake lights come on as soon as you cross the line**, and stay on while the car slows to its spot, yours and the rivals'.
 - **Fast finishers change lanes calmly after the line.** The lane change now stretches out with speed (about 300 m to cross the road at 75 m/s), so cars no longer slide or leave skid marks moving over to their lane, and a fast car isn't sent across the road to the far lane at all.

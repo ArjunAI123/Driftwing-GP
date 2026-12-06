@@ -8,6 +8,7 @@ import { worldNormalGLSL } from '../render/shaderChunks';
 import { canvasTexture } from '../render/textures';
 import { naturalHeight } from './region';
 import { buildGantry, setStartLights, type GantryBand, type GantryKind } from './gantry';
+import { buildRoadEnd } from './roadEnd';
 
 export interface RoadBuild {
   group: THREE.Group;
@@ -587,6 +588,19 @@ export function buildRoad(track: Track): RoadBuild {
   flagGeo.dispose();
   if (poles.length) group.add(mergedMesh(poles, pylonMat, 'checkpoint-poles'));
   if (flags.length) group.add(mergedMesh(flags, flagMat, 'checkpoint-flags'));
+
+  // the end of an open route's run-off: the road closed, with a barrier, a sign and cones
+  const roadEnd = buildRoadEnd(track);
+  if (roadEnd) {
+    group.add(roadEnd.mesh);
+    materials.push(roadEnd.material);
+    gantryTextures.push(...roadEnd.textures);
+    redraws.push(roadEnd.redraw);
+    const holder = new THREE.Object3D();
+    holder.name = 'road-end';
+    holder.userData.bands = roadEnd.bands;
+    checkpointMarkers.push(holder);
+  }
 
   // the signs are set in the game's own type: draw them again once it has loaded
   let disposed = false;
