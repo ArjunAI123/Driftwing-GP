@@ -448,7 +448,8 @@ export class Race {
     if (sCar < sLine - 4) {
       // the sun set before the line: stop on the road ahead, in the lane it is in
       lane = car.lat >= 0 ? 1 : -1;
-      spot = sCar + (car.speed * car.speed) / (2 * plan) + 20;
+      // (never past the run-off's last parking spot: the road is closed beyond it, see roadEnd.ts)
+      spot = Math.min(sCar + (car.speed * car.speed) / (2 * plan) + 20, sLine + ro.stopAt);
     } else {
       const first = sLine + ro.stopAt;
       const spotIn = (ln: number) => {

@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { ROUTES } from '../src/world/routes';
 import { Track, type RouteDef, type RunoffDef } from '../src/world/track';
+import { naturalHeight } from '../src/world/region';
 import { Vehicle, DT } from '../src/car/physics';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { AIDriver, PILOT } from '../src/game/ai';
+import { Race } from '../src/game/race';
+import { EVENTS } from '../src/game/events';
+import { defaultCarSetup } from '../src/core/save';
 
 // The run-off: road built past an open route's old end, where finished cars stop. It must leave
 // the race exactly as it was: every sample up to the old end, the finish line, the race distance,
@@ -73,6 +77,26 @@ for (const id of ['corniche', 'greywater', 'halvard']) {
         expect(t.zoneAt[i + 1]).toBe(-1);
       }
     });
+
+    it('the ground past the asphalt carries on level with the road, then meets the land', () => {
+      const e = t.n - 1;
+      const at = (past: number, lat = 0) => {
+        const x = t.x[e] + t.tx[e] * past + t.rx[e] * lat, z = t.z[e] + t.tz[e] * past + t.rz[e] * lat;
+        return { h: t.terrainHeight(x, z), nat: naturalHeight(x, z) };
+      };
+      for (const past of [1, 4, 6.5]) for (const lat of [-5, 0, 5]) expect(Math.abs(at(past, lat).h - (t.y[e] - 0.25)), `${past} m past, ${lat} across`).toBeLessThan(0.3);
+      // and far enough on, it is the land again
+      const far = at(60);
+      expect(far.h).toBeCloseTo(far.nat, 3);
+      // never a cliff: from the apron to the land, no step of more than 2 m in a metre
+      for (const lat of [-4, 0, 4]) for (let p = 6; p < 40; p += 1) expect(Math.abs(at(p + 1, lat).h - at(p, lat).h)).toBeLessThan(2);
+      // where it falls away it is a built bank, about 1:1.5, not a square plinth over a drop
+      const road = t.y[e] - 0.25;
+      for (const lat of [-4, 0, 4]) for (let p = 6; p < 40; p += 0.5) {
+        const a = at(p, lat).h, b = at(p + 0.5, lat).h;
+        if (a < road && b < road) expect(Math.abs(b - a) / 0.5, `${p} m past, ${lat} across`).toBeLessThan(0.72);
+      }
+    });
   });
 }
 
@@ -82,4 +106,21 @@ describe('closed routes have no run-off', () => {
     expect(g.raceEnd).toBe(g.n - 1);
     expect(g.raceIdx(g.n + 3)).toBe(g.idx(g.n + 3));
   });
+});
+
+describe('the sun setting just short of the line', () => {
+  for (const id of ['corniche', 'greywater', 'halvard']) {
+    it(`${id}: even a car far faster than any today is given a spot no further than the run-off's last`, () => {
+      const t = new Track(ROUTES[id]());
+      const ev = EVENTS.find((e) => e.route === id)!;
+      const race = new Race(ev, t);
+      const r = race.addRacer('player', 'You', CAR_BY_ID.skua, defaultCarSetup(), '#fff', null, 0);
+      // 5 m short of the line at 90 m/s
+      r.car.placeOnRoad(t.finishIndex - Math.round(5 / t.ds), 1.5, 90);
+      (race as unknown as { assignStop(x: typeof r): void }).assignStop(r);
+      const sLine = t.sAt(t.finishIndex);
+      expect(r.stop, 'a stop').toBeTruthy();
+      expect(r.stop!.spot.s).toBeLessThanOrEqual(sLine + t.def.runoff!.stopAt + 1e-6);
+    });
+  }
 });
