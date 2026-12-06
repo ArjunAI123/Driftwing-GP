@@ -5,6 +5,9 @@ import { naturalHeight } from '../src/world/region';
 import { Vehicle, DT } from '../src/car/physics';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { AIDriver, PILOT } from '../src/game/ai';
+import { Race } from '../src/game/race';
+import { EVENTS } from '../src/game/events';
+import { defaultCarSetup } from '../src/core/save';
 
 // The run-off: road built past an open route's old end, where finished cars stop. It must leave
 // the race exactly as it was: every sample up to the old end, the finish line, the race distance,
@@ -103,4 +106,21 @@ describe('closed routes have no run-off', () => {
     expect(g.raceEnd).toBe(g.n - 1);
     expect(g.raceIdx(g.n + 3)).toBe(g.idx(g.n + 3));
   });
+});
+
+describe('the sun setting just short of the line', () => {
+  for (const id of ['corniche', 'greywater', 'halvard']) {
+    it(`${id}: even a car far faster than any today is given a spot no further than the run-off's last`, () => {
+      const t = new Track(ROUTES[id]());
+      const ev = EVENTS.find((e) => e.route === id)!;
+      const race = new Race(ev, t);
+      const r = race.addRacer('player', 'You', CAR_BY_ID.skua, defaultCarSetup(), '#fff', null, 0);
+      // 5 m short of the line at 90 m/s
+      r.car.placeOnRoad(t.finishIndex - Math.round(5 / t.ds), 1.5, 90);
+      (race as unknown as { assignStop(x: typeof r): void }).assignStop(r);
+      const sLine = t.sAt(t.finishIndex);
+      expect(r.stop, 'a stop').toBeTruthy();
+      expect(r.stop!.spot.s).toBeLessThanOrEqual(sLine + t.def.runoff!.stopAt + 1e-6);
+    });
+  }
 });
