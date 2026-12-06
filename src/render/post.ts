@@ -41,6 +41,22 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   outputColor = vec4(pow(max(p, 0.0), vec3(2.2)), inputColor.a);
 }`;
 
+/** One pixel that comes out of the scene as NaN or infinity (a stray highlight, a bad normal) would be
+ *  spread by bloom's mipmap blur into a black square hundreds of pixels wide. Bloom's first step reads
+ *  the scene: make it read such a pixel, or a negative one, as black, so the worst it can do is
+ *  itself. Returns false if the shader didn't have the line it expects (a new postprocessing). */
+export function guardBloomInput(bloom: BloomEffect): boolean {
+  const m = bloom.luminanceMaterial;
+  const read = 'vec4 texel=texture2D(inputBuffer,vUv);';
+  if (m.fragmentShader.includes('dwBad')) return true;
+  if (!m.fragmentShader.includes(read)) return false;
+  m.fragmentShader = m.fragmentShader.replace(read, `${read}
+bool dwBad=any(isnan(texel))||any(isinf(texel))||!(abs(texel.r)+abs(texel.g)+abs(texel.b)<65000.0);
+texel=dwBad?vec4(0.0):max(texel,vec4(0.0));`);
+  m.needsUpdate = true;
+  return true;
+}
+
 class GradeEffect extends Effect {
   constructor() {
     super('GradeEffect', gradeFrag, {
@@ -162,6 +178,7 @@ export class PostFX {
       mipmapBlur: true, luminanceThreshold: 0.82, luminanceSmoothing: 0.28, intensity: 0.7, radius: 0.72,
       levels: preset.name === 'low' ? 5 : 8,
     });
+    guardBloomInput(this.bloom);
     if (preset.bloom) main.push(this.bloom);
     main.push(this.tone, this.grade, this.vignette);
     const mainPass = new EffectPass(this.camera, ...main);
