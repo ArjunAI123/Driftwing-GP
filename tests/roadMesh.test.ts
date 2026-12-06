@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import * as THREE from 'three';
 import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
-import { buildRoad, type RoadBuild } from '../src/world/roadMesh';
+import { buildRoad, RAIL_END, type RoadBuild } from '../src/world/roadMesh';
 
 // buildRoad paints a few canvas textures; a canvas that takes every call and draws nothing will do
 const paint: unknown = new Proxy({}, {
@@ -27,6 +27,44 @@ afterAll(() => {
 });
 
 describe('road mesh', () => {
+  it('ends each rail at a run-off\'s far end as a real one does: bent down to the ground, flared out', () => {
+    let checked = 0;
+    for (const [id, { track, road }] of Object.entries(roads)) {
+      if (track.closed || !track.def.runoff) continue;
+      const kind = track.barrierAt(track.n - 1);
+      if (kind !== 'guardrail' && kind !== 'wood') continue;
+      let mesh: THREE.Mesh | undefined;
+      road.group.traverse((o) => { if (o.name === 'barrier-' + kind) mesh = o as THREE.Mesh; });
+      const pos = mesh!.geometry.getAttribute('position');
+      const e = track.n - 1;
+      let top = -Infinity, near = 0;
+      for (let v = 0; v < pos.count; v++) {
+        const x = pos.getX(v), z = pos.getZ(v);
+        // within half a metre of the road's last sample, on either side
+        const along = (x - track.x[e]) * track.tx[e] + (z - track.z[e]) * track.tz[e];
+        if (Math.abs(along) > 0.5) continue;
+        const lat = Math.abs((x - track.x[e]) * track.rx[e] + (z - track.z[e]) * track.rz[e]);
+        if (lat < track.halfW[e]) continue;
+        near++;
+        top = Math.max(top, pos.getY(v) - track.y[e]);
+        expect(lat, id).toBeGreaterThan(track.wallOffset(e) + RAIL_END.flare * 0.9);
+      }
+      expect(near, id).toBeGreaterThan(0);
+      // the rail's top ends a hand's width above the road, not at full height in mid-air
+      expect(top, id).toBeLessThan(0.2);
+      checked++;
+    }
+    expect(checked).toBeGreaterThanOrEqual(2);
+    // and every other kind of wall is left whole: no corner of any wall is out of place
+    for (const [id, { road }] of Object.entries(roads)) {
+      road.group.traverse((o) => {
+        if (!o.name.startsWith('barrier-')) return;
+        const pos = (o as THREE.Mesh).geometry.getAttribute('position');
+        for (let v = 0; v < pos.count; v++) expect(Number.isFinite(pos.getX(v) + pos.getY(v) + pos.getZ(v)), `${id} ${o.name}`).toBe(true);
+      });
+    }
+  });
+
   it('hangs each wing gate\'s arm across the road, from its pylon out over the kicker lane', () => {
     for (const [id, { track, road }] of Object.entries(roads)) {
       const steel: THREE.Mesh[] = [];
