@@ -4,6 +4,10 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 ## 5 December 2026
 
+### Play it in a browser
+
+- The game now publishes itself to a public web page every time the main branch changes, after its checks and tests pass. Anyone with the link can play; nothing to install.
+
 ### The finish, polished
 - **Brake lights come on as soon as you cross the line**, and stay on while the car slows to its spot, yours and the rivals'.
 - **Fast finishers change lanes calmly after the line.** The lane change now stretches out with speed (about 300 m to cross the road at 75 m/s), so cars no longer slide or leave skid marks moving over to their lane, and a fast car isn't sent across the road to the far lane at all.
