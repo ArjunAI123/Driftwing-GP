@@ -27,7 +27,7 @@ describe('season', () => {
   });
 
   it('every championship after the prologue has at least two races to score', () => {
-    for (const c of CHAMPIONSHIPS.slice(1)) expect(raceEvents(c).length).toBeGreaterThanOrEqual(2);
+    for (const c of CHAMPIONSHIPS.filter((c) => c.id !== 'prologue')) expect(raceEvents(c).length).toBeGreaterThanOrEqual(2);
   });
 
   it('scores 25-18-15-12-10-8-6-4-2-1', () => {
@@ -83,18 +83,18 @@ describe('unlocks and the next event', () => {
   });
 
   it('Drive starts the first open event without a medal', () => {
-    expect(driveEvent(defaultProgress())).toBe('golden-corniche');
-    expect(driveEvent(withMedals(['golden-corniche']))).toBe('dawn-patrol');
-    expect(driveEvent(withMedals(['golden-corniche', 'dawn-patrol', 'lemon-grove-drift']))).toBe('halvard-hillclimb');
+    expect(driveEvent(defaultProgress())).toBe('japan-golden-gates');
+    expect(driveEvent(withMedals(['japan-golden-gates']))).toBe('japan-mirror-dawn');
+    expect(driveEvent(withMedals(['japan-golden-gates', 'japan-mirror-dawn', 'japan-plum-rain']))).toBe('japan-diamond');
   });
 
   it('Next event skips locked championships and ends at the last open event', () => {
-    const p = withMedals(['golden-corniche']);
-    expect(nextEvent('golden-corniche', p)).toBe('dawn-patrol');
-    expect(nextEvent('coast-cup-final', p)).toBe('japan-golden-gates'); // series still locked: on to Japan
+    const p = withMedals(['japan-golden-gates']);
+    expect(nextEvent('japan-golden-gates', p)).toBe('japan-mirror-dawn');
+    expect(nextEvent('japan-lanterns', p)).toBe('golden-corniche');
+    expect(nextEvent('coast-cup-final', p)).toBeNull(); // the rest still locked
     expect(nextEvent('coast-cup-final', p, true)).toBe('quayside-hot-lap');
-    expect(nextEvent('driftwing-gp', p, true)).toBe('japan-golden-gates');
-    expect(nextEvent('japan-lanterns', p, true)).toBeNull();
+    expect(nextEvent('driftwing-gp', p, true)).toBeNull();
   });
 });
 

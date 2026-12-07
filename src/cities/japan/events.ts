@@ -40,37 +40,37 @@ const ALL = ['A', 'B', 'C', 'D'];
 const GOLDEN_YAW = -0.35;
 
 /** Diamond Takane: the hour and sun yaw that put the setting sun exactly on Mount Takane's summit
- *  seen from the start line (tod.ts sunToward, solved from the lakeside start at (-528, 4, -15) to
- *  the summit at (-40, 2200, -12800)). A test checks they still agree. */
-export const DIAMOND = { hour: 18.3627, yaw: 1.7884 };
+ *  seen from the start line (tod.ts sunToward, solved from the lake circuit's start line at
+ *  (-528, 13.4, -15) to the summit at (-40, 2200, -12800)). A test checks they still agree. */
+export const DIAMOND = { hour: 18.3644, yaw: 1.7881 };
 
 export const EVENTS: EventDef[] = [
   {
     id: 'japan-golden-gates', name: 'Golden Gates', type: 'sprint', route: 'japan-gates', laps: 1,
     sweep: { from: 17.6, to: 19.5, weather: clear(0.25), sunYaw: GOLDEN_YAW, baseCloud: 0.25 },
     classes: ALL, rivals: ['mags', 'nyx', 'dario', 'celeste', 'rook'], pace: 0.9,
-    targets: [0, 0, 0, 98000], reward: 3000,
+    targets: [0, 0, 0, 72000], reward: 3000,
     blurb: 'Golden hour at Lake Kagami. Slide through the Bamboo Esses to charge your wing, climb through the Thousand Gates and fly the Koi Garden toward Mount Takane.',
   },
   {
     id: 'japan-mirror-dawn', name: 'Mirror at Dawn', type: 'circuit', route: 'japan-lake', laps: 2,
     sweep: { from: 5.2, to: 6.9, weather: LAKE_MIST, sunYaw: 0, baseCloud: 0.25 },
     classes: ALL, rivals: ['nyx', 'dario', 'celeste', 'rook', 'pia'], pace: 0.93,
-    targets: [0, 0, 0, 175000], reward: 3500,
+    targets: [0, 0, 0, 150000], reward: 3500,
     blurb: 'Two laps of the lake as the mist lifts and the mountain turns pink. The water is so still it doubles everything.',
   },
   {
     id: 'japan-plum-rain', name: 'Plum Rain', type: 'sprint', route: 'japan-gates', laps: 1,
     sweep: { from: 12.6, to: 13.8, weather: PLUM_RAIN, sunYaw: 0, baseCloud: 0.4 },
     classes: ALL, rivals: ['dario', 'celeste', 'rook', 'pia', 'mags'], pace: 0.96,
-    targets: [0, 0, 0, 101000], reward: 4500,
+    targets: [0, 0, 0, 78500], reward: 4500,
     blurb: 'Rain on the shrine hill and cloud on the mountain. It\'s clearing from the north: hang on, and Takane will be waiting at the lake.',
   },
   {
     id: 'japan-diamond', name: 'Diamond Takane', type: 'sunset', route: 'japan-lake', laps: 2,
     sweep: { from: 17.75, to: DIAMOND.hour, weather: clear(0.15), sunYaw: DIAMOND.yaw, baseCloud: 0.15 },
     classes: ALL, rivals: [],
-    targets: [196000, 183000, 174000, 167000], reward: 6000,
+    targets: [187000, 168500, 155500, 145000], reward: 6000,
     deadline: DIAMOND.hour,
     blurb: 'Tonight the sun sets straight into Takane\'s crater. Finish two laps before it touches the summit.',
   },
@@ -78,7 +78,7 @@ export const EVENTS: EventDef[] = [
     id: 'japan-lanterns', name: 'Thousand Lanterns', type: 'circuit', route: 'japan-lake', laps: 3,
     sweep: { from: 19.4, to: 22.4, weather: LANTERN_SHOWER, sunYaw: GOLDEN_YAW, baseCloud: 0.3 },
     classes: ALL, rivals: ['mags', 'nyx', 'celeste', 'dario', 'rook'], pace: 1,
-    targets: [0, 0, 0, 255000], reward: 12000,
+    targets: [0, 0, 0, 216500], reward: 12000,
     blurb: 'Three laps from dusk into a lantern-lit night, with a shower over the lake on lap two.',
   },
 ];
