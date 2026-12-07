@@ -8,6 +8,7 @@ import { worldNormalGLSL } from '../render/shaderChunks';
 import { canvasTexture } from '../render/textures';
 import { naturalHeight } from './region';
 import { buildGantry, setStartLights, type GantryBand, type GantryKind } from './gantry';
+import { buildRoadEnd } from './roadEnd';
 
 export interface RoadBuild {
   group: THREE.Group;
@@ -172,6 +173,11 @@ const PROFILES: Record<Exclude<BarrierKind, 'none'>, [number, number][]> = {
   wood: [[-0.02, 0.5], [-0.02, 0.72], [0.14, 0.72], [0.14, 0.5]],
 };
 
+/** How a guardrail or wooden rail ends at the far end of an open route's run-off: over its last
+ *  `length` metres it sinks by `drop` (its top ends about 0.1 m above the ground) and moves `flare`
+ *  metres out from the road. */
+export const RAIL_END = { length: 4, flare: 0.6, drop: { guardrail: 0.7, wood: 0.62 } };
+
 /** Snow poles on mountain walls: red and white, every 16 m along the road. */
 export const SNOW_POLE = { every: 16, height: 1.6, radius: 0.04 };
 
@@ -287,13 +293,25 @@ export function buildRoad(track: Track): RoadBuild {
       const prof = PROFILES[kind];
       const base = b.pos.length / 3;
       let along = 0;
+      // a rail that runs to the end of an open route's run-off finishes as a real one does: its last
+      // metres bend down into the ground and flare out from the road (a buried, ramped end)
+      const rail = kind === 'guardrail' || kind === 'wood';
+      const ends = rail && !track.closed && run[run.length - 1] === n - 1;
+      const bend = Math.max(2, Math.round(RAIL_END.length / track.ds));
+      const sink = (r: number) => {
+        if (!ends) return 0;
+        const t = Math.min(1, Math.max(0, (r - (run.length - 1 - bend)) / bend));
+        return t * t * (3 - 2 * t);
+      };
       run.forEach((i, r) => {
         if (r > 0) along += track.ds;
-        const off = track.wallOffset(i) * side;
+        const k = sink(r);
+        const off = (track.wallOffset(i) + RAIL_END.flare * k) * side;
         const p = track.pointAt(i, off);
+        const drop = rail ? RAIL_END.drop[kind] * k : 0;
         for (const [o, h] of prof) {
           const q = track.pointAt(i, off + o * side);
-          b!.pos.push(q.x, p.y + h, q.z);
+          b!.pos.push(q.x, p.y + h - drop, q.z);
           b!.wall.push(along, h);
         }
       });
@@ -303,11 +321,13 @@ export function buildRoad(track: Track): RoadBuild {
         if (side === 1) b.idx.push(a, a + 1, c, a + 1, c + 1, c);
         else b.idx.push(a, c, a + 1, a + 1, c, c + 1);
       }
-      if (kind === 'guardrail' || kind === 'wood') {
+      if (rail) {
         for (let r = 0; r < run.length; r += 2) {
-          const i = run[r];
-          const p = track.pointAt(i, (track.wallOffset(i) + 0.18) * side);
-          const h = kind === 'wood' ? 0.95 : 0.85;
+          const i = run[r], k = sink(r);
+          // no post in the buried end, where the rail is already down at the ground
+          if (k > 0.5) continue;
+          const p = track.pointAt(i, (track.wallOffset(i) + 0.18 + RAIL_END.flare * k) * side);
+          const h = (kind === 'wood' ? 0.95 : 0.85) - RAIL_END.drop[kind] * k;
           posts.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y + h / 2 - 0.1, p.z),
             new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.heading), new THREE.Vector3(1, h, 1)));
         }
@@ -587,6 +607,19 @@ export function buildRoad(track: Track): RoadBuild {
   flagGeo.dispose();
   if (poles.length) group.add(mergedMesh(poles, pylonMat, 'checkpoint-poles'));
   if (flags.length) group.add(mergedMesh(flags, flagMat, 'checkpoint-flags'));
+
+  // the end of an open route's run-off: the road closed, with a barrier, a sign and cones
+  const roadEnd = buildRoadEnd(track);
+  if (roadEnd) {
+    group.add(roadEnd.mesh);
+    materials.push(roadEnd.material);
+    gantryTextures.push(...roadEnd.textures);
+    redraws.push(roadEnd.redraw);
+    const holder = new THREE.Object3D();
+    holder.name = 'road-end';
+    holder.userData.bands = roadEnd.bands;
+    checkpointMarkers.push(holder);
+  }
 
   // the signs are set in the game's own type: draw them again once it has loaded
   let disposed = false;

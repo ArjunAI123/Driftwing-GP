@@ -8,6 +8,21 @@ What changed in Driftwing GP, newest first. Every entry matches commits on GitHu
 
 - The game now publishes itself to a public web page every time the main branch changes, after its checks and tests pass. Anyone with the link can play; nothing to install.
 
+### The road-closed barriers, polished
+- **The barriers show up after dark.** Their red-and-white boards and the cones' bands catch the light like real reflective boards, so at dusk and at night the closure reads in red and white instead of as a black shape, and the amber lamps blink and glow. By day they look painted, not lit.
+- **The swing gates on Halvard Pass are striped all the way out**, instead of turning into a plain white bar halfway along.
+- **Past the end of the asphalt the ground slopes down like a built bank** (about 1 in 1.5) with rounded corners, instead of a square block with a steep drop to the beach on Corniche Alta or into the valley on Halvard Pass.
+- **The guardrails and wooden rails end properly**: their last few metres bend down into the ground and away from the road, instead of stopping in mid-air.
+- The end of the asphalt is a dark, clean edge instead of a pale strip, and the heaps of earth in the forest are proper heaps, a tall one and a small one.
+- Fixed: on rare frames a large black square could cover the middle of the picture when bloom was on (seen on Low at sunset on Corniche Alta). One bad pixel now stays one pixel.
+- If the sun ever sets just before the line with a car going very fast, the car's parking spot is now never further down the road than the last normal spot, so it can never reach the barrier.
+
+### The run-off roads end like real closed roads
+- **Each road past the finish now ends at a road-closed barrier** instead of stopping dead in mid-air. Past the parked cars you see a row of red-and-white striped boards on trestles from wall to wall (a pair of red-and-white swing gates on Halvard Pass), amber lamps that glow after dark, a black and amber ROAD CLOSED sign facing you, and a line of cones in front.
+- Behind the barrier each route shows why the road stops: concrete blocks along the end of the asphalt above the shore on Corniche Alta, a stack of logs and a heap of earth in the forest on Greywater Pines, a heap of grit and concrete blocks on Halvard Pass.
+- **The ground carries on past the asphalt**: it stays level with the road for a few metres and then slopes down to the beach or up into the bank, so the road no longer ends on a raw edge over a 6 m drop (Corniche) or against an earth wall (Greywater).
+- The barrier stands well past the furthest parked car (more than 70 m on every route), so no finished car ever reaches it, and it costs one extra draw call.
+
 ### The finish, polished
 - **Brake lights come on as soon as you cross the line**, and stay on while the car slows to its spot, yours and the rivals'.
 - **Fast finishers change lanes calmly after the line.** The lane change now stretches out with speed (about 300 m to cross the road at 75 m/s), so cars no longer slide or leave skid marks moving over to their lane, and a fast car isn't sent across the road to the far lane at all.
