@@ -1,5 +1,31 @@
 # Driftwing GP: plan
 
+## Direction change (7 December 2026)
+
+Decided with the owner in an interview on 7 December. Where this section disagrees with anything below it, this section wins.
+
+- **A cinematic world tour.** The fictional Solmara Coast routes (Corniche Alta, Gull Point, Porto Lume, Greywater Pines, Halvard Pass) are replaced by up to 10 cities or islands, each with its own unique look and one unforgettable cinematic moment. Build order:
+  1. Japan: a shrine, a zen garden and a view of Mount Fuji.
+  2. Amazon rainforest: towering trees, driving through them and over rope bridges, crocodiles below, no barriers.
+  3. Rome: the Colosseum, tunnels and underpasses, hairpins at a grand piazza.
+  4. Everest: a tunnel into a cave with stalagmites.
+  5. New York in light rain.
+  6. A hilly bay city with a red suspension bridge and steep, narrow streets (no trademarked bridge name).
+  7. A Wild West gold-rush town in the desert, with tumbleweeds.
+  8. Madrid: skyscrapers, a beach and a huge football stadium (no club name or crest).
+  9. Greece: monuments such as the Parthenon.
+  10. Venice: canal-side roads with gondolas below.
+  Realistically 4 to 6 cities by the code freeze; the rest after the jam.
+- **Spectacle over realism**, but the current handling stays. Drifting fills a boost bar. Wing gates and ramps launch the wing for free; in the air the player steers and dives. Ramps are believable, plus a few glowing rings in the air.
+- **Rivals:** 5 per race. They use boost, ramps and the wing fully.
+- **Career:** only 1st place moves you on. Races 1 to 3: rivals rubber-band so a top-3 finish is guaranteed. From race 4: no rubber-banding, clearly harder but fair (no crashing out). After 3 losses on one race, offer a skippable demo of a perfect AI run.
+- **Cars** unlock by winning, each with its own strengths and weaknesses, plus paint and decals.
+- **Time trial:** always in the balanced starter car.
+- **Settings:** steering sensitivity.
+- **Sound:** engine and crowd cheers, plus voice lines from the free ElevenLabs plan (generated ahead of time; no key in the build).
+- **Prize focus:** Racing & sports.
+- **Cut:** takedowns, upgrades, ghosts outside time trial. If time runs short, cut paint and decals, then the demo run, then crowds.
+
 OpenGame Game Jam #1 entry. Solo. Started 3 December 2026, code freeze 16 December 2026, entries close 18 December 2026 at 11:59 pm PT.
 
 ## The hook (one sentence)
