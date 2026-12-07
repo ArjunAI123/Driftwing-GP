@@ -1,17 +1,17 @@
-// Where the scenery goes: stone pines, cypresses, olive trees, forest pines, scrub and
-// limestone boulders, scattered by biome. Nothing may stand within SCENERY_CLEARANCE of the
+// Where the scenery goes: the trees, shrubs and rocks of the route's city, scattered by biome
+// (the city's kit says what grows where). Nothing may stand within SCENERY_CLEARANCE of the
 // drivable corridor or of a Driftwing glide line; checkClearance() proves it, and the build
 // fails if it ever doesn't (scripts/check-world.ts).
 // Pure TS (no three.js) so the check runs in Node.
 
-import { naturalHeight, biomeAt, treeDensity, regionNoise, gorgeWater, tarnWater, type Biome } from './region';
+import { cityOf } from '../cities';
 import type { Track } from './track';
 import { propBlocks, type PropItem } from './propsLayout';
 import { hash2 } from '../core/rng';
-import { clamp, lerp, smoothstep } from '../core/math';
+import { clamp, lerp } from '../core/math';
 
-export type SceneryKind = 'pine' | 'cypress' | 'olive' | 'conifer' | 'bush' | 'rock';
-export const SCENERY_KINDS: SceneryKind[] = ['pine', 'cypress', 'olive', 'conifer', 'bush', 'rock'];
+/** A kind of tree, shrub or rock: the city's kit names them (at most six per city). */
+export type SceneryKind = string;
 
 /** Metres between any scenery footprint and the edge of the drivable corridor. */
 export const SCENERY_CLEARANCE = 4;
@@ -21,11 +21,6 @@ export const GLIDE_HALF_WIDTH = 4.6;
 
 /** Extra metres placement keeps beyond SCENERY_CLEARANCE. */
 const PLACE_MARGIN = 0.5;
-
-/** Footprint radius of each kind at scale 1 (canopy, not trunk: branches must stay clear too). */
-export const KIND_RADIUS: Record<SceneryKind, number> = {
-  pine: 4.6, cypress: 0.95, olive: 2.9, conifer: 2.3, bush: 1.3, rock: 1.6,
-};
 
 export interface SceneryItem {
   kind: SceneryKind;
@@ -190,71 +185,9 @@ export function checkClearance(track: Track, items: SceneryItem[]) {
   return { worst, violations, count: items.length };
 }
 
-/** Weighted pick of what grows here. */
-function pickKind(biome: Biome, x: number, z: number, h: number, slope: number, r: number): SceneryKind | null {
-  const trees = treeDensity(x, z);
-  const grove = regionNoise(x, z, 0.0065) * 0.5 + 0.5; // patches: olive groves, pine stands
-  const scrub = regionNoise(x + 913, z - 377, 0.021) * 0.5 + 0.5;
-  const rocky = smoothstep(0.12, 0.35, slope) + (regionNoise(x - 211, z + 97, 0.03) > 0.45 ? 0.35 : 0);
-  let wPine = 0, wCyp = 0, wOlive = 0, wCon = 0, wBush = 0, wRock = 0, wNone = 1;
-  switch (biome) {
-    case 'cliff':
-    case 'headland':
-      wPine = 0.05 + 0.5 * smoothstep(0.55, 0.85, grove) + trees * 0.4;
-      wCyp = 0.03 + 0.25 * smoothstep(0.7, 0.9, scrub);
-      wOlive = 0.25 * smoothstep(0.35, 0.6, grove) * (1 - smoothstep(0.75, 0.9, grove));
-      wBush = 0.45 + 0.6 * scrub;
-      wRock = 0.08 + rocky * 0.5;
-      wNone = 1.2;
-      break;
-    case 'harbour':
-      wOlive = 0.35 + 0.4 * grove;
-      wCyp = 0.18;
-      wPine = 0.12 + trees * 0.3;
-      wBush = 0.4 + 0.3 * scrub;
-      wRock = 0.05 + rocky * 0.3;
-      wNone = 1.4;
-      break;
-    case 'forest':
-      wCon = 0.9 * trees + 0.2;
-      wPine = 0.25 * trees;
-      wBush = 0.3;
-      wRock = 0.05 + rocky * 0.4;
-      wNone = 0.6;
-      break;
-    case 'mountain': {
-      // below the treeline the pass is wooded like the forest (conifers, no pines); where the trees thin
-      // out (treeDensity) or the ground climbs past 380-470 m it turns to rock and grass
-      const alpine = smoothstep(380, 470, h);
-      const wood = smoothstep(0, 0.5, trees) * (1 - alpine);
-      wCon = 1.4 * trees * (1 - alpine);
-      wBush = lerp(0.15, 0.3, wood);
-      wRock = lerp(0.15 + rocky * 0.6, 0.08 + rocky * 0.3, wood);
-      wNone = lerp(1.2, 0.6, wood);
-      break;
-    }
-    case 'city':
-      wCyp = 0.2; wOlive = 0.15; wBush = 0.2; wNone = 3;
-      break;
-  }
-  // steep ground: only rocks and the odd bush (mountain conifers cling on to 0.8, where colorFor
-  // turns to granite); beaches: rocks only
-  if (slope > (biome === 'mountain' ? 0.8 : 0.45)) { wPine = wCyp = wOlive = wCon = 0; wBush *= 0.3; }
-  if (h < 2.4) { wPine = wCyp = wOlive = wCon = wBush = 0; wRock *= 0.6; wNone += 1; }
-  const total = wPine + wCyp + wOlive + wCon + wBush + wRock + wNone;
-  let u = r * total;
-  if ((u -= wPine) < 0) return 'pine';
-  if ((u -= wCyp) < 0) return 'cypress';
-  if ((u -= wOlive) < 0) return 'olive';
-  if ((u -= wCon) < 0) return 'conifer';
-  if ((u -= wBush) < 0) return 'bush';
-  if ((u -= wRock) < 0) return 'rock';
-  return null;
-}
-
 /** Ground height the scenery stands on (follows the carved terrain near the road). */
 function groundAt(track: Track, x: number, z: number, roadDist: number) {
-  return roadDist < 90 ? track.terrainHeight(x, z) : naturalHeight(x, z);
+  return roadDist < 90 ? track.terrainHeight(x, z) : track.def.land.height(x, z);
 }
 
 /**
@@ -270,6 +203,8 @@ export function placeScenery(track: Track, density = 1, props: PropItem[] = []):
     minz = Math.min(minz, track.z[i]); maxz = Math.max(maxz, track.z[i]);
   }
   const seed = Math.round(track.x[0] * 7 + track.z[0] * 13) | 0;
+  const land = track.def.land, kit = cityOf(track.def.city).kit.scenery;
+  const sea = land.seaLevel ?? -Infinity;
   for (let b = 0; b < BANDS.length; b++) {
     const band = BANDS[b];
     const pad = band.to + 10;
@@ -285,23 +220,19 @@ export function placeScenery(track: Track, density = 1, props: PropItem[] = []):
       const rd = field.dist(x, z);
       if (rd < band.from || rd >= band.to) continue;
       const h = groundAt(track, x, z, rd);
-      if (h < 1.0) continue; // the sea and the coves
-      if (h < (gorgeWater(x, z) ?? tarnWater(x, z) ?? -Infinity) + 0.6) continue; // a river or a tarn
+      if (h < sea + 1.0) continue; // the sea, the lakes and the coves
+      if (h < (land.waterAt(x, z) ?? -Infinity) + 0.6) continue; // a river, a pond or a tarn
       const e = 1.6;
       const slope = Math.hypot(groundAt(track, x + e, z, rd) - h, groundAt(track, x, z + e, rd) - h) / e; // rise over run
-      const biome = biomeAt(x, z);
-      const kind = pickKind(biome, x, z, h, slope, hash2(gx * 31 + b, gz * 17 + seed));
+      const biome = land.biome(x, z);
+      const kind = kit.pick(biome, x, z, h, slope, hash2(gx * 31 + b, gz * 17 + seed));
       if (!kind) continue;
       const v = hash2(gx * 101 - b, gz * 7 + 3);
-      let scale = kind === 'bush' ? 0.65 + v * 0.8 : kind === 'rock' ? 0.45 + v * 1.4 : 0.78 + v * 0.5;
-      if (band.far && kind === 'bush') scale *= 1.3; // far scrub reads as texture, keep it chunky
+      const scale = kit.scale(kind, v, band.far);
       const stretch = 0.85 + hash2(gz * 19, gx * 23 + b) * 0.35;
-      const radius = KIND_RADIUS[kind] * scale;
-      // on steep mountain ground a flat base set at its centre's height hangs off the downhill side,
-      // so rocks and bushes there settle into the face by its slope
-      const sink = biome === 'mountain' ? slope : 0;
+      const radius = kit.radius[kind] * scale;
       const item: SceneryItem = {
-        kind, x, z, y: h - (kind === 'rock' ? (0.28 + 0.75 * sink) * scale : kind === 'bush' ? 0.25 + 0.6 * sink * scale : 0.25),
+        kind, x, z, y: h - kit.drop(kind, scale, slope, biome),
         rot: hash2(gx * 5 + 1, gz * 9 - 2) * Math.PI * 2, scale, stretch, tint: hash2(gx * 41, gz * 43 + b), radius, far: band.far,
       };
       if (props.length && propBlocks(props, x, z, radius)) continue;

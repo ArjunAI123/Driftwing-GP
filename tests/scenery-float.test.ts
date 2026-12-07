@@ -46,7 +46,7 @@ function floating(route: string) {
   };
   // the points a shape stands on: a rock's flat bottom, a bush's lowest sixth
   const base = (kind: 'rock' | 'bush') => {
-    const p = kindGeometry(kind, 0).getAttribute('position').array as Float32Array;
+    const p = kindGeometry(track.def.city, kind, 0).getAttribute('position').array as Float32Array;
     let lo = Infinity, hi = -Infinity;
     for (let i = 1; i < p.length; i += 3) { lo = Math.min(lo, p[i]); hi = Math.max(hi, p[i]); }
     const out: number[] = [];

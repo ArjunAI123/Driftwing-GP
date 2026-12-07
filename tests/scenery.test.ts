@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
-import { placeScenery, checkClearance, corridorDistance, SCENERY_CLEARANCE, KIND_RADIUS } from '../src/world/sceneryLayout';
+import { placeScenery, checkClearance, corridorDistance, SCENERY_CLEARANCE } from '../src/world/sceneryLayout';
+import { cityOf } from '../src/cities';
 import { hash2 } from '../src/core/rng';
 
 const tracks = Object.fromEntries(Object.keys(ROUTES).map((id) => [id, new Track(ROUTES[id]())]));
@@ -71,9 +72,11 @@ describe.each(Object.keys(tracks))('route %s', (id) => {
   it('reports a tree planted beside the road', () => {
     const i = Math.floor(t.n / 2);
     const lat = t.halfW[i] + t.shoulder + 2; // 2 m past the shoulder
+    const kit = cityOf(t.def.city).kit.scenery;
+    const kind = kit.kinds[0];
     const tree = {
-      kind: 'pine' as const, x: t.x[i] + t.rx[i] * lat, y: t.y[i], z: t.z[i] + t.rz[i] * lat,
-      rot: 0, scale: 1, stretch: 1, tint: 0, radius: KIND_RADIUS.pine, far: false,
+      kind, x: t.x[i] + t.rx[i] * lat, y: t.y[i], z: t.z[i] + t.rz[i] * lat,
+      rot: 0, scale: 1, stretch: 1, tint: 0, radius: kit.radius[kind], far: false,
     };
     const r = checkClearance(t, [tree]);
     expect(r.violations.length).toBe(1);

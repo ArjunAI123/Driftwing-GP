@@ -104,7 +104,7 @@ export function showsChampion(c: Championship, p: Progress): boolean {
 }
 
 /** Paid once, the first time the player tops a decided championship. */
-export const CHAMPION_BONUS: Record<string, number> = { 'coast-cup': 8000, 'solmara-series': 15000, 'grand-prix': 30000 };
+export const CHAMPION_BONUS: Record<string, number> = Object.fromEntries(CHAMPIONSHIPS.map((c) => [c.id, c.bonus]));
 
 /** A race's result replaces the stored one only when the player finished as high or higher. */
 export function keepClassification(stored: string[] | undefined, order: string[]) {

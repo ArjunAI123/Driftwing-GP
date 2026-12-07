@@ -1,0 +1,176 @@
+// What a city is made of: its land, routes, events, sky tints, water, far backdrop and the kit
+// that dresses it. Pure data and functions (no three.js), so Node scripts and tests can load every
+// city. Meshes, canvas textures and the postcard silhouette live in each city's art module
+// (src/cities/art.ts picks it).
+
+import type { BarrierKind, RouteDef, Track } from '../world/track';
+import type { EventDef } from '../game/race';
+import type { WeatherKey } from '../render/tod';
+
+/** One line Tess or a rival can say on the radio. */
+export interface RadioLine { id: string; who: string; text: string }
+
+export interface Championship {
+  id: string;
+  name: string;
+  blurb: string;
+  /** car classes allowed in its events */
+  classes: string[];
+  /** medals needed across all events to enter */
+  unlock: number;
+  events: string[];
+  /** money for winning it */
+  bonus: number;
+}
+
+/** What the ground is made of at a terrain vertex: its colour (linear RGB), vegetation and rock
+ *  0..1, and the rock's tone (0 pale, 1 grey granite, more for wet dark stone). */
+export interface GroundSample { r: number; g: number; b: number; veg: number; rock: number; tone: number }
+
+/** Standing water above the land: a pond of one or more elliptical lobes, a tarn or a river. */
+export interface WaterBody {
+  id: string;
+  kind: 'pond' | 'tarn' | 'river';
+  level: number;
+  ellipses?: { x: number; z: number; rx: number; rz: number }[];
+  /** colour (sRGB hex) and how still it is (1 = a mirror) */
+  colour: string;
+  calm: number;
+}
+
+export interface Land {
+  /** ground height before the roads carve it */
+  height(x: number, z: number): number;
+  /** a city-defined name for the kind of ground ('village', 'garden', ...) */
+  biome(x: number, z: number): string;
+  /** tree cover 0..1 */
+  trees(x: number, z: number): number;
+  /** shared smooth noise, -1..1 */
+  noise(x: number, z: number, f?: number): number;
+  /** the big water plane's height (null: a dry city) */
+  seaLevel: number | null;
+  /** standing water above the plane */
+  waters: WaterBody[];
+  /** the surface of standing water over (x, z), or null */
+  waterAt(x: number, z: number): number | null;
+  /** chunks that need the fine terrain mesh wherever they are (sheer walls) */
+  fine(x0: number, z0: number, x1: number, z1: number): boolean;
+  /** the ground at a terrain vertex. `roadDist` is metres past the road's shoulder (99 far off),
+   *  `ny` the normal's up component, `theme` the route's. */
+  ground(x: number, z: number, h: number, ny: number, roadDist: number, theme: string, out: GroundSample): void;
+}
+
+/** A tint of the shared time-of-day keys at one hour: any colour (hex) or number field of a key. */
+export interface KeyTint { h: number; [field: string]: number | string }
+
+export interface CitySky {
+  keys: KeyTint[];
+  /** scales the fog density (humid cities > 1) */
+  fogScale?: number;
+}
+
+/** The big water plane's look. */
+export interface CityWater { colour: string; wind: number; calm: number }
+
+/** A far landmark drawn behind everything at its true bearing. */
+export interface BackdropDef {
+  kind: 'volcano';
+  x: number; z: number; height: number; radius: number;
+  /** profile exponent: y = H (1 - r/R)^profile */
+  profile: number;
+  crater: number;
+  /** snow above this share of the height */
+  snowline: number;
+  /** segments around and up, per quality: Low, the rest, Ultra */
+  segments: [around: number, up: number][];
+}
+
+export interface SceneryKit {
+  /** at most 6: each kind costs draw calls per cell */
+  kinds: string[];
+  /** footprint radius at scale 1 (canopy, not trunk) */
+  radius: Record<string, number>;
+  /** kinds that cast no shadow */
+  shadowless: string[];
+  /** TV-camera blockers: rings [radius, y0, y1] at scale 1 */
+  bands: Record<string, [number, number, number][]>;
+  /** what grows here: `r` is a 0..1 pick */
+  pick(biome: string, x: number, z: number, h: number, slope: number, r: number): string | null;
+  /** an item's scale from a 0..1 variation (`far`: the far band) */
+  scale(kind: string, v: number, far: boolean): number;
+  /** how far the base sits below the ground (m) */
+  drop(kind: string, scale: number, slope: number, biome: string): number;
+}
+
+export type PropGround = 'land' | 'water' | 'shore';
+export type PropFacing = 'road' | 'sea' | 'random' | number;
+
+/** A prop a route asks for: the placer searches outward from `at` for legal ground. */
+export interface PropWant {
+  kind: string;
+  at: [number, number];
+  /** how far from `at` the search may look (m) */
+  reach: number;
+  ground: PropGround;
+  /** keep it in view: no further than this from the corridor edge (m) */
+  maxRoad?: number;
+  facing?: PropFacing;
+  /** how many to place, at least `spacing` apart */
+  count?: number;
+  spacing?: number;
+  /** largest height difference across the footprint (m) */
+  level?: number;
+}
+
+export interface Brand { picture: string; name: string; line: string; ink: string; panel: string }
+
+export interface PropKit {
+  /** footprint radius and height (m) of each kind: models and stand-ins are scaled to fit */
+  sizes: Record<string, { radius: number; height: number }>;
+  wants(track: Track): PropWant[];
+  /** trackside billboards (none in most cities) */
+  brands?: readonly Brand[];
+}
+
+export interface CityKit {
+  scenery: SceneryKit;
+  props: PropKit;
+  /** barrier colours by kind (sRGB hex): the rail or wall, and its posts or cap */
+  barriers?: Partial<Record<BarrierKind, { colour: string; cap?: string }>>;
+  /** red and white snow poles beside the road on these themes */
+  snowPoles?: string[];
+}
+
+/** The race's ambience on a route. */
+export interface CityAudio {
+  /** which ambience stream plays (by its name without the amb_ prefix) */
+  place(route: RouteDef): string;
+  /** the synthesized beds' levels: distant surf and wind in the trees */
+  beds(route: RouteDef): { coast: number; forest: number };
+}
+
+export interface CityDef {
+  id: string;
+  /** 'Japan' (tour screens) */
+  name: string;
+  /** 'Lake Kagami' (photo names, career headers) */
+  place: string;
+  /** the line under the logo on the title */
+  tagline: string;
+  land: Land;
+  routes: Record<string, () => RouteDef>;
+  routeOrder: string[];
+  events: EventDef[];
+  championships: Championship[];
+  firstEvent: string;
+  radio: Record<string, RadioLine[]>;
+  sky: CitySky;
+  water: CityWater;
+  backdrop?: BackdropDef;
+  kit: CityKit;
+  audio: CityAudio;
+  /** the credits screen's line for this place */
+  credits: [string, string][];
+}
+
+export type { WeatherKey };

@@ -46,7 +46,7 @@ export interface ClosurePlan {
   lastSpot: number;
 }
 
-const STYLE: Record<Theme, { style: ClosureStyle; extras: ClosureExtra[] }> = {
+const STYLE: Record<string, { style: ClosureStyle; extras: ClosureExtra[] }> = {
   cliff: { style: 'trestle', extras: ['blocks'] },
   headland: { style: 'trestle', extras: ['blocks'] },
   harbour: { style: 'trestle', extras: ['blocks'] },
@@ -72,7 +72,7 @@ export function closurePlan(track: Track): ClosurePlan | null {
     const hw = track.halfW[index];
     for (let d = ROAD_END.taper; d >= 8; d -= 6) cones.push({ s: s - d, lat: side * (hw - 0.45) });
   }
-  const { style, extras } = STYLE[track.def.theme];
+  const { style, extras } = track.def.closure ?? STYLE[track.def.theme] ?? { style: 'trestle', extras: ['blocks'] };
   return { index, s, style, reach, cones, extras, lastSpot: track.sAt(track.finishIndex) + ro.stopAt };
 }
 

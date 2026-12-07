@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { ROUTES } from '../src/world/routes';
 import { Track, GLIDE } from '../src/world/track';
-import { biomeAt } from '../src/world/region';
+import { biomeAt } from '../src/cities/solmara/land';
 import { Vehicle, DT } from '../src/car/physics';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { AIDriver, PILOT } from '../src/game/ai';
@@ -11,8 +11,9 @@ import { EVENT_BY_ID } from '../src/game/events';
 import { STOP, alongS } from '../src/game/finishStop';
 import { defaultCarSetup } from '../src/core/save';
 import { RIVALS } from '../src/game/roster';
-import { placeProps, PROP_SIZE } from '../src/world/propsLayout';
-import { buildProps } from '../src/world/props';
+import { placeProps } from '../src/world/propsLayout';
+import { PROP_SIZE } from '../src/cities/solmara/kit';
+import { buildProps } from '../src/cities/solmara/props';
 import { placeScenery, corridorDistance, type SceneryKind } from '../src/world/sceneryLayout';
 
 // Pins for Halvard Pass, the mountain hillclimb: the numbers its design was measured with.

@@ -1,5 +1,6 @@
 // The in-game credits (the same as CREDITS.md).
 
+import { CITIES } from '../cities';
 import { el, LOGO_SVG } from './dom';
 import { Page } from './menu';
 
@@ -17,7 +18,7 @@ const SECTIONS: Section[] = [
     title: 'Made in code',
     lines: [
       ['Cars', 'Built from cross-sections, with liveries painted at load time'],
-      ['The Solmara Coast', 'Terrain, roads, barriers, wing gates, trees and landmarks generated from the route data'],
+      ...CITIES.flatMap((c) => c.credits),
       ['Sky, sea and weather', 'Shaders written for this game'],
       ['Engines, tyres, wind and interface sounds', 'Synthesised live with Web Audio'],
     ],

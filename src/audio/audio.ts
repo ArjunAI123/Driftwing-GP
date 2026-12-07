@@ -25,7 +25,7 @@ export interface Scene {
   music: 'off' | 'title' | 'race' | 'results';
   /** sine of the sun's elevation: picks the day, dusk or night race track and the night bed */
   sun: number;
-  place: 'coast' | 'harbour' | 'forest';
+  place: string;
   rain: number;
   /** 0..1, near the start and finish */
   crowd: number;

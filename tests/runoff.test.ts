@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ROUTES } from '../src/world/routes';
 import { Track, type RouteDef, type RunoffDef } from '../src/world/track';
-import { naturalHeight } from '../src/world/region';
+import { naturalHeight } from '../src/cities/solmara/land';
 import { Vehicle, DT } from '../src/car/physics';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { AIDriver, PILOT } from '../src/game/ai';

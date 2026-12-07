@@ -10,9 +10,9 @@ import { buildRoad, type RoadBuild } from '../world/roadMesh';
 import { buildScenery, createSceneryMaterial, SCENERY_SHADOW_LAYER, type SceneryBuild } from '../world/scenery';
 import { placeScenery, type SceneryItem } from '../world/sceneryLayout';
 import { placeProps, type PropItem } from '../world/propsLayout';
-import { buildProps, type PropsBuild } from '../world/props';
-import { buildQuays, type QuaysBuild } from '../world/quays';
-import { buildRivers, type RiverBuild } from '../world/river';
+import type { PropsBuild } from '../world/meshKit';
+import { cityArt, type CityExtra } from '../cities/art';
+import type { BandLike } from './tvCams';
 import { loadAssetIndexes } from '../core/assets';
 import type { Track } from '../world/track';
 import type { QualityPreset } from '../render/quality';
@@ -31,10 +31,8 @@ export class World {
   /** landmarks and billboards: placed before the trees so the trees keep clear of them */
   props: PropItem[];
   propsBuild: PropsBuild;
-  /** harbour quay walls, paving and lamps (only on routes past a harbour) */
-  quays: QuaysBuild | null;
-  /** water at the bottom of a gorge or in a tarn (only on routes past one) */
-  river: RiverBuild | null;
+  /** the city's own pieces for this route: landmarks, arches, water, quays... */
+  extras: CityExtra[];
   atm: Atmosphere = createAtmosphere();
   fog: THREE.FogExp2;
   private glow = new THREE.Color();
@@ -59,12 +57,11 @@ export class World {
     scene.add(this.terrain.group);
     this.road = buildRoad(track);
     scene.add(this.road.group);
-    this.quays = buildQuays(track, preset.shadowMap > 0);
-    if (this.quays) scene.add(this.quays.group);
-    this.river = buildRivers(track);
-    if (this.river) scene.add(this.river.mesh);
+    const art = cityArt(track.def.city);
+    this.extras = art.extras(track, { shadows: preset.shadowMap > 0, preset, renderer });
+    for (const x of this.extras) scene.add(x.object);
     this.props = placeProps(track);
-    this.propsBuild = buildProps(this.props, preset.shadowMap > 0);
+    this.propsBuild = art.buildProps(this.props, preset.shadowMap > 0);
     scene.add(this.propsBuild.group);
     this.scenery = this.makeScenery(preset);
     // baked models and pictures arrive after the first frame; until then the drawn ones stand in
@@ -74,7 +71,7 @@ export class World {
   private makeScenery(p: QualityPreset) {
     this.sceneryDensity = p.scenery;
     this.sceneryItems = placeScenery(this.track, Math.min(1, p.scenery), this.props);
-    const s = buildScenery(this.sceneryItems, this.sceneryMaterial, p.shadowMap > 0);
+    const s = buildScenery(this.sceneryItems, this.sceneryMaterial, p.shadowMap > 0, this.track.def.city);
     this.scene.add(s.group);
     return s;
   }
@@ -90,6 +87,12 @@ export class World {
     this.sky.setShadowExtent(p.shadowExtent, Math.max(512, p.shadowMap));
     this.sky.sun.castShadow = p.shadowMap > 0;
     this.propsBuild?.setShadows(p.shadowMap > 0);
+    for (const x of this.extras ?? []) x.setShadows?.(p.shadowMap > 0);
+  }
+
+  /** Shapes replay cameras can't see through, besides the trees and props. */
+  bands(): BandLike[] {
+    return this.extras.flatMap((x) => x.bands ?? []);
   }
 
   /** Set the sky from an hour and weather. */
@@ -105,7 +108,7 @@ export class World {
     // the frame's height in pixels: a photo is drawn bigger than the screen, and shows trees bigger
     this.scenery.update(camera, this.sceneryDistance, this.sky.sun, this.renderer.getDrawingBufferSize(this.frame).y);
     this.propsBuild.update(time, a.lights);
-    this.quays?.update(a.lights);
+    for (const x of this.extras) x.update?.(time, a, camera);
     this.fog.color.copy(a.fogColor);
     this.fog.density = a.fogDensity;
     // matches the sky's horizon haze (sky.ts) so land melts into the horizon
@@ -127,8 +130,7 @@ export class World {
     this.terrain.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.terrainMaterial.dispose();
     this.road.dispose();
-    this.quays?.dispose();
-    this.river?.dispose();
+    for (const x of this.extras) x.dispose();
     this.scenery.dispose();
     this.propsBuild.dispose();
     this.sceneryMaterial.dispose();

@@ -1,11 +1,12 @@
 // Route building: spline road, banking, width, walls, ramp pads, checkpoints,
 // racing line and speed profile. Pure TS (no three.js) so it runs in Node tests.
 
-import { naturalHeight } from './region';
+import type { Land } from '../cities/types';
 import { clamp, lerp, smoothstep } from '../core/math';
 
 export type BarrierKind = 'guardrail' | 'stone' | 'concrete' | 'wood' | 'none';
-export type Theme = 'cliff' | 'harbour' | 'headland' | 'forest' | 'mountain' | 'city';
+/** A city's tag for the look of a route ('shrine', 'lake', 'cliff'...); the city's kit reads it. */
+export type Theme = string;
 
 export interface RoutePoint {
   x: number;
@@ -35,6 +36,10 @@ export interface RouteDef {
   id: string;
   name: string;
   area: string;
+  /** the city the route belongs to (src/cities) */
+  city: string;
+  /** the city's land: the ground every builder stands things on */
+  land: Land;
   theme: Theme;
   closed: boolean;
   points: RoutePoint[];
@@ -57,6 +62,8 @@ export interface RouteDef {
   driftZones?: DriftZoneDef[];
   /** open routes: road that carries on past the old end, where finished cars stop (see RunoffDef) */
   runoff?: RunoffDef;
+  /** how the run-off's far end is closed (default: by the theme, else trestles and blocks) */
+  closure?: { style: 'trestle' | 'gate'; extras: ('blocks' | 'logs' | 'heap')[] };
 }
 
 /**
@@ -211,7 +218,7 @@ export class Track {
     const def = this.def;
     const pts = def.points;
     const m = pts.length;
-    const ctrlY = pts.map((p) => p.y ?? Math.max(naturalHeight(p.x, p.z), def.minY ?? 2.5));
+    const ctrlY = pts.map((p) => p.y ?? Math.max(def.land.height(p.x, p.z), def.minY ?? 2.5));
     // dense polyline through control points
     const dense: number[] = [];
     const segs = this.closed ? m : m - 1;
@@ -362,7 +369,7 @@ export class Track {
     this.bridge = new Uint8Array(n);
     const bank = this.def.bridgeAbove ?? 7;
     for (let i = 0; i < n; i++) {
-      const nat = naturalHeight(this.x[i], this.z[i]);
+      const nat = this.def.land.height(this.x[i], this.z[i]);
       if (this.y[i] - nat > bank) this.bridge[i] = 1;
     }
     // close tiny bridge gaps so decks are continuous
@@ -735,7 +742,7 @@ export class Track {
     // Corniche the shore dips under the road's lowest height (minY) 488-502 m past the line, round
     // the first car's spot, and that stretch gets a short deck (8 samples)
     const bank = ro.bridgeAbove ?? this.def.bridgeAbove ?? 7;
-    for (let i = K + 1; i < N; i++) if (this.y[i] - naturalHeight(this.x[i], this.z[i]) > bank) this.bridge[i] = 1;
+    for (let i = K + 1; i < N; i++) if (this.y[i] - this.def.land.height(this.x[i], this.z[i]) > bank) this.bridge[i] = 1;
     for (const side of [1, -1] as const) for (let i = K; i < N - 1; i++) this.wallEdge(i, i + 1, side);
     this.hashWalls();
   }
@@ -825,7 +832,7 @@ export class Track {
 
   /** Terrain height including road carving (also used to build the terrain mesh). */
   terrainHeight(x: number, z: number, i?: number): number {
-    const nat = naturalHeight(x, z);
+    const nat = this.def.land.height(x, z);
     const idx = i ?? this.nearestGlobal(x, z);
     if (idx < 0) return nat;
     const p = this.project(x, z, idx);

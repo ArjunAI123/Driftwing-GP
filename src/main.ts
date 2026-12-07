@@ -8,6 +8,7 @@ import { SaveStore, defaultCarSetup, type CarSetup, type EventRecord, type Quali
 import { Input, PAD_LABELS, type Action, type DriveInput } from './core/input';
 import { Track } from './world/track';
 import { ROUTES } from './world/routes';
+import { cityOf } from './cities';
 import { World } from './game/world';
 import { PostFX } from './render/post';
 import { PRESETS, guessFromGpu, pickFromBenchmark, DynamicResolution, type QualityPreset } from './render/quality';
@@ -440,7 +441,7 @@ class Game {
     this.lastResult = null;
     this.halfTipShown = false;
     this.radio.reset();
-    this.radio.scope = [eventId, def.route];
+    this.radio.scope = [eventId, def.route, cityOf(def.route).id];
     this.hud.reset();
     this.world.setTime(this.hourOverride ?? race.hour, race.weather, def.sweep);
     if (this.showroom) for (const v of this.views) v.root.visible = v === this.playerView;
@@ -1035,7 +1036,8 @@ class Game {
         marks.push({ x: lo.x, z: lo.z, r: 1.4, y0: lo.y - 0.2, y1: hi.y + 0.3 });
       }
     }
-    const p = new TvPlanner(this.track, buildBlockers(this.world.sceneryItems, this.world.props, marks));
+    marks.push(...this.world.bands());
+    const p = new TvPlanner(this.track, buildBlockers(this.world.sceneryItems, this.world.props, marks, cityOf(this.track.def.city).kit.scenery.bands));
     p.prioritize(this.track.startIndex);
     return p;
   }
@@ -1514,12 +1516,10 @@ class Game {
     if (this.mode === 'replay') this.replaySound(dt);
     else if (live || still) this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, ...this.placeSound() });
     else this.audio.idle();
-    // mountain routes climb out of the forest: they keep its wind in the trees, not the surf
-    const inland = this.track.def.theme === 'forest' || this.track.def.theme === 'mountain';
     this.audio.setScene({
       music: this.mode === 'title' ? 'title' : this.mode === 'results' || (this.mode === 'photo' && this.photoFrom === 'results') ? 'results' : 'race',
       sun: this.world.atm.sunDir.y,
-      place: this.track.def.theme === 'harbour' ? 'harbour' : inland ? 'forest' : 'coast',
+      place: cityOf(this.track.def.city).audio.place(this.track.def),
       rain: this.world.atm.rain,
       crowd: this.crowdNear(),
       gliding: (this.mode === 'race' && !!race.player.car.glideGate)
@@ -1645,8 +1645,7 @@ class Game {
   /** 1 near the start or finish line, fading to 0 by 160 m: the crowd's ambience. */
   /** The synthesised beds for this route: distant surf on the coast, wind in the pines inland. */
   private placeSound() {
-    const inland = this.track.def.theme === 'forest' || this.track.def.theme === 'mountain';
-    return { coast: inland ? 0 : 0.6, forest: inland ? 1 : 0 };
+    return cityOf(this.track.def.city).audio.beds(this.track.def);
   }
 
   private crowdNear() {

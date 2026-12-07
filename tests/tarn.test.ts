@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
-import { TARNS, tarnWater, naturalHeight } from '../src/world/region';
-import { buildRivers } from '../src/world/river';
+import { TARNS, tarnWater, naturalHeight } from '../src/cities/solmara/land';
+import { buildRivers } from '../src/cities/solmara/river';
 import { placeScenery } from '../src/world/sceneryLayout';
 import { placeProps } from '../src/world/propsLayout';
 

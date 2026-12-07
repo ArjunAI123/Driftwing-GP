@@ -7,6 +7,7 @@ import { ReplayAudioCar } from '../src/game/replayAudio';
 import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
 import { placeProps } from '../src/world/propsLayout';
+import { cityOf } from '../src/cities';
 import { placeScenery } from '../src/world/sceneryLayout';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { wrapAngle } from '../src/core/math';
@@ -247,7 +248,7 @@ const ROUTE = Object.keys(ROUTES)[0];
 const track = new Track(ROUTES[ROUTE]());
 const props = placeProps(track);
 const scenery = placeScenery(track, 1, props);
-const blockers = buildBlockers(scenery, props);
+const blockers = buildBlockers(scenery, props, [], cityOf(track.def.city).kit.scenery.bands);
 const planner = new TvPlanner(track, blockers);
 planner.finish();
 

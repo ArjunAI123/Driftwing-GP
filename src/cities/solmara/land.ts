@@ -2,8 +2,9 @@
 // +x is east, +z is south (towards the sea), y is up. Sea level is y = 0.
 // Pure TS (no three.js) so world checks run in Node.
 
-import { Simplex } from '../core/rng';
-import { clamp, smoothstep, lerp } from '../core/math';
+import { Simplex } from '../../core/rng';
+import { clamp, smoothstep, lerp } from '../../core/math';
+import type { Land } from '../types';
 
 const noise = new Simplex(20261203);
 const noise2 = new Simplex(77);
@@ -275,3 +276,15 @@ export function treeDensity(x: number, z: number) {
 export function regionNoise(x: number, z: number, f = 0.01) {
   return noise2.noise(x * f, z * f);
 }
+
+/** The coast as a city's land (see src/cities/types.ts). Its ground colours live in ground.ts. */
+export const land: Omit<Land, 'ground'> = {
+  height: naturalHeight,
+  biome: biomeAt,
+  trees: treeDensity,
+  noise: regionNoise,
+  seaLevel: SEA_LEVEL,
+  waters: [],
+  waterAt: (x, z) => gorgeWater(x, z) ?? tarnWater(x, z),
+  fine: gorgeInRect,
+};

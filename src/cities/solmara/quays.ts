@@ -5,11 +5,11 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Track } from './track';
-import { BASINS, QUAY_ARCS, QUAY_Y, type Cove } from './region';
-import { canvasTexture } from '../render/textures';
-import { worldUniforms } from './terrainMesh';
-import { mulberry32 } from '../core/rng';
+import type { Track } from '../../world/track';
+import { BASINS, QUAY_ARCS, QUAY_Y, type Cove } from './land';
+import { canvasTexture } from '../../render/textures';
+import { worldUniforms } from '../../world/terrainMesh';
+import { mulberry32 } from '../../core/rng';
 
 const WALL_FOOT = -4.5, COPING_TOP = QUAY_Y + 0.32, COPING_IN = -0.22, COPING_OUT = 0.62;
 const PAVING_OUT = 6.5, BOLLARD_EVERY = 9, LAMP_EVERY = 20;

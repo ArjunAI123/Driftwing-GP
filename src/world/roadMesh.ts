@@ -6,7 +6,7 @@ import type { Track, BarrierKind, Theme } from './track';
 import { worldUniforms } from './terrainMesh';
 import { worldNormalGLSL } from '../render/shaderChunks';
 import { canvasTexture } from '../render/textures';
-import { naturalHeight } from './region';
+import { cityOf } from '../cities';
 import { buildGantry, setStartLights, type GantryBand, type GantryKind } from './gantry';
 import { buildRoadEnd } from './roadEnd';
 
@@ -136,11 +136,11 @@ ${worldNormalGLSL}`)
   return mat;
 }
 
-function barrierMaterial(kind: BarrierKind, theme: Theme) {
+function barrierMaterial(kind: BarrierKind, theme: Theme, colour?: string) {
   switch (kind) {
     case 'stone': {
-      // granite up in the mountains, warm limestone on the coast
-      const m = new THREE.MeshStandardMaterial({ color: theme === 'mountain' ? 0xb9b6ae : 0xd8c8ad, roughness: 0.92 });
+      // granite up in the mountains, warm limestone on the coast (a city's kit may say otherwise)
+      const m = new THREE.MeshStandardMaterial({ color: colour ?? (theme === 'mountain' ? 0xb9b6ae : 0xd8c8ad), roughness: 0.92 });
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, worldUniforms);
         sh.vertexShader = sh.vertexShader
@@ -159,9 +159,9 @@ function barrierMaterial(kind: BarrierKind, theme: Theme) {
       };
       return m;
     }
-    case 'concrete': return new THREE.MeshStandardMaterial({ color: 0xbdbab3, roughness: 0.85 });
-    case 'wood': return new THREE.MeshStandardMaterial({ color: 0x6b4a30, roughness: 0.9 });
-    default: return new THREE.MeshStandardMaterial({ color: 0xc9cdd2, roughness: 0.32, metalness: 0.85 });
+    case 'concrete': return new THREE.MeshStandardMaterial({ color: colour ?? 0xbdbab3, roughness: 0.85 });
+    case 'wood': return new THREE.MeshStandardMaterial({ color: colour ?? 0x6b4a30, roughness: 0.9 });
+    default: return new THREE.MeshStandardMaterial({ color: colour ?? 0xc9cdd2, roughness: 0.32, metalness: 0.85 });
   }
 }
 
@@ -185,7 +185,7 @@ export const SNOW_POLE = { every: 16, height: 1.6, radius: 0.04 };
  *  both sides, at every 16 m mark (none in a wing gate's gap). Each matrix places a pole's centre. */
 export function snowPoles(track: Track): THREE.Matrix4[] {
   const out: THREE.Matrix4[] = [];
-  if (track.def.theme !== 'mountain') return out;
+  if (!cityOf(track.def.city).kit.snowPoles?.includes(track.def.theme)) return out;
   // the wall's top in its profile: how high, and the middle of how wide
   const top = Math.max(...PROFILES.stone.map(([, h]) => h));
   const flat = PROFILES.stone.filter(([, h]) => h === top).map(([o]) => o);
@@ -262,7 +262,7 @@ export function buildRoad(track: Track): RoadBuild {
     if (!track.bridge[i]) continue;
     for (const s of [-1, 1]) {
       const p = track.pointAt(i, s * track.halfW[i] * 0.6);
-      const ground = naturalHeight(p.x, p.z);
+      const ground = track.def.land.height(p.x, p.z);
       const h = p.y - 1.2 - Math.max(ground, -6);
       if (h < 1) continue;
       const m = new THREE.Matrix4().compose(
@@ -354,7 +354,7 @@ export function buildRoad(track: Track): RoadBuild {
     g.setAttribute('aWall', new THREE.Float32BufferAttribute(b.wall, 2));
     g.setIndex(b.idx);
     g.computeVertexNormals();
-    const m = barrierMaterial(kind, track.def.theme);
+    const m = barrierMaterial(kind, track.def.theme, cityOf(track.def.city).kit.barriers?.[kind]?.colour);
     materials.push(m);
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = kind !== 'guardrail';

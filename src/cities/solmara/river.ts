@@ -4,10 +4,10 @@
 // mountain tarn (a flat disc in the same mesh and material).
 
 import * as THREE from 'three';
-import { GORGES, TARNS, type Tarn } from './region';
-import type { Track } from './track';
-import { getTextures } from '../render/textures';
-import { worldUniforms } from './terrainMesh';
+import { GORGES, TARNS, type Tarn } from './land';
+import type { Track } from '../../world/track';
+import { getTextures } from '../../render/textures';
+import { worldUniforms } from '../../world/terrainMesh';
 
 export interface RiverBuild {
   mesh: THREE.Mesh;

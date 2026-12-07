@@ -1,6 +1,7 @@
 // The title screen: logo, one big Drive button (focused, so Enter works too) that continues
 // the career, and the rest of the menu beside it.
 
+import { CITIES } from '../cities';
 import { el, button, LOGO_SVG } from './dom';
 
 export interface TitleActions {
@@ -26,7 +27,7 @@ export class TitleScreen {
     const top = el('div');
     const logo = el('div', 'title-logo', LOGO_SVG);
     const tag = el('div', 'title-tag');
-    tag.textContent = 'Chase the sun along the Solmara Coast';
+    tag.textContent = CITIES[0].tagline;
     top.append(logo, tag);
     const main = el('div', 'title-main');
     this.eventLine = el('div', 'title-event');

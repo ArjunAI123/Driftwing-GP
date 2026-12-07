@@ -80,7 +80,7 @@ function checkShadowSets(group: THREE.Group, sun: THREE.DirectionalLight) {
 
 describe('scenery drawing', () => {
   it('draws far-off near cells with the simple trees, from the same buffers', () => {
-    const sc = buildScenery(items, createSceneryMaterial(), true);
+    const sc = buildScenery(items, createSceneryMaterial(), true, track.def.city);
     const cam = raceCam();
     const i = Math.floor(track.n * 0.3);
     cam.position.set(track.x[i], track.y[i] + 1.5, track.z[i]);
@@ -109,7 +109,7 @@ describe('scenery drawing', () => {
   });
 
   it('waits 8 m past the switch distance before turning a cell simple', () => {
-    const sc = buildScenery(items, createSceneryMaterial(), false);
+    const sc = buildScenery(items, createSceneryMaterial(), false, track.def.city);
     const p = pairs(sc.group)[0];
     const s = p.detailed.boundingSphere!;
     const cam = raceCam();
@@ -131,7 +131,7 @@ describe('scenery drawing', () => {
   });
 
   it('moves the switch out as far as a long lens or a tall frame magnifies the trees', () => {
-    const sc = buildScenery(items, createSceneryMaterial(), false);
+    const sc = buildScenery(items, createSceneryMaterial(), false, track.def.city);
     const p = pairs(sc.group)[0];
     const s = p.detailed.boundingSphere!;
     /** what the pair draws seen from `gap` metres off through a `fov`° lens on a `frame`-px frame */
@@ -160,7 +160,7 @@ describe('scenery drawing', () => {
   });
 
   it('gives the shadow map exactly the trees that can land in it', () => {
-    const sc = buildScenery(items, createSceneryMaterial(), true);
+    const sc = buildScenery(items, createSceneryMaterial(), true, track.def.city);
     const cam = raceCam();
     let nearTrees = 0;
     for (const p of pairs(sc.group)) if (!p.detailed.name.startsWith('bush')) nearTrees += p.detailed.count;
@@ -195,7 +195,7 @@ describe('scenery drawing', () => {
   });
 
   it('casts no tree shadows from cells out of sight, or when the sun casts none', () => {
-    const sc = buildScenery(items, createSceneryMaterial(), true);
+    const sc = buildScenery(items, createSceneryMaterial(), true, track.def.city);
     const i = Math.floor(track.n * 0.4);
     const focus = new THREE.Vector3(track.x[i], track.y[i], track.z[i]);
     const { sun } = makeSun(focus, 0.5, 1);
