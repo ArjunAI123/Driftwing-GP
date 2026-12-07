@@ -7,6 +7,7 @@ import { Track } from '../src/world/track';
 import { Race, type EventDef } from '../src/game/race';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { defaultCarSetup } from '../src/core/save';
+import { CITIES, cityOf } from '../src/cities';
 
 /** The groups main.ts fires (driftZone once the drift zone is built), rivals by id. */
 const PLAIN = [
@@ -14,7 +15,7 @@ const PLAIN = [
   'finalLap', 'respawn', 'win', 'podium', 'finish',
   ...RIVALS.filter((r) => r.voiced).flatMap((r) => [`passed_${r.id}`, `bump_${r.id}`]),
 ];
-const SCOPES = [...EVENTS.map((e) => e.id), ...Object.keys(ROUTES), 'sunset'];
+const SCOPES = [...EVENTS.map((e) => e.id), ...Object.keys(ROUTES), ...CITIES.map((c) => c.id), 'sunset'];
 
 /** A radio with this scope and a fake show: `ids` and `texts` list what it said, in order. */
 function radio(...scope: string[]) {
@@ -82,8 +83,9 @@ describe('team radio', () => {
     expect(r.say('passed_rook', 20)).toBe(false); // unvoiced, so no lines anywhere
   });
 
-  it('is all plain with no scope, and on the other four routes', () => {
-    const scopes = [[], ...EVENTS.filter((e) => e.route !== 'halvard').map((e) => [e.id, e.route])];
+  it('is all plain with no scope, and on the other four coast routes', () => {
+    const coast = EVENTS.filter((e) => e.route !== 'halvard' && cityOf(e.route).id === 'solmara');
+    const scopes = [[], ...coast.map((e) => [e.id, e.route, 'solmara'])];
     for (const scope of scopes) {
       const { r, ids } = radio(...scope);
       PLAIN.forEach((key, k) => {

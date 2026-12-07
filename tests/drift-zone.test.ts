@@ -142,9 +142,9 @@ describe('where the drift zone is', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('the other four routes have none', () => {
-    const others = ROUTE_ORDER.filter((id) => id !== 'halvard');
-    expect(others.length).toBe(4);
+  it('the routes without one have none (Halvard Pass and Thousand Gates have theirs)', () => {
+    const others = ROUTE_ORDER.filter((id) => id !== 'halvard' && id !== 'japan-gates');
+    expect(others.length).toBe(5);
     for (const id of others) {
       const t = new Track(ROUTES[id]());
       expect(t.zones, id).toEqual([]);

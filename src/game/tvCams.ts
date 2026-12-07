@@ -72,7 +72,11 @@ export class Blockers {
 }
 
 export interface SceneryLike { kind: string; x: number; y: number; z: number; scale: number; stretch: number; far: boolean }
-export interface PropLike { x: number; y: number; z: number; radius: number; height: number; water: boolean }
+export interface PropLike {
+  x: number; y: number; z: number; radius: number; height: number; water: boolean;
+  /** a prop that spans the road (a gate, a lantern string): only its two posts block a camera */
+  rot?: number; arch?: { half: number; post: number };
+}
 
 /** A shape given as it stands: a circle of radius r from height y0 to y1. */
 export interface BandLike { x: number; z: number; r: number; y0: number; y1: number }
@@ -86,7 +90,13 @@ export function buildBlockers(scenery: SceneryLike[], props: PropLike[], extra: 
     if (it.far) continue;
     for (const [r, y0, y1] of bands[it.kind] ?? []) b.add(it.x, it.z, r * it.scale, it.y + y0 * it.scale * it.stretch, it.y + y1 * it.scale * it.stretch);
   }
-  for (const p of props) if (!p.water) b.add(p.x, p.z, p.radius * 0.85, p.y - 0.5, p.y + p.height);
+  for (const p of props) {
+    if (p.arch) {
+      // the span's local +x runs along (cos rot, -sin rot): a post at each end, the road open between
+      const ux = Math.cos(p.rot ?? 0), uz = -Math.sin(p.rot ?? 0);
+      for (const side of [-1, 1]) b.add(p.x + ux * p.arch.half * side, p.z + uz * p.arch.half * side, p.arch.post, p.y - 0.5, p.y + p.height);
+    } else if (!p.water) b.add(p.x, p.z, p.radius * 0.85, p.y - 0.5, p.y + p.height);
+  }
   for (const e of extra) b.add(e.x, e.z, e.r, e.y0, e.y1);
   return b;
 }

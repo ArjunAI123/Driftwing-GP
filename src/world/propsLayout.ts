@@ -7,7 +7,7 @@
 
 import type { Track } from './track';
 import { cityOf } from '../cities';
-import type { PropGround, PropWant } from '../cities/types';
+import type { FixedProp, PropGround, PropWant } from '../cities/types';
 import { itemClearance, corridorDistance, SCENERY_CLEARANCE } from './sceneryLayout';
 import { hash2 } from '../core/rng';
 
@@ -25,6 +25,12 @@ export interface PropItem {
   variant: number;
   /** floats on the sea */
   water: boolean;
+  /** uniform scale of the kind's shape (fixed props; default 1) */
+  scale?: number;
+  /** spans the road (FixedProp.arch) */
+  arch?: FixedProp['arch'];
+  /** stands under a glide line (FixedProp.underGlide) */
+  underGlide?: boolean;
 }
 
 /** Extra metres kept beyond SCENERY_CLEARANCE, as the trees do. */
@@ -163,11 +169,32 @@ function inLoop(i: number, a: number, b: number, n: number) {
   return ((i - a) % n + n) % n <= len;
 }
 
+/** A fixed prop as an item, standing on the lowest ground under its footprint unless it says. */
+function fixedItem(track: Track, f: FixedProp): PropItem {
+  const size = cityOf(track.def.city).kit.props.sizes[f.kind];
+  const scale = f.scale ?? 1;
+  const radius = f.radius ?? size.radius * scale;
+  return {
+    kind: f.kind, x: f.x, z: f.z, rot: f.rot, radius, height: f.height ?? size.height * scale,
+    y: f.y ?? footprint(track, f.x, f.z, Math.min(radius, 6)).min - 0.12,
+    variant: f.variant ?? hash2(Math.round(f.x * 3), Math.round(f.z * 3)),
+    water: !!f.water, scale, arch: f.arch, underGlide: f.underGlide,
+  };
+}
+
 /** The props for a route. Deterministic: the same route always gets the same props. */
 export function placeProps(track: Track): PropItem[] {
   const out: PropItem[] = [];
-  const list = cityOf(track.def.city).kit.props.wants(track);
-  list.forEach((w, i) => placeWant(track, w, out, i * 31 + 7));
+  const props = cityOf(track.def.city).kit.props;
+  // the city's own spots first, so the searched-for props keep clear of them. A spot laid out
+  // for one route may crowd another's road where it bends away: such a prop is left out there.
+  // Props that span the road or stand under a glide line keep their own rules (check-world).
+  for (const f of props.fixed?.(track) ?? []) {
+    const it = fixedItem(track, f);
+    if (!it.arch && !it.underGlide && !it.water && itemClearance(track, it) < SCENERY_CLEARANCE + MARGIN) continue;
+    out.push(it);
+  }
+  props.wants(track).forEach((w, i) => placeWant(track, w, out, i * 31 + 7));
   placeBillboards(track, out);
   return out;
 }

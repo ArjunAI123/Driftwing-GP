@@ -18,8 +18,9 @@ function withMedals(ids: string[], medal = 1): Progress {
 }
 
 describe('season', () => {
-  it('has 18 events in 4 championships, each event in exactly one', () => {
-    expect(EVENTS.length).toBe(18);
+  it('has 23 events in 5 championships, each event in exactly one', () => {
+    expect(EVENTS.length).toBe(23);
+    expect(CHAMPIONSHIPS.length).toBe(5);
     const all = CHAMPIONSHIPS.flatMap((c) => c.events);
     expect(new Set(all).size).toBe(all.length);
     expect(all.sort()).toEqual(EVENTS.map((e) => e.id).sort());
@@ -33,9 +34,10 @@ describe('season', () => {
     expect(POINTS).toEqual([25, 18, 15, 12, 10, 8, 6, 4, 2, 1]);
   });
 
-  it('runs each championship through the day: no event ends before the one before it', () => {
+  it('runs each championship through the day after its opener: no event ends before the one before it', () => {
     for (const c of CHAMPIONSHIPS) {
-      const ends = c.events.map((id) => EVENT_BY_ID[id].sweep.to);
+      // the Kagami Cup opens with its golden-hour showcase, then starts the day again at dawn
+      const ends = c.events.slice(c.id === 'japan-cup' ? 1 : 0).map((id) => EVENT_BY_ID[id].sweep.to);
       expect(ends, c.id).toEqual([...ends].sort((a, b) => a - b));
     }
   });
@@ -89,9 +91,10 @@ describe('unlocks and the next event', () => {
   it('Next event skips locked championships and ends at the last open event', () => {
     const p = withMedals(['golden-corniche']);
     expect(nextEvent('golden-corniche', p)).toBe('dawn-patrol');
-    expect(nextEvent('coast-cup-final', p)).toBeNull(); // series still locked
+    expect(nextEvent('coast-cup-final', p)).toBe('japan-golden-gates'); // series still locked: on to Japan
     expect(nextEvent('coast-cup-final', p, true)).toBe('quayside-hot-lap');
-    expect(nextEvent('driftwing-gp', p, true)).toBeNull();
+    expect(nextEvent('driftwing-gp', p, true)).toBe('japan-golden-gates');
+    expect(nextEvent('japan-lanterns', p, true)).toBeNull();
   });
 });
 
@@ -212,6 +215,8 @@ describe('labels', () => {
       'harbour-squall': 'Showers', 'tarnside-drift': 'Clear', 'race-the-sunset': 'Clear', 'moonlit-corniche': 'Clear',
       'halvard-first-light': 'Mist', 'storm-cape': 'Storm', 'golden-pines': 'Clear', 'last-light': 'Clear',
       lanterns: 'Clear', 'driftwing-gp': 'Showers',
+      'japan-golden-gates': 'Clear', 'japan-mirror-dawn': 'Mist', 'japan-plum-rain': 'Showers', 'japan-diamond': 'Clear',
+      'japan-lanterns': 'Showers',
     });
   });
 

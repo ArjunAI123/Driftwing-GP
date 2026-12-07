@@ -195,6 +195,16 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     }
     return Math.sqrt(best);
   };
+  // ground the water hides all over (a lake bed, a sea floor) needs no fine grid: its edges are
+  // still matched to the neighbours' by the skirts
+  const sea = track.def.land.seaLevel;
+  const submerged = (x0: number, z0: number, size: number) => {
+    if (sea === null) return false;
+    for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) {
+      if (track.def.land.height(x0 + (size * a) / 4, z0 + (size * b) / 4) > sea - 1.5) return false;
+    }
+    return true;
+  };
   const NEAR = 128;
   const nearR = 820;
   const nx0 = Math.floor((minx - nearR) / NEAR), nx1 = Math.floor((maxx + nearR) / NEAR);
@@ -208,8 +218,9 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     covered.add(gx * 100003 + gz);
     // a gorge's sheer walls need fine cells wherever they are
     const gorge = track.def.land.fine(gx * NEAR, gz * NEAR, (gx + 1) * NEAR, (gz + 1) * NEAR);
-    const segs = gorge ? Math.round(44 * detail) : d < 170 ? Math.round(32 * detail) : d < 480 ? 16 : 8;
-    specs.push({ x0: gx * NEAR, z0: gz * NEAR, size: NEAR, segs: Math.max(8, segs), carve: d < 70, hint: 0, far: false });
+    const carve = d < 70;
+    const segs = gorge ? Math.round(44 * detail) : !carve && submerged(gx * NEAR, gz * NEAR, NEAR) ? 8 : d < 170 ? Math.round(32 * detail) : d < 480 ? 16 : 8;
+    specs.push({ x0: gx * NEAR, z0: gz * NEAR, size: NEAR, segs: Math.max(8, segs), carve, hint: 0, far: false });
   }
   const nearCovered = (x: number, z: number) => covered.has(Math.floor(x / NEAR) * 100003 + Math.floor(z / NEAR));
   // far ring
@@ -223,7 +234,10 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
       if (!nearCovered(gx * FAR + a * NEAR + 1, gz * FAR + b * NEAR + 1)) { allCovered = false; break; }
     }
     if (allCovered) continue;
-    specs.push({ x0: gx * FAR, z0: gz * FAR, size: FAR, segs: 16, carve: false, hint: 0, far: true });
+    // the outer half of the ring is only ever seen kilometres off, through the haze: 64 m cells
+    const d = distToRoute((gx + 0.5) * FAR, (gz + 0.5) * FAR) - FAR * 0.71;
+    const segs = d > 2200 || submerged(gx * FAR, gz * FAR, FAR) ? 8 : 16;
+    specs.push({ x0: gx * FAR, z0: gz * FAR, size: FAR, segs, carve: false, hint: 0, far: true });
   }
   // Heights first, so each chunk knows its neighbours. A side shared with a built chunk on the same
   // grid and height function meets it vertex for vertex, so it needs no skirt: one there only showed
@@ -235,14 +249,14 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     const k = at.get(`${s.far ? 'f' : 'n'}${s.x0 + ox * s.size},${s.z0 + oz * s.size}`);
     return k !== undefined && heights[k] !== null && specs[k].segs === s.segs && specs[k].carve === s.carve;
   };
-  // build and merge: near chunks into 512 m groups, far ones into 2048 m groups (a far chunk is
+  // build and merge: near chunks into 512 m groups, far ones into 4096 m groups (a far chunk is
   // cheap, so drawing fewer, larger groups costs a few triangles off screen and saves calls)
   const groups = new Map<string, { pos: number[]; nor: number[]; col: number[]; knd: number[]; idx: number[]; count: number }>();
   for (let k = 0; k < specs.length; k++) {
     const s = specs[k], H = heights[k];
     if (!H) continue;
     const ch = buildChunk(s, H, track, [!twin(s, 0, -1), !twin(s, 1, 0), !twin(s, 0, 1), !twin(s, -1, 0)]);
-    const key = s.far ? `f${Math.floor(s.x0 / 2048)},${Math.floor(s.z0 / 2048)}` : `n${Math.floor(s.x0 / 512)},${Math.floor(s.z0 / 512)}`;
+    const key = s.far ? `f${Math.floor(s.x0 / 4096)},${Math.floor(s.z0 / 4096)}` : `n${Math.floor(s.x0 / 512)},${Math.floor(s.z0 / 512)}`;
     let g = groups.get(key);
     if (!g) groups.set(key, (g = { pos: [], nor: [], col: [], knd: [], idx: [], count: 0 }));
     const base = g.count;

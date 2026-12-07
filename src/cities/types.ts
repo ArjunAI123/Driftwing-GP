@@ -33,7 +33,9 @@ export interface WaterBody {
   kind: 'pond' | 'tarn' | 'river';
   level: number;
   ellipses?: { x: number; z: number; rx: number; rz: number }[];
-  /** colour (sRGB hex) and how still it is (1 = a mirror) */
+  /** the water's outline: where the smallest normalized ellipse distance reaches this (default 1) */
+  edge?: number;
+  /** colour (sRGB hex) and the strength of its ripples (water normal scale: 0 is a mirror) */
   colour: string;
   calm: number;
 }
@@ -69,7 +71,8 @@ export interface CitySky {
   fogScale?: number;
 }
 
-/** The big water plane's look. */
+/** The big water plane's look: its colour (sRGB hex) and the strength of its ripples (water normal
+ *  scale) in a breeze and on still mornings and nights. */
 export interface CityWater { colour: string; wind: number; calm: number }
 
 /** A far landmark drawn behind everything at its true bearing. */
@@ -124,10 +127,38 @@ export interface PropWant {
 
 export interface Brand { picture: string; name: string; line: string; ink: string; panel: string }
 
+/** A prop the city places itself at an exact spot (a pagoda, a row of townhouses, a gate over the
+ *  road): no search, but scripts/check-world.ts holds it to the same rules. */
+export interface FixedProp {
+  kind: string;
+  x: number; z: number;
+  /** base height (default: the lowest ground under its footprint) */
+  y?: number;
+  /** yaw (rad), as PropItem.rot */
+  rot: number;
+  /** 0..1 variation (default: from the position) */
+  variant?: number;
+  /** uniform scale of the kind's shape and size (default 1) */
+  scale?: number;
+  /** footprint radius and height (m), when not the kind's size times the scale */
+  radius?: number;
+  height?: number;
+  /** stands in the water (the posts of a gate in a lake): exempt from the dry-ground rule */
+  water?: boolean;
+  /** spans the road (a torii, a lantern string): two posts `half` metres either side of its centre
+   *  along its local x, and its lowest beam `clear` metres above its base. Held to the arch rule
+   *  (posts behind the barrier, beams high over the road) instead of the corridor rule. */
+  arch?: { half: number; clear: number; post: number };
+  /** stands under a glide line (a garden bridge): only its top must keep well below the flight */
+  underGlide?: boolean;
+}
+
 export interface PropKit {
   /** footprint radius and height (m) of each kind: models and stand-ins are scaled to fit */
   sizes: Record<string, { radius: number; height: number }>;
   wants(track: Track): PropWant[];
+  /** props placed at exact spots */
+  fixed?(track: Track): FixedProp[];
   /** trackside billboards (none in most cities) */
   brands?: readonly Brand[];
 }

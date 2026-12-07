@@ -227,6 +227,11 @@ export class Sky {
     scene.add(this.sun.target);
   }
 
+  /** Put a far landmark into the reflections too (it keeps its own place in the bake's scene). */
+  addToEnv(obj: THREE.Object3D) {
+    this.envScene.add(obj);
+  }
+
   setShadowExtent(ext: number, mapSize?: number) {
     this.shadowExtent = ext;
     const cam = this.sun.shadow.camera;

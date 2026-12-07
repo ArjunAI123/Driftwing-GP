@@ -1,0 +1,34 @@
+// Lake Kagami's art: its trees, the shrine, the gates, the town and the koi pond's water.
+
+import * as THREE from 'three';
+import type { CityArt } from '../artTypes';
+import { japanTree, japanColour } from './trees';
+import { buildProps } from './props';
+import { Water } from '../../render/water';
+import { WATERS } from './land';
+
+/** The koi pond: the lake's water on an ellipse round its lobes (the banks hide the rest). */
+function pond() {
+  const p = WATERS[0];
+  const e = p.ellipses!;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const l of e) {
+    x0 = Math.min(x0, l.x - l.rx); x1 = Math.max(x1, l.x + l.rx);
+    z0 = Math.min(z0, l.z - l.rz); z1 = Math.max(z1, l.z + l.rz);
+  }
+  const shape = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2).scale((x1 - x0) * 0.56, 1, (z1 - z0) * 0.62);
+  const water = new Water({ colour: p.colour, ripple: p.calm }, shape);
+  water.mesh.position.set((x0 + x1) / 2, p.level, (z0 + z1) / 2);
+  water.mesh.name = 'koi-pond';
+  return water;
+}
+
+export const art: CityArt = {
+  sceneryGeometry: japanTree,
+  sceneryColour: japanColour,
+  buildProps,
+  extras() {
+    const water = pond();
+    return [{ object: water.mesh, dispose: () => water.dispose() }];
+  },
+};

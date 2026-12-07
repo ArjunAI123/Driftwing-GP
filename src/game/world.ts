@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { Sky } from '../render/sky';
 import { Water } from '../render/water';
-import { createAtmosphere, evaluate, type Atmosphere, type SkySweep, type WeatherKey } from '../render/tod';
+import { createAtmosphere, evaluate, cityKeys, type Atmosphere, type Key, type SkySweep, type WeatherKey } from '../render/tod';
+import { Backdrop } from '../render/backdrop';
 import { buildTerrain, createTerrainMaterial, worldUniforms, type TerrainBuild } from '../world/terrainMesh';
 import { buildRoad, type RoadBuild } from '../world/roadMesh';
 import { buildScenery, createSceneryMaterial, SCENERY_SHADOW_LAYER, type SceneryBuild } from '../world/scenery';
@@ -12,17 +13,29 @@ import { placeScenery, type SceneryItem } from '../world/sceneryLayout';
 import { placeProps, type PropItem } from '../world/propsLayout';
 import type { PropsBuild } from '../world/meshKit';
 import { cityArt, type CityExtra } from '../cities/art';
+import { cityOf } from '../cities';
+import type { CityDef } from '../cities/types';
 import type { BandLike } from './tvCams';
 import { loadAssetIndexes } from '../core/assets';
 import type { Track } from '../world/track';
 import type { QualityPreset } from '../render/quality';
-import { smoothstep } from '../core/math';
+import { lerp, smoothstep } from '../core/math';
 import { setFogShared } from '../render/shaderChunks';
+
+/** Each city's sky keys, merged once. */
+const KEYS = new Map<string, Key[]>();
+function keysOf(city: CityDef) {
+  let k = KEYS.get(city.id);
+  if (!k) KEYS.set(city.id, (k = cityKeys(city.sky.keys)));
+  return k;
+}
 
 export class World {
   scene = new THREE.Scene();
   sky: Sky;
   water: Water;
+  /** the city's far landmark (a volcano), if it has one */
+  backdrop: Backdrop | null = null;
   terrain: TerrainBuild;
   road: RoadBuild;
   scenery: SceneryBuild;
@@ -41,17 +54,29 @@ export class World {
   private sceneryDensity = -1;
   private sceneryDistance = 650;
   private frame = new THREE.Vector2();
+  private city: CityDef;
+  private keys: Key[];
 
   constructor(private renderer: THREE.WebGLRenderer, public track: Track, preset: QualityPreset) {
     const scene = this.scene;
+    this.city = cityOf(track.def.city);
+    this.keys = keysOf(this.city);
     this.fog = new THREE.FogExp2(0x9fb0c0, 0.0008);
     scene.fog = this.fog;
     this.sky = new Sky(renderer, scene, preset.envSize);
     // the trees cast their shadows through copies only the sun's shadow camera sees (scenery.ts)
     this.sky.sun.shadow.camera.layers.enable(SCENERY_SHADOW_LAYER);
     this.applyPreset(preset);
-    this.water = new Water();
+    this.water = new Water({ colour: this.city.water.colour, ripple: this.city.water.wind });
+    const sea = track.def.land.seaLevel;
+    this.water.mesh.position.y = sea ?? 0;
+    this.water.mesh.visible = sea !== null;
     scene.add(this.water.mesh);
+    if (this.city.backdrop) {
+      this.backdrop = new Backdrop(this.city.backdrop, preset.name);
+      scene.add(this.backdrop.mesh);
+      this.sky.addToEnv(this.backdrop.envCopy);
+    }
     this.terrainMaterial = createTerrainMaterial();
     this.terrain = buildTerrain(track, this.terrainMaterial, preset.terrainDetail);
     scene.add(this.terrain.group);
@@ -97,14 +122,21 @@ export class World {
 
   /** Set the sky from an hour and weather. */
   setTime(hour: number, weather: WeatherKey, sweep?: SkySweep) {
-    evaluate(this.atm, hour, weather, sweep?.sunYaw ?? 0, sweep?.baseCloud ?? 0.3);
+    evaluate(this.atm, hour, weather, sweep?.sunYaw ?? 0, sweep?.baseCloud ?? 0.3, this.keys);
+    this.atm.fogDensity *= this.city.sky.fogScale ?? 1;
   }
 
   /** Per frame, after the atmosphere is set. */
   update(time: number, camera: THREE.Camera, focus: THREE.Vector3, forceBake = false) {
     const a = this.atm;
+    // before the sky: its reflection bake draws the backdrop too
+    this.backdrop?.update(a, camera);
     this.sky.update(a, time, camera, focus, forceBake);
     this.water.update(camera);
+    // the water calms as the sun gets low and at night, and stirs in the rain
+    const w = this.city.water;
+    const still = (1 - smoothstep(0.08, 0.4, a.sunDir.y)) * (1 - a.rain) * (1 - 0.6 * a.wetness);
+    this.water.setRipple(lerp(w.wind, w.calm, still));
     // the frame's height in pixels: a photo is drawn bigger than the screen, and shows trees bigger
     this.scenery.update(camera, this.sceneryDistance, this.sky.sun, this.renderer.getDrawingBufferSize(this.frame).y);
     this.propsBuild.update(time, a.lights);
@@ -135,8 +167,8 @@ export class World {
     this.propsBuild.dispose();
     this.sceneryMaterial.dispose();
     this.sky.dispose();
-    this.water.mesh.geometry.dispose();
-    this.water.material.dispose();
+    this.backdrop?.dispose();
+    this.water.dispose();
     this.scene.clear();
   }
 }
