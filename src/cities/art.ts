@@ -5,8 +5,9 @@
 import type { CityArt } from './artTypes';
 import { art as solmara } from './solmara/art';
 import { art as japan } from './japan/art';
+import { art as madrid } from './madrid/art';
 
-const ART: Record<string, CityArt> = { solmara, japan };
+const ART: Record<string, CityArt> = { solmara, japan, madrid };
 
 export function cityArt(id: string): CityArt {
   const a = ART[id];
