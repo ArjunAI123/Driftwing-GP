@@ -3,6 +3,7 @@
 
 import type { Land } from '../cities/types';
 import { clamp, lerp, smoothstep } from '../core/math';
+import { rampAt, type CrowdSite, type RampHit, type RampSite, type RingSite } from './placements';
 
 export type BarrierKind = 'guardrail' | 'stone' | 'concrete' | 'wood' | 'none';
 /** A city's tag for the look of a route ('shrine', 'lake', 'cliff'...); the city's kit reads it. */
@@ -47,6 +48,10 @@ export interface RouteDef {
   shoulder?: number;
   barrier: BarrierKind;
   wingGates?: WingGateDef[];
+  /** ramps, glowing rings and crowd spots (src/world/placements.ts) */
+  ramps?: RampSite[];
+  rings?: RingSite[];
+  crowds?: CrowdSite[];
   checkpointSpacing?: number;
   /** minimum road height above the sea */
   minY?: number;
@@ -166,6 +171,8 @@ function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
   const t2 = t * t, t3 = t2 * t;
   return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 }
+
+const RAMP_HIT: RampHit = { h: 0, slope: 0 };
 
 export class Track {
   def: RouteDef;
@@ -902,6 +909,12 @@ export class Track {
           kickSlope = ((h2 - h) * raise) / (0.25 * this.ds);
           out.surface = 'ramp';
         }
+      }
+      // a kicker from the route's placements
+      if (rampAt(this, p.a, p.f, p.lat, RAMP_HIT).h > 0) {
+        kick = RAMP_HIT.h;
+        kickSlope = RAMP_HIT.slope;
+        out.surface = 'ramp';
       }
       out.y += kick;
       // normal from grade and bank
