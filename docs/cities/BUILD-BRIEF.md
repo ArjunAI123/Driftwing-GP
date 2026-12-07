@@ -58,13 +58,15 @@ A merge conflict there is two added lines; keep both.
 ## 4. Hard rules
 
 **Originality (the jam requires original IP):**
-- Every name is invented: places, routes, events, buildings and bridges.
-  - No real brands, sports clubs, crests, stadium names or teams.
+- **Real geography is fine.** The city, its rivers, districts and streets can keep their real names (Madrid, the Gran Vía).
+- **Everything we build gets an invented name:** routes, events, championships, buildings, bridges, stadiums and venues.
+  - No real brands, sports clubs, crests, club colours or teams.
   - No real people. No F1 or other real racetracks.
-  - No named real landmarks: build a bay city's red suspension bridge, but never name it.
-- Shapes are generic and stylised, not copied from photographs.
-- **No lettering** on signs, banners or billboards: use colours and patterns. Japan does the same.
-- Show religious and cultural sites with respect:
+- **Famous modern buildings and bridges** can be trademarks, in both their name and their shape. Make them original or plainly generic, never a copy, and never name them. A bay city's red suspension bridge is fine: it stays unnamed, and its towers are our own design.
+- **Ancient monuments**, such as an amphitheatre or a temple on a hill, can be shown in our own stylised way.
+- Shapes are stylised, not copied from photographs.
+- **No lettering** on signs, banners, screens or billboards: use colours and patterns. Japan does the same.
+- **Show religious and cultural sites with respect:**
   - the road passes beside them, never through them;
   - nothing sacred can be hit, broken or burnt;
   - the radio never jokes about them.
