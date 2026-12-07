@@ -2,6 +2,16 @@
 
 What changed in Driftwing GP, newest first. Every entry matches commits on GitHub, so the dates show the game was made during the jam.
 
+## 7 December 2026
+
+### Flying and boosting
+
+- (Package A: replace this line with your entries.)
+
+### Career, cars and modes
+
+- (Package B: replace this line with your entries.)
+
 ## 5 December 2026
 
 ### Play it in a browser
