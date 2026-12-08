@@ -697,26 +697,30 @@ class Builder {
 
   /** The yaw that lines a lot up with its nearest canal (within 120 m) or else the route. */
   alignAt(x: number, z: number): number {
-    let best = 120, dir: [number, number] | null = null;
-    for (const s of SHAPES) {
-      if (x < s.minx - 120 || x > s.maxx + 120 || z < s.minz - 120 || z > s.maxz + 120) continue;
-      const p = s.c.pts;
-      for (let i = 1; i < p.length; i++) {
-        const [ax, az, aw] = p[i - 1], [bx, bz] = p[i];
-        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
-        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-        const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - aw;
-        if (d < best) { best = d; const l = Math.sqrt(l2); dir = [dx / l, dz / l]; }
-      }
-    }
-    if (!dir) {
-      const k = this.ix.roughNearest(x, z);
-      if (k >= 0) dir = [this.ix.track.tx[k], this.ix.track.tz[k]];
-    }
-    if (!dir) return 0;
-    // local +x along dir: (cos, -sin) = dir
-    return Math.atan2(-dir[1], dir[0]);
+    const y = canalYaw(x, z, 120);
+    if (y !== null) return y;
+    const k = this.ix.roughNearest(x, z);
+    // local +x along the road's tangent: (cos, -sin) = (tx, tz)
+    return k >= 0 ? Math.atan2(-this.ix.track.tz[k], this.ix.track.tx[k]) : 0;
   }
+}
+
+/** The yaw that lines a box up with its nearest canal within `reach` m (its local +x along the
+ *  canal), or null. */
+export function canalYaw(x: number, z: number, reach: number): number | null {
+  let best = reach, dir: [number, number] | null = null;
+  for (const s of SHAPES) {
+    if (x < s.minx - reach || x > s.maxx + reach || z < s.minz - reach || z > s.maxz + reach) continue;
+    const p = s.c.pts;
+    for (let i = 1; i < p.length; i++) {
+      const [ax, az, aw] = p[i - 1], [bx, bz] = p[i];
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - aw;
+      if (d < best) { best = d; const l = Math.sqrt(l2); dir = [dx / l, dz / l]; }
+    }
+  }
+  return dir ? Math.atan2(-dir[1], dir[0]) : null;
 }
 
 const cache = new WeakMap<Track, Layout>();
