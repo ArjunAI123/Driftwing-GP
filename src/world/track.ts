@@ -2,6 +2,7 @@
 // racing line and speed profile. Pure TS (no three.js) so it runs in Node tests.
 
 import type { Land } from '../cities/types';
+import type { SkySweep } from '../render/tod';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { rampAt, type CrowdSite, type RampHit, type RampSite, type RingSite } from './placements';
 import { humpParts, humpProfile, type HumpDef } from './humps';
@@ -90,6 +91,35 @@ export interface FallRule {
   fade?: string;
 }
 
+/** Road lamps' pools of light on the asphalt after dark (RouteDef.lampZones).
+ *  Read from Stage 2 (W23). */
+export interface LampZone {
+  from: number;
+  to: number;
+  /** metres between lamps */
+  spacing: number;
+  /** +1 the road's right, -1 its left, 0 both sides */
+  side: 1 | -1 | 0;
+  /** the pools' colour (sRGB hex; default CitySky.lamp, else today's amber) */
+  colour?: string;
+  /** side 0 only: the far side's lamps sit half a spacing along (default false) */
+  stagger?: boolean;
+}
+
+/** A replay shot the director uses once, when the followed car passes `s` (RouteDef.setPieces).
+ *  Read from Stage 2 (W24). */
+export interface SetPiece {
+  /** metres along the road */
+  s: number;
+  kind: 'tunnel' | 'crane' | 'glide' | 'low';
+  /** the camera's side of the road: +1 right, -1 left (default: the director's choice) */
+  side?: 1 | -1;
+  /** a fixed camera position, world x, y, z (default: the kind's own placement) */
+  at?: [number, number, number];
+  /** where that camera looks, world x, y, z (default: the followed car) */
+  look?: [number, number, number];
+}
+
 export interface RouteDef {
   id: string;
   name: string;
@@ -125,6 +155,13 @@ export interface RouteDef {
   /** when a car that left the road counts as fallen (default: FallRule's defaults).
    *  Read from Stage 1 (W4). */
   fall?: FallRule;
+  /** road lamps after dark, at most 4 zones (default none). Read from Stage 2 (W23). */
+  lampZones?: LampZone[];
+  /** replay set pieces (default none). Read from Stage 2 (W24). */
+  setPieces?: SetPiece[];
+  /** the time trial's sky on this route (default: the route's first non-sunset event's sweep).
+   *  Read from Stage 1 (W15). */
+  ttSweep?: SkySweep;
   /** open routes: road that carries on past the old end, where finished cars stop (see RunoffDef) */
   runoff?: RunoffDef;
   /** how the run-off's far end is closed (default: by the theme, else trestles and blocks) */
