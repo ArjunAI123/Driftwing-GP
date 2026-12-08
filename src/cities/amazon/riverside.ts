@@ -227,7 +227,7 @@ export interface Caiman {
 }
 
 /** Basking and swimming caimans per sandbar (SANDBARS order; the island last). */
-const PER_BAR: [bask: number, swim: number][] = [[5, 1], [3, 1], [6, 2], [4, 2], [4, 0], [4, 1], [3, 1]];
+const PER_BAR: [bask: number, swim: number][] = [[5, 1], [3, 1], [6, 2], [0, 5], [4, 0], [4, 1], [3, 1]];
 
 /** A hash of two numbers, 0..1. */
 export const hashN = (a: number, b: number) => {

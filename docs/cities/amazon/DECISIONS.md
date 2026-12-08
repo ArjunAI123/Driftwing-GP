@@ -116,8 +116,8 @@ Medium totals at or under Japan's same views. Japan measured in the same run (fu
   (not 740) beside P1's root ends. Figures are 72-triangle boxes; one in five holds a banner (chevrons or stripes painted on a
   64 × 320 canvas; no text calls). The cheer uses the camera's distance (40–60 m) as the car's.
 - **Caimans** (owner's brief: crocodiles below the bridges must read). 37 per route on the seven sandbars (Caiman Crossing 8:
-  6 basking under the plank bridge plus 2 swimmers; the Caiman Steps pool under the Canopy Stair holds swimmers only, the road
-  sweeps its sand). 285 / 115 triangles (spec 192 / 92), 3.1–4.1 m (spec 2.4–3.8): bigger and richer so they read from the
+  6 basking under the plank bridge plus 2 swimmers; the Caiman Steps pool under the Canopy Stair holds 5 swimmers only, on both
+  routes: the road sweeps its sand). 285 / 115 triangles (spec 192 / 92), 3.1–4.1 m (spec 2.4–3.8): bigger and richer so they read from the
   deck — dark crossbanded back on pale sand, a saw-edged double scute ridge on the tail, raised yellow eye bumps, the head
   lifted in a basking gape over a pale mouth with teeth. Medium+ animate head (20 s) and tail; Low static, LOD1 body.
   Eyeshine is its own additive instanced draw, hidden by day (`atm.lights` > 0.05), with glints on Medium+. Swimmers lie at
@@ -126,6 +126,10 @@ Medium totals at or under Japan's same views. Japan measured in the same run (fu
   18.9 h; every pad ≥ 8.6 m + its radius from the Lily glide line; one merged draw with drift in the shader.
 - **Macaws:** 3 flocks (8, 6, 7) flying elliptical loops in the vertex shader (1 draw, not frustum-culled); Low the start's
   flock only. No scripted 4–6 s crossing (no race clock in an extra): the start flock's lap is 48 s.
+- **Shots** (`/home/user/shots-p5/`, Medium): caimans read clearly from the Caiman Crossing deck and from the creek under
+  it (`caiman-deck`, `caiman-low`); eyeshine shows at night (`caiman-night`). Whole-frame draws in those views 114–350
+  are mostly other packages' and the stub trees; P5's own: crowds 2, caimans 1 by day (+1 eyeshine at night), lilies 1,
+  macaws 1, props 2. Lily pads were raised to y 0.1 after the first shots showed them under the ripples.
 - **Lamps:** 10 beach torches (sprint, left, 4.5 m past the corridor) and the boardwalk lanterns (circuit, both sides, 1.2 m
   past the edge on posts from the water, none within 12.6 m of the Lily glide line: 31 of the planned 40). The Lily gate's
   jetty is P3's gate dress (6.2); the lagoon platform has its own ladder, net rack, floats and two tied canoes.

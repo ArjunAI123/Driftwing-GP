@@ -124,7 +124,7 @@ function eyeshineGeometry(glints: boolean) {
   const T = new Tris({ aHead: 1, aTail: 1 });
   for (const s of [-1, 1]) {
     T.add(new THREE.BoxGeometry(0.09, 0.07, 0.06).translate(s * 0.13, 0.38, 1.27), EYESHINE, () => ({ aHead: [1], aTail: [0] }));
-    if (glints) T.add(new THREE.BoxGeometry(0.2, 0.15, 0.04).translate(s * 0.13, 0.4, 1.31), GLINT, () => ({ aHead: [1], aTail: [0] }));
+    if (glints) T.add(new THREE.BoxGeometry(0.28, 0.2, 0.04).translate(s * 0.13, 0.4, 1.31), GLINT, () => ({ aHead: [1], aTail: [0] }));
   }
   return T.geometry();
 }
@@ -208,10 +208,10 @@ function lilyGeometry(count: number, flowers: boolean) {
     const pt = (k: number, r: number, y: number) => V(pd.x + Math.cos(ang(k)) * r * pd.r, y, pd.z + Math.sin(ang(k)) * r * pd.r);
     for (let k = 1; k < seg; k++) {
       // the disc: a fan, every wedge but the notch, veins lighter toward the middle
-      const g = new THREE.BufferGeometry().setFromPoints([V(pd.x, 0.035, pd.z), pt(k + 1, 1, 0.03), pt(k, 1, 0.03)]);
+      const g = new THREE.BufferGeometry().setFromPoints([V(pd.x, 0.1, pd.z), pt(k + 1, 1, 0.09), pt(k, 1, 0.09)]);
       T.add(g, k % 2 ? LILY.top : LILY.vein, attr);
       // the rim: a band rising outward
-      const a = pt(k, 1, 0.03), b = pt(k + 1, 1, 0.03), c = pt(k, 1.06, 0.15), d = pt(k + 1, 1.06, 0.15);
+      const a = pt(k, 1, 0.09), b = pt(k + 1, 1, 0.09), c = pt(k, 1.06, 0.22), d = pt(k + 1, 1.06, 0.22);
       T.add(new THREE.BufferGeometry().setFromPoints([a, c, b]), LILY.rim, attr);
       T.add(new THREE.BufferGeometry().setFromPoints([b, c, d]), LILY.rim, attr);
     }
@@ -219,9 +219,9 @@ function lilyGeometry(count: number, flowers: boolean) {
       const fattr = () => ({ aPad: [pd.x, pd.z, pd.rot, 1] });
       const fx = pd.x + Math.cos(pd.rot + 2.5) * pd.r * 0.35, fz = pd.z + Math.sin(pd.rot + 2.5) * pd.r * 0.35;
       for (let k = 0; k < 12; k++) {
-        const a = (k / 6) * Math.PI * 2 + (k >= 6 ? Math.PI / 6 : 0), r = k >= 6 ? 0.22 : 0.32, h = k >= 6 ? 0.34 : 0.22;
-        const c = V(fx, 0.08, fz);
-        const l = V(fx + Math.cos(a - 0.35) * 0.08, 0.1, fz + Math.sin(a - 0.35) * 0.08);
+        const a = (k / 6) * Math.PI * 2 + (k >= 6 ? Math.PI / 6 : 0), r = k >= 6 ? 0.22 : 0.32, h = k >= 6 ? 0.42 : 0.3;
+        const c = V(fx, 0.14, fz);
+        const l = V(fx + Math.cos(a - 0.35) * 0.08, 0.16, fz + Math.sin(a - 0.35) * 0.08);
         const tip = V(fx + Math.cos(a) * r, h, fz + Math.sin(a) * r);
         T.add(new THREE.BufferGeometry().setFromPoints([c, tip, l]), LILY.flower, fattr);
       }
