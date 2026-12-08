@@ -1,15 +1,22 @@
-// Venice's trees: the one broadleaf `tree` kind and where it grows (CITY.md §10.1, ATMOSPHERE §3.1–3.2),
-// and the fixed cypress groups (§10.2, ATMOSPHERE §3.3). Pure TS (no three.js). P6's file.
+// Venice's scenery: the broadleaf `tree` (CITY.md §10.1, ATMOSPHERE §3.1–3.2), low clipped `shrub`s and
+// pale Istrian `rock`s (blocks of stone), and the fixed cypress groups (§10.2, ATMOSPHERE §3.3). Pure TS
+// (no three.js). P6's file.
 //
 // Venice is stone and water, so its green is rare: the gardens, the villa's park, the mainland's
 // groves, the Lido and the islets, and the edges of Campo San Polo. Nothing grows in the fabric, on
-// the quays or on the water, so a tree never stands inside a palazzo. Campo dei Remi's four planes
-// and the Giardini del Molo's rows are exact props (furniture.ts), so the scatter keeps out of both.
+// the quays or on the water, so nothing ever stands inside a palazzo. Campo dei Remi's four planes
+// and the Giardini del Molo's rows are exact props (furniture.ts), so the trees keep out of both.
+//
+// The shrubs and stones are a departure from §10.1's single kind (the lead's call, 8 December): the
+// engine's shared scenery tests ask every route for over 1000 scattered items and for rocks and
+// shrubs near the road. They fill the gardens under the trees, stand as clipped bushes and stone
+// blocks along the open squares' edges (never their middles), and dot the mainland and the islands.
 
 import type { Track } from '../../world/track';
 import type { SceneryKit } from '../types';
 import type { ClearItem } from './checks';
-import { LM, OPEN_ZONES, inLm, type Zone } from './places';
+import { nearWater } from './land';
+import { LM, OPEN_ZONES, VOLO_LINES, inLm, voloDist, type Zone } from './places';
 
 /** Footprint radius of the tree at scale 1 (its canopy). */
 export const TREE_RADIUS = 3.2;
@@ -23,22 +30,43 @@ const edgeDist = (o: Zone, x: number, z: number) => Math.min(x - o.x0, o.x1 - x,
 /** The mainland's plane groves (the same field as the land's tree density). */
 export const inGrove = (x: number, z: number) => Math.sin(x * 0.011 + 1.3) * Math.sin(z * 0.013 - 0.4) > 0.45;
 
-/** What grows here (ATMOSPHERE §3.2): `r` is the placer's 0..1 pick, so each biome's share is its
- *  density. Only `campo`, `garden`, `park`, `mainland`, `lido` and `islet` grow anything. */
+/** Footprint radius of a shrub and of a stone block at scale 1. */
+export const SHRUB_RADIUS = 0.9, ROCK_RADIUS = 0.6;
+/** The open squares' edge band where shrubs and stone blocks stand (m from the zone's edge). */
+export const CAMPO_EDGE = 28;
+
+/** Keep the scatter well clear of every Volo line (CLEAR's 12.6 m plus the largest crown). */
+const VOLO_KEEP = 12.6 + TREE_RADIUS * 1.45 + 0.5;
+
+/** Weighted pick: tree below `t`, shrub below `s`, stone below `k`, else nothing. */
+const by = (r: number, t: number, s: number, k: number) => (r < t ? 'tree' : r < s ? 'shrub' : r < k ? 'rock' : null);
+
+/** What grows here (ATMOSPHERE §3.2 for the trees): `r` is the placer's 0..1 pick, so each biome's
+ *  share is its density. Only `campo`, `garden`, `park`, `mainland`, `lido` and `islet` grow anything. */
 export function pickTree(biome: string, x: number, z: number, _h: number, _slope: number, r: number): string | null {
+  if (biome === 'fabric' || biome === 'quay' || biome === 'canal' || biome === 'lagoon') return null;
+  if (VOLO_LINES.some((l) => voloDist(l, x, z) < VOLO_KEEP)) return null;
+  // nothing on the brink of a quay wall or a shore, where a flat base would hang over the water
+  if (nearWater(x, z, 5)) return null;
   switch (biome) {
     case 'garden':
-      // the Giardini del Molo's rows are exact props
-      if (inLm(LM.GR, x, z, 2)) return null;
-      return r < 0.6 ? 'tree' : null;
-    case 'park': return r < 0.18 ? 'tree' : null;
-    case 'mainland': return r < (inGrove(x, z) ? 0.3 : 0.03) ? 'tree' : null;
-    case 'lido': case 'islet': return r < 0.45 ? 'tree' : null;
-    case 'campo':
-      // Campo San Polo's edges only; Campo dei Remi's planes are exact props
-      if (inZone(REMI, x, z)) return null;
-      return inZone(SAN_POLO, x, z) && edgeDist(SAN_POLO, x, z) < 5 && r < 0.5 ? 'tree' : null;
-    default: return null; // fabric, quay, canal, lagoon: no scatter
+      // the Giardini del Molo's rows are exact props: only shrubs between them
+      if (inLm(LM.GR, x, z, 2)) return by(r, 0, 0.9, 0.95);
+      return by(r, 0.6, 0.97, 1);
+    case 'park': return by(r, 0.18, 0.4, 0.42);
+    case 'mainland': return by(r, inGrove(x, z) ? 0.3 : 0.03, 0.2, 0.23);
+    case 'lido': case 'islet': return by(r, 0.45, 0.7, 0.76);
+    case 'campo': {
+      const o = OPEN_ZONES.find((zz) => inZone(zz, x, z));
+      if (!o) return null;
+      const edge = edgeDist(o, x, z);
+      // Campo San Polo's trees at its edges; Campo dei Remi's planes are exact props
+      if (o === SAN_POLO && edge < 5 && r < 0.5) return 'tree';
+      // clipped bushes in planters and stone blocks along the squares' edges, never in the middle
+      if (edge >= CAMPO_EDGE) return null;
+      return by(r, 0, o === REMI ? 0.6 : 0.85, o === REMI ? 0.7 : 1);
+    }
+    default: return null;
   }
 }
 
@@ -57,14 +85,19 @@ export function treeScale(v: number): number {
 }
 
 export const SCENERY: SceneryKit = {
-  kinds: ['tree'],
-  radius: { tree: TREE_RADIUS },
-  shadowless: [],
-  // the trunk, then the crown (art/nature/trees.ts's shape at scale 1)
-  bands: { tree: [[0.4, 0, 3], [3.0, 2.6, 10]] },
+  kinds: ['tree', 'shrub', 'rock'],
+  radius: { tree: TREE_RADIUS, shrub: SHRUB_RADIUS, rock: ROCK_RADIUS },
+  shadowless: ['shrub', 'rock'],
+  // the trunk, then the crown; a bush; a block (art/nature/trees.ts's shapes at scale 1)
+  bands: { tree: [[0.4, 0, 3], [3.0, 2.6, 10]], shrub: [[0.85, 0, 1.25]], rock: [[0.55, 0, 0.55]] },
   pick: pickTree,
-  scale: (_kind, v, far) => treeScale(v) * (far ? 1.1 : 1),
-  drop: () => 0.2,
+  scale(kind, v, far) {
+    if (kind === 'shrub') return 0.8 + v * 0.35;
+    if (kind === 'rock') return 0.75 + v * 0.5;
+    return treeScale(v) * (far ? 1.1 : 1);
+  },
+  // a flat base set at its centre's height: shrubs and blocks settle a little into any slope
+  drop: (kind, scale, slope) => (kind === 'tree' ? 0.2 : kind === 'shrub' ? 0.1 + 0.6 * slope * scale : (0.06 + 0.6 * slope) * scale),
 };
 
 // ---- the cypresses (ATMOSPHERE §3.3) ----

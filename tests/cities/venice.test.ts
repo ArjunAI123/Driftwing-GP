@@ -298,7 +298,7 @@ describe('Venice P6: nature and street', () => {
   });
   const fail = (what: string, list: string[]) => { if (list.length) throw new Error(`${what}:\n${list.slice(0, 8).join('\n')}`); };
 
-  it('pick returns null in fabric, quay and water, and grows trees in the gardens', () => {
+  it('pick returns null in fabric, quay and water, and grows trees in the gardens, nothing in the squares\' middles', () => {
     const bad: string[] = [];
     let garden = 0;
     for (let x = -2800; x <= 2600; x += 23) {
@@ -314,7 +314,14 @@ describe('Venice P6: nature and street', () => {
     for (const b of ['fabric', 'quay', 'canal', 'lagoon']) for (const r of [0, 0.3, 0.99]) if (trees.SCENERY.pick(b, 0, 0, 2, 0, r) !== null) bad.push(`${b} at r ${r}`);
     fail('trees where none may grow', bad);
     if (garden < 50) throw new Error(`only ${garden} garden trees`);
-    if (trees.SCENERY.kinds.length !== 1 || trees.SCENERY.kinds[0] !== 'tree') throw new Error('one kind, tree');
+    if (trees.SCENERY.kinds.join() !== 'tree,shrub,rock') throw new Error('the kinds: tree, shrub, rock');
+    // nothing taller than a shrub in the open squares' middles
+    for (const o of places.OPEN_ZONES) {
+      const x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2;
+      if (Math.min(o.x1 - o.x0, o.z1 - o.z0) / 2 <= trees.CAMPO_EDGE) continue;
+      for (const r of [0, 0.3, 0.6, 0.9]) if (trees.SCENERY.pick('campo', x, z, 2, 0, r) !== null) bad.push(`${o.name}'s middle`);
+    }
+    fail('scatter in a square\'s middle', bad);
   });
 
   it('the cypresses: 24, 14, 10 and 6, on land, clear of both Volo lines', () => {
