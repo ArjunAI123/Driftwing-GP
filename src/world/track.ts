@@ -24,6 +24,9 @@ export interface WingGateDef {
   /** m/s a car needs to open this gate (default GLIDE.minSpeed): a gate up a climb out of a
    *  slow corner can ask less */
   minSpeed?: number;
+  /** the glide's lowest apex above the straight lip-to-target line, in metres (default: only what
+   *  the ground under the line needs, at least 5); still capped at GLIDE.maxApex */
+  minApex?: number;
 }
 
 /** A stretch where drift points count double, in metres along the road (like barrierZones). */
@@ -457,7 +460,7 @@ export class Track {
         const need = ground + clearance - lerp(y0, ty, t);
         if (need > 0) apex = Math.max(apex, need / glideShape(t));
       }
-      apex = Math.min(apex, GLIDE.maxApex);
+      apex = Math.min(Math.max(apex, g.minApex ?? 0), GLIDE.maxApex);
       const extra = Math.ceil(8 / this.ds);
       const holo = { from: kickFrom, to: Math.max(exitIdx, iL) + extra };
       const gaps = [
