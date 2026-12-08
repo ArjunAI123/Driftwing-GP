@@ -505,7 +505,6 @@ describe('Venice P3: landmarks', () => {
 });
 
 describe('P3b: the Punta and across the water', () => {
-  let expect: typeof import('vitest').expect;
   let THREE: typeof import('three');
   let punta: typeof import('../../src/cities/venice/art/landmarks/punta');
   let places: typeof import('../../src/cities/venice/places');
@@ -520,7 +519,6 @@ describe('P3b: the Punta and across the water', () => {
     places = await import('../../src/cities/venice/places');
     checks = await import('../../src/cities/venice/checks');
     kit = await import('../../src/cities/venice/art/core/kit');
-    expect = (await import('vitest')).expect;
     const ctx: import('../../src/cities/venice/art/contract').BuildCtx = {
       track: {} as import('../../src/world/track').Track, preset: 'medium', shadows: true,
       renderer: null as unknown as import('three').WebGLRenderer,
@@ -626,9 +624,9 @@ describe('P3b: the Punta and across the water', () => {
     expect(tot[2]).toBeLessThanOrEqual(1200);
   });
 
-  it('keeps the Volo clearance: every part of every piece passes CLEAR against all four Volo lines', () => {
-    // no route here: an empty track runs only the Volo rules; the full check runs with the routes (P8)
-    const track = { n: 0, def: { id: 'none' }, x: [], z: [], halfW: [], shoulder: 0, ds: 1 } as unknown as import('../../src/world/track').Track;
+  it('keeps the Volo clearance: every part of every piece passes CLEAR on both routes', async () => {
+    const { Track } = await import('../../src/world/track');
+    const routes = await import('../../src/cities/venice/routes');
     const items: import('../../src/cities/venice/checks').ClearItem[] = [];
     for (const p of pieces) {
       const bb = worldBox(p), h = bb.max.y - places.QUAY_Y;
@@ -638,7 +636,7 @@ describe('P3b: the Punta and across the water', () => {
         items.push({ name: p.name, x: bb.min.x + cw * (i + 0.5), z: bb.min.z + cd * (j + 0.5), r: Math.hypot(cw, cd) / 2, h });
       }
     }
-    expect(checks.clearFailures(track, items)).toEqual([]);
+    for (const def of [routes.laguna(), routes.ponteLungo()]) expect(checks.clearFailures(new Track(def), items)).toEqual([]);
   });
 });
 

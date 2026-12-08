@@ -166,11 +166,11 @@ export function globoVane() {
 }
 
 // ================================================================ the Magazzini della Punta (DO)
-/** 10 x 57 m, 12 m to the ridge: rusticated Istrian, seven arched water doors on the canal side (+x),
- *  a lead hip roof. Centred on its box. */
-export function magazzini(lod: number) {
+/** W x D m (its LM box: 10 x 54), 12 m to the ridge: rusticated Istrian, seven arched water doors on
+ *  the canal side (+x), a lead hip roof. Centred on its box. */
+export function magazzini(lod: number, W = 10, D = 54) {
   const k = new Kit('DO');
-  const W = 10, D = 57, H = 10;
+  const H = 10;
   k.add(walls(W, H, D), lod === 2 ? 'SW_ISTRIAN' : 'T_RUSTIC');
   if (lod === 0) k.add(sbox(W + 0.6, 0.6, D + 0.6, 0, H - 0.4, 0), 'SW_ISTRIAN');
   k.add(hip(W + 0.4, D + 0.4, 12 - H - 0.2, 0, H + 0.2, 0), lod === 2 ? 'SW_LEAD' : 'T_LEAD');

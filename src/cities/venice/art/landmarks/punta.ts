@@ -35,7 +35,7 @@ const FLOOD: Record<string, FloodDef> = {
 };
 
 const RECIPES: Record<string, (lod: number) => Kit> = {
-  SA: bonaccia, DT: globo, DO: magazzini, SG: isola, GU: voto, 'GU-mill': granaio,
+  SA: bonaccia, DT: globo, DO: (lod) => magazzini(lod, LM.DO.w, LM.DO.d), SG: isola, GU: voto, 'GU-mill': granaio,
 };
 /** The tags P3b adds, in build order. */
 export const PUNTA_TAGS = Object.keys(RECIPES);
