@@ -251,6 +251,144 @@ describe('Venice P3: landmarks', () => {
   it.todo('addBands received BT, C1, C2, DT, AR\'s piers and the Portici\'s piers');
 });
 
+describe('P3b: the Punta and across the water', () => {
+  let expect: typeof import('vitest').expect;
+  let THREE: typeof import('three');
+  let punta: typeof import('../../src/cities/venice/art/landmarks/punta');
+  let places: typeof import('../../src/cities/venice/places');
+  let checks: typeof import('../../src/cities/venice/checks');
+  let kit: typeof import('../../src/cities/venice/art/core/kit');
+  const pieces: import('../../src/cities/venice/art/contract').ArchPiece[] = [];
+  const bands: import('../../src/game/tvCams').BandLike[] = [];
+  let extras: import('../../src/cities/artTypes').CityExtra[] = [];
+  beforeAll(async () => {
+    THREE = await import('three');
+    punta = await import('../../src/cities/venice/art/landmarks/punta');
+    places = await import('../../src/cities/venice/places');
+    checks = await import('../../src/cities/venice/checks');
+    kit = await import('../../src/cities/venice/art/core/kit');
+    expect = (await import('vitest')).expect;
+    const ctx: import('../../src/cities/venice/art/contract').BuildCtx = {
+      track: {} as import('../../src/world/track').Track, preset: 'medium', shadows: true,
+      renderer: null as unknown as import('three').WebGLRenderer,
+      kit: () => new kit.Kit(),
+      addPiece: (p) => { pieces.push(p); },
+      addSkyline: () => { throw new Error('P3b adds no skyline-only pieces'); },
+      addBands: (b) => { bands.push(...b); },
+      material: new THREE.MeshStandardMaterial(),
+      uniforms: { uTime: { value: 0 }, lights: { value: 0 }, litShare: { value: 0 }, wind: { value: 0.6 }, wet: { value: 0 }, fogShare: { value: 0 } },
+    };
+    extras = punta.buildPunta(ctx);
+  });
+  // LANDMARKS §13.1 (and §5.2 / §5.4's estimates for DO and the mill; SG adds its lighthouse;
+  // DO's LOD2, a box and a hip roof, is 14)
+  const BUDGET: Record<string, [number, number, number]> = {
+    SA: [3334, 1334, 582], DT: [646, 358, 46], DO: [180, 40, 14], SG: [1746, 638, 382], GU: [1094, 610, 466], 'GU-mill': [520, 160, 60],
+  };
+  const tris = (g: import('three').BufferGeometry | undefined) => (g ? (g.index ? g.index.count : g.getAttribute('position').count) / 3 : 0);
+  const worldBox = (p: import('../../src/cities/venice/art/contract').ArchPiece) => {
+    const g = p.lods[0].clone().applyMatrix4(p.instances[0].matrix);
+    g.computeBoundingBox();
+    return g.boundingBox!;
+  };
+
+  it('adds one hero piece per tag (GU as Il Voto and the mill), with three LODs and one instance', () => {
+    expect(pieces.map((p) => p.name).sort()).toEqual(['DO', 'DT', 'GU', 'GU-mill', 'SA', 'SG']);
+    for (const p of pieces) {
+      expect(p.kind).toBe('hero');
+      expect(p.lods.filter(Boolean).length).toBe(3);
+      expect(p.instances.length).toBe(1);
+      for (const g of p.lods) expect(g!.getAttribute('aCell')).toBeTruthy();
+    }
+    const by = Object.fromEntries(pieces.map((p) => [p.name, p]));
+    for (const t of ['SA', 'SG', 'GU', 'GU-mill', 'DT']) expect(by[t].skyline).toBe(true);
+    expect(by.DO.skyline).toBeFalsy();
+    expect(by.DT.shadow).toBe('lod2');
+    for (const t of ['SA', 'DT', 'SG']) expect(by[t].instances[0].flood).toBeTruthy();
+  });
+
+  it('every LOD0 bounding box fits its LM box (+ 0.5 m), its height within 0.5 m', () => {
+    for (const p of pieces) {
+      const b = places.LM[p.name], bb = worldBox(p);
+      expect(b.rot ?? 0).toBe(0);
+      expect(bb.min.x, p.name).toBeGreaterThanOrEqual(b.x - b.w / 2 - 0.5);
+      expect(bb.max.x, p.name).toBeLessThanOrEqual(b.x + b.w / 2 + 0.5);
+      expect(bb.min.z, p.name).toBeGreaterThanOrEqual(b.z - b.d / 2 - 0.5);
+      expect(bb.max.z, p.name).toBeLessThanOrEqual(b.z + b.d / 2 + 0.5);
+      expect(bb.min.y, p.name).toBeCloseTo(places.QUAY_Y, 1);
+      expect(Math.abs(bb.max.y - places.QUAY_Y - b.h), p.name).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  it('the Torre del Globo\'s globe: centre y 20.3, r 2.1, two bronze bearers, a turning sail vane', () => {
+    expect(punta.GLOBE).toEqual({ y: 20.3, r: 2.1 });
+    const k = punta.puntaKits('DT')[0];
+    // the gold vertices of the globe band (|y - 20.3| < 2.2 and within 2.2 m of the axis) lie on its sphere
+    let n = 0, worst = 0;
+    for (const part of k.parts) {
+      if (part.cell !== 'SW_GOLD') continue;
+      for (let i = 0; i < part.pos.length; i += 3) {
+        const x = part.pos[i], y = part.pos[i + 1], z = part.pos[i + 2];
+        if (y < 18.2 || y > 22.39) continue;
+        const d = Math.hypot(x, y - 20.3, z);
+        if (d > 1.0) { n++; worst = Math.max(worst, Math.abs(d - 2.1)); }
+      }
+    }
+    expect(n).toBeGreaterThan(20);
+    expect(worst).toBeLessThan(0.02);
+    expect(k.byCell().SW_BRONZE).toBeGreaterThan(0);
+    // the vane: one extra, a mesh at the figure's hand that swings with the wind
+    expect(extras.length).toBe(1);
+    const vane = extras[0].object;
+    const cam = new THREE.PerspectiveCamera();
+    cam.position.set(-330, 20, 150);
+    const before = vane.rotation.y;
+    for (let t = 0; t < 30; t++) extras[0].update!(t, {} as never, cam);
+    expect(vane.visible).toBe(true);
+    expect(vane.rotation.y).not.toBe(before);
+    cam.position.set(2000, 20, 2000);
+    extras[0].update!(31, {} as never, cam);
+    expect(vane.visible).toBe(false);
+  });
+
+  it('adds the Torre del Globo\'s TV band', () => {
+    const b = places.LM.DT;
+    expect(bands.length).toBe(1);
+    expect(bands[0].x).toBeCloseTo(b.x, 3);
+    expect(bands[0].z).toBeCloseTo(b.z, 3);
+    expect(bands[0].y1 - bands[0].y0).toBeCloseTo(b.h, 3);
+  });
+
+  it('triangles: each tag within + 15 % of its LANDMARKS count, all within 9k / 2.2k+ / 1.2k', () => {
+    const tot = [0, 0, 0];
+    for (const p of pieces) {
+      p.lods.forEach((g, i) => {
+        const t = tris(g);
+        tot[i] += t;
+        expect(t, `${p.name} LOD${i}`).toBeLessThanOrEqual(BUDGET[p.name][i] * 1.15);
+      });
+    }
+    expect(tot[0]).toBeLessThanOrEqual(9000);
+    expect(tot[1]).toBeLessThanOrEqual(2300);
+    expect(tot[2]).toBeLessThanOrEqual(1200);
+  });
+
+  it('keeps the Volo clearance: every part of every piece passes CLEAR against all four Volo lines', () => {
+    // no route here: an empty track runs only the Volo rules; the full check runs with the routes (P8)
+    const track = { n: 0, def: { id: 'none' }, x: [], z: [], halfW: [], shoulder: 0, ds: 1 } as unknown as import('../../src/world/track').Track;
+    const items: import('../../src/cities/venice/checks').ClearItem[] = [];
+    for (const p of pieces) {
+      const bb = worldBox(p), h = bb.max.y - places.QUAY_Y;
+      const nu = Math.max(1, Math.ceil((bb.max.x - bb.min.x) / 10)), nv = Math.max(1, Math.ceil((bb.max.z - bb.min.z) / 10));
+      const cw = (bb.max.x - bb.min.x) / nu, cd = (bb.max.z - bb.min.z) / nv;
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+        items.push({ name: p.name, x: bb.min.x + cw * (i + 0.5), z: bb.min.z + cd * (j + 0.5), r: Math.hypot(cw, cd) / 2, h });
+      }
+    }
+    expect(checks.clearFailures(track, items)).toEqual([]);
+  });
+});
+
 describe('Venice P4: cityscape', () => {
   beforeAll(async () => {
     await import('../../src/cities/venice/fabricLayout');

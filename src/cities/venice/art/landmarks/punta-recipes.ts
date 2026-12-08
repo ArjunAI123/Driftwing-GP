@@ -133,7 +133,7 @@ export function globo(lod: number) {
   }), segs, 0, GLOBE.y, 0);
   if (lod === 2) {
     k.add(walls(9, 15.6, 9), 'SW_ISTRIAN');
-    k.add(globe(6, 3), 'SW_GOLD');
+    k.add(globe(5, 3), 'SW_GOLD');
     k.add(box(0.2, 3.4, 2, 0, 23.9, 0), 'SW_GOLD');
     return k;
   }
@@ -172,7 +172,7 @@ export function magazzini(lod: number) {
   const k = new Kit('DO');
   const W = 10, D = 57, H = 10;
   k.add(walls(W, H, D), lod === 2 ? 'SW_ISTRIAN' : 'T_RUSTIC');
-  if (lod < 2) k.add(sbox(W + 0.6, 0.6, D + 0.6, 0, H - 0.4, 0), 'SW_ISTRIAN');
+  if (lod === 0) k.add(sbox(W + 0.6, 0.6, D + 0.6, 0, H - 0.4, 0), 'SW_ISTRIAN');
   k.add(hip(W + 0.4, D + 0.4, 12 - H - 0.2, 0, H + 0.2, 0), lod === 2 ? 'SW_LEAD' : 'T_LEAD');
   if (lod === 2) return k;
   const step = D / 7;
@@ -182,7 +182,7 @@ export function magazzini(lod: number) {
       const frame = flatShape([[-2.0, 0], ...archPts('round', -2.0, 2.6, 4.0, 2.0, 3), [2.0, 0]]);
       k.add(frame.rotateY(Math.PI / 2).translate(W / 2 + 0.02, 0, z), 'SW_ISTRIAN');
     }
-    const door = flatShape([[-1.5, 0], ...archPts('round', -1.5, 2.6, 3.0, 1.5, lod ? 2 : 3), [1.5, 0]]);
+    const door = flatShape(lod ? [[-1.5, 0], [1.5, 0], [1.5, 3.6], [-1.5, 3.6]] : [[-1.5, 0], ...archPts('round', -1.5, 2.6, 3.0, 1.5, 3), [1.5, 0]]);
     k.add(door.rotateY(Math.PI / 2).translate(W / 2 + 0.04, 0, z), 'SW_DARK');
   }
   return k;

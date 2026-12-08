@@ -30,7 +30,7 @@ export const PUNTA_PLACES: Record<string, Place> = {
 /** Monument uplights (CITY.md §11.5, ATMOSPHERE §9.5): heights above the piece's ground. */
 const FLOOD: Record<string, FloodDef> = {
   SA: { colour: '#ffe8c8', strength: 0.9, y0: 21, y1: 48, falloff: 6 },
-  DT: { colour: '#ffd36a', strength: 2.2, y0: 15.6, y1: 25.6, falloff: 2 },
+  DT: { colour: '#ffd36a', strength: 2.2, y0: 0, y1: 25.6, falloff: 2 }, // only floodable cells (the Istrian) take it
   SG: { colour: '#fff0d8', strength: 0.9, y0: 0, y1: 31, falloff: 6 },
 };
 
