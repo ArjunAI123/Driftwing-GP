@@ -1,0 +1,47 @@
+// Rome's art (CITY.md 2.1, P2): collects every package's group parts into the landmark groups (one
+// buildGroups call) and every package's extras, the props, the scenery shapes and the postcards.
+
+import type { CityArt, CityExtra } from '../artTypes';
+import type { QualityPreset } from '../../render/quality';
+import { PRESETS } from '../../render/quality';
+import { buildGroups, type GroupPart } from './art/groups';
+import { parts as g1 } from './art/g1';
+import { parts as g2 } from './art/g2';
+import { parts as g3 } from './art/g3';
+import { parts as g4 } from './art/g4';
+import { parts as g5 } from './art/g5';
+import { parts as far } from './art/far';
+import { parts as tunnel } from './art/tunnel';
+import { extras as fabric } from './art/fabric';
+import { extras as crowds } from './art/crowds';
+import { extras as vexilla } from './art/vexilla';
+import { extras as tiber } from './art/tiber';
+import { extras as night } from './art/night';
+import { extras as life } from './art/life';
+import { extras as mist } from './art/mist';
+import { buildRomeProps } from './art/props';
+import { sceneryGeometry, sceneryColour } from './art/trees';
+import { postcard } from './postcard';
+
+/** every package's landmark parts, in one list */
+export function allParts(): GroupPart[] {
+  return [g1, g2, g3, g4, g5, far, tunnel].flatMap((f) => f());
+}
+
+const EXTRAS = [fabric, crowds, vexilla, tiber, night, life, mist];
+
+/** the preset the last extras() call saw (world.ts builds extras before props) */
+let preset: QualityPreset = PRESETS.medium;
+
+export const art: CityArt = {
+  sceneryGeometry,
+  sceneryColour,
+  postcard,
+  buildProps: (items, shadows) => buildRomeProps(items, shadows, preset),
+  extras(track, ctx) {
+    preset = ctx.preset ?? PRESETS.medium;
+    const out: CityExtra[] = buildGroups(allParts(), ctx, track);
+    for (const f of EXTRAS) out.push(...f(track, ctx));
+    return out;
+  },
+};
