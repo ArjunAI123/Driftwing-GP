@@ -121,8 +121,8 @@ describe('P1 ground, routes and events', () => {
 
   it('flies La Caldera on CITY.md 6.1\'s line on both routes', () => {
     const want = [
-      { kick: 840, launch: 858, land: 1196, apex: 8.3 },
-      { kick: 1546, launch: 1564, land: 1902, apex: 8.16 },
+      { kick: 840, launch: 858, land: 1196, apex: 12 },
+      { kick: 1546, launch: 1564, land: 1902, apex: 12 },
     ];
     tracks.forEach((t, k) => {
       expect(t.gates.length).toBe(1);
@@ -139,7 +139,7 @@ describe('P1 ground, routes and events', () => {
         expect(Math.abs(a.y - b.y), `${t.def.id} z ${z}`).toBeLessThanOrEqual(0.3);
       }
     });
-    expect(CALDERA_LINE.apex).toBe(8.3);
+    expect(CALDERA_LINE.apex).toBe(12);
   });
 
   it('places ramps and rings by the contract, the first race\'s lip 150-600 m in, no checkpoint in a flight', () => {
@@ -167,11 +167,11 @@ describe('P1 ground, routes and events', () => {
     expect(close(pt(paseo, 2980), [-914, 43.8, -39.2])).toBe(true);
     expect(close(pt(paseo, 3070), [-986.9, 39.7, 13.6])).toBe(true);
     expect(close(pt(anillo, 1040), [0, 58.4, -1514.6])).toBe(true);
-    // rings: A under the sky-bridge and over the cutting, B in the bowl
+    // rings: A under the sky-bridge and over the cutting, B in the bowl (27 m over the pitch with minApex 12)
     const rings = (t: Track) => resolveRings(t).map((r) => [r!.x, r!.y, r!.z]);
     const [pa, pb] = rings(paseo), [aa, ab] = rings(anillo);
-    expect(close(pa, [0, 66.8, -1528]) && close(pb, [1.7, 61.4, -898.8])).toBe(true);
-    expect(close(aa, [0, 68.0, -1469.6]) && close(ab, [1.9, 61.3, -897.2])).toBe(true);
+    expect(close(pa, [0, 66.8, -1528]) && close(pb, [1.7, 65.1, -898.8])).toBe(true);
+    expect(close(aa, [0, 68.0, -1469.6]) && close(ab, [1.9, 65.1, -897.2])).toBe(true);
     // flight zones
     expect(rampFlightZones(paseo.def).map((z) => [z.from, z.to])).toEqual([[255, 375], [2965, 3085]]);
     expect(rampFlightZones(anillo.def).map((z) => [z.from, z.to])).toEqual([[1025, 1145]]);

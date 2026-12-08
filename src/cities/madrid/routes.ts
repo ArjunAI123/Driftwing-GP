@@ -37,7 +37,7 @@ export const ANILLO: P[] = [
 const common = {
   city: 'madrid', land, width: 14, shoulder: 2.6, barrier: 'concrete' as const, minY: 2,
   /** La Caldera: the kicker in the right lane before the Ronda, the landing past the south portal */
-  wingGates: [{ launch: [0, -1010] as [number, number], land: [0, -788] as [number, number] }],
+  wingGates: [{ launch: [0, -1010] as [number, number], land: [0, -788] as [number, number], minApex: 12 }],
 };
 
 export function paseoDorado(): RouteDef {

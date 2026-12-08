@@ -58,18 +58,18 @@ export function calderaRim(x: number) {
   return Math.max(r.side * t * t * (3 - 2 * t), r.end);
 }
 
-/** La Caldera's design flight line (CITY.md 6.1): the sprint's gate line. Set apex to 12 if E1 lands. */
+/** La Caldera's design flight line (CITY.md 6.1): the sprint's gate line. The gate sets minApex 12 (E1), so the apex is 12. */
 export const CALDERA_LINE = {
   start: [-1.74, 54.53, -1009.98] as [number, number, number],
   target: [5.2, 51.68, -787.57] as [number, number, number],
-  apex: 8.3,
+  apex: 12,
 };
 
 /** The circuit's gate line (CITY.md 6.1): within 0.32 m of CALDERA_LINE in plan and 0.15 m in height. */
 export const CALDERA_LINE_CIRCUIT = {
   start: [-1.29, 54.52, -1008.4] as [number, number, number],
   target: [5.11, 51.68, -786.01] as [number, number, number],
-  apex: 8.16,
+  apex: 12,
 };
 
 /** The design line over world z: its x and y there, and t along it (0 at the lip, 1 at the target). */
