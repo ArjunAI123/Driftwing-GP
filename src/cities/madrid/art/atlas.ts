@@ -123,9 +123,39 @@ function rect(c: Cell, x: number, y: number, w: number, h: number, col: string) 
 }
 /** units: every painter works in a 224 x 224 box (s scales it to the real cell) */
 function base(c: Cell, col: string) { rect(c, 0, 0, 224, 224, col); }
+/** dot fields for speckle, written pixel by pixel once per (colours, count, size) and drawn with one drawImage */
+const dotFields = new Map<string, CanvasImageSource | null>();
+function dotField(cols: string[], n: number, size: number): CanvasImageSource | null {
+  const key = `${cols.join()}|${n}|${size}`;
+  if (dotFields.has(key)) return dotFields.get(key)!;
+  let field: CanvasImageSource | null = null;
+  const S = 224;
+  const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(S, S)
+    : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: S, height: S }) : null;
+  const g = canvas?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined;
+  if (canvas && g) {
+    const img = g.createImageData(S, S), d = img.data, r = mulberry32(n * 31 + size * 7 + cols.length);
+    const rgb = cols.map((h) => { const v = parseInt(h.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; });
+    for (let i = 0; i < n; i++) {
+      const [R, G, B] = rgb[i % rgb.length];
+      const x0 = Math.floor(r() * S), y0 = Math.floor(r() * S);
+      const w = Math.max(1, Math.round(size * (0.5 + r()))), h = Math.max(1, Math.round(size * (0.5 + r())));
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+        const o = (((y % S) * S) + (x % S)) * 4; // wraps, so tiled cells stay seamless
+        d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    field = canvas;
+  }
+  dotFields.set(key, field);
+  return field;
+}
 function speckle(c: Cell, cols: string[], n: number, size: number, alpha = 0.18) {
+  const f = dotField(cols, n, size);
+  if (!f) return;
   c.ctx.globalAlpha = alpha;
-  for (let i = 0; i < n; i++) rect(c, c.r() * 224, c.r() * 224, size * (0.5 + c.r()), size * (0.5 + c.r()), cols[i % cols.length]);
+  c.ctx.drawImage(f, c.x, c.y, 224 * c.s, 224 * c.s);
   c.ctx.globalAlpha = 1;
 }
 /** glass that lights at night: painted, then its alpha lowered to 0.5 (the window mask) */
@@ -152,10 +182,10 @@ function courses(c: Cell, rows: number, cols: number, joint: string, tones: stri
     rect(c, 0, i * h, 224, 1.5, joint);
   }
 }
-function railing(c: Cell, x: number, y: number, w: number, h: number) {
-  rect(c, x, y, w, 3, PAL.iron);
-  rect(c, x, y + h - 2, w, 2, PAL.iron);
-  for (let k = x; k <= x + w; k += 6) rect(c, k, y, 1.6, h, PAL.iron);
+function railing(c: Cell, x: number, y: number, w: number, h: number, col = PAL.iron) {
+  rect(c, x, y, w, 3, col);
+  rect(c, x, y + h - 2, w, 2, col);
+  for (let k = x; k <= x + w; k += 6) rect(c, k, y, 1.6, h, col);
 }
 function windowBay(c: Cell, x: number, y: number, w: number, h: number, frame: string, glass = PAL.glassDark) {
   rect(c, x - 4, y - 4, w + 8, h + 8, frame);
@@ -276,7 +306,7 @@ const PAINT_A: Painter[] = [
   (c) => { base(c, PAL.limestone); disc(c, 112, 112, 100, '#cdbf9f'); disc(c, 112, 112, 90, PAL.glassBlue); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; line(c, 112, 112, 112 + 90 * Math.sin(a), 112 - 90 * Math.cos(a), '#cdbf9f', 6); disc(c, 112 + 56 * Math.sin(a + 0.26), 112 - 56 * Math.cos(a + 0.26), 12, ['#8c3b2c', '#c9a24a', '#3d6f73'][k % 3]); } disc(c, 112, 112, 20, '#cdbf9f'); },
   (c) => { base(c, PAL.limestone); for (let k = 0; k < 9; k++) { const a0 = Math.PI + k * Math.PI / 9; line(c, 112 + 70 * Math.cos(a0), 200 + 70 * Math.sin(a0), 112 + 110 * Math.cos(a0), 200 + 110 * Math.sin(a0), '#bfb193', 3); } speckle(c, ['#a99c82'], 160, 3, 0.2); },
   (c) => { base(c, '#d8ccb2'); for (let y = 0; y < 224; y += 56) for (let x = 0; x < 224; x += 56) { rect(c, x + 6, y + 6, 44, 44, '#b6a98c'); rect(c, x + 14, y + 14, 28, 28, '#c8bb9f'); disc(c, x + 28, y + 28, 5, PAL.gilt); } },
-  (c) => { base(c, '#2a2622'); railing(c, 0, 20, 224, 184); for (let x = 0; x < 224; x += 28) disc(c, x + 14, 110, 10, PAL.iron); },
+  (c) => { base(c, '#15120f'); railing(c, 0, 20, 224, 184, '#59616a'); rect(c, 0, 16, 224, 8, '#59616a'); for (let x = 0; x < 224; x += 28) disc(c, x + 14, 110, 10, '#59616a'); },
   (c) => { base(c, '#3a3530'); rect(c, 0, 0, 224, 30, PAL.limestone); rect(c, 0, 194, 224, 30, PAL.limestone); for (let x = 6; x < 224; x += 28) { rect(c, x + 5, 30, 10, 164, '#ddd1b6'); disc(c, x + 10, 112, 11, '#ddd1b6'); disc(c, x + 10, 60, 7, '#ddd1b6'); } },
   // row 7: shading and plain
   (c) => { vgrad(c, [[0, '#ffffff'], [0.75, '#e6e6e6'], [1, '#8f8f8f']]); },
@@ -360,8 +390,8 @@ const SKIN = ['#e0b48c', '#c58c62', '#8e5a3a', '#f0c9a4', '#a86c48'];
 const HAIR = ['#2a1d14', '#4a3020', '#1a1410', '#7a5a3a', '#9a9a96'];
 
 /** figures: pose 0 seated, 1 standing, 2 arms up; drawn in a 224-unit box at (x0, width w) */
-function figure(c: Cell, x0: number, w: number, pose: number, shirt: string, skin: string, hair: string) {
-  const cx = x0 + w / 2, head = w * 0.2, top = pose === 1 ? 40 : 70;
+function figure(c: Cell, x0: number, w: number, pose: number, shirt: string, skin: string, hair: string, y0 = 0) {
+  const cx = x0 + w / 2, head = w * 0.2, top = y0 + (pose === 1 ? 40 : 70);
   rect(c, cx - w * 0.38, top + head * 2.2, w * 0.76, 224, shirt);
   disc(c, cx - w * 0.38 + w * 0.12, top + head * 2.2 + w * 0.12, w * 0.12, shirt);
   disc(c, cx + w * 0.38 - w * 0.12, top + head * 2.2 + w * 0.12, w * 0.12, shirt);
@@ -376,17 +406,27 @@ function figure(c: Cell, x0: number, w: number, pose: number, shirt: string, ski
     disc(c, cx + w * 0.39, top - 32, w * 0.09, skin);
   }
 }
+/** a strip: two staggered rows of about ten figures across a 448 x 224 box (painted at a uniform scale) */
 function strip(c: Cell, pose: number, way: number) {
-  const n = 10, w = 224 / n, rng = mulberry32(17 + way * 31);
-  for (let i = 0; i < n; i++) {
-    const shirt = rng() < 0.12 ? PAL.gpCream : CROWD[(Math.floor(rng() * CROWD.length) + way * 3) % CROWD.length];
-    figure(c, i * w + (rng() - 0.5) * 2, w, pose, shirt, SKIN[Math.floor(rng() * SKIN.length)], HAIR[Math.floor(rng() * HAIR.length)]);
+  const n = 10, w = c.w / n, rng = mulberry32(17 + way * 31);
+  for (const [row, y0] of [[0, -50], [1, 30]] as const) {
+    for (let i = -1; i <= n; i++) {
+      const shirt = rng() < 0.12 ? PAL.gpCream : CROWD[(Math.floor(rng() * CROWD.length) + way * 3) % CROWD.length];
+      const x = i * w + (row ? 0 : w / 2) + (rng() - 0.5) * 4;
+      figure(c, x + w * 0.06, w * 0.88, pose, shirt, SKIN[Math.floor(rng() * SKIN.length)], HAIR[Math.floor(rng() * HAIR.length)], y0 + (rng() - 0.5) * 8);
+    }
   }
 }
 
 const PAINT_D: Record<number, Painter> = {};
+/** cells painted at a uniform scale in a (224 x aspect) x 224 box instead of a stretched 224 square */
+const UNIFORM = new Set<Painter>();
 const strips = [CELL_D.STRIP_SEATED_A, CELL_D.STRIP_STANDING_A, CELL_D.STRIP_ARMS_A];
-for (let pose = 0; pose < 3; pose++) for (let way = 0; way < 3; way++) PAINT_D[strips[pose] + way] = (c) => strip(c, pose, way);
+for (let pose = 0; pose < 3; pose++) for (let way = 0; way < 3; way++) {
+  const p: Painter = (c) => strip(c, pose, way);
+  UNIFORM.add(p);
+  PAINT_D[strips[pose] + way] = p;
+}
 for (let k = 0; k < 8; k++) {
   const shirt = CROWD[k], skin = SKIN[k % SKIN.length], hair = HAIR[(k * 3) % HAIR.length];
   PAINT_D[CELL_D.FIGURE_0 + k] = (c) => figure(c, 40, 144, 0, shirt, skin, hair);
@@ -421,28 +461,53 @@ function wrapGutters(ctx: Ctx, x: number, y: number, w: number, h: number, g: nu
   ctx.drawImage(src, x - g, y, w + 2 * g, g, x - g, y + h, w + 2 * g, g);
 }
 
+function newCanvas(w: number, h: number): { canvas: CanvasImageSource; ctx: Ctx } | null {
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const canvas = new OffscreenCanvas(w, h);
+    const ctx = canvas.getContext('2d') as unknown as Ctx | null;
+    return ctx ? { canvas, ctx } : null;
+  }
+  if (typeof document === 'undefined') return null;
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const ctx = canvas.getContext('2d');
+  return ctx ? { canvas, ctx } : null;
+}
+
 function paintCells(ctx: Ctx, size: number, atlas: AtlasId, painters: Record<number, Painter> | Painter[], seed: number) {
   const cellPx = size / ATLAS_GRID, g = cellPx * GUTTER;
   ctx.clearRect(0, 0, size, size);
+  // each cell is painted on a small scratch canvas, then stamped 3 x 3 times (clipped) so its gutters wrap;
+  // copying within the big atlas instead would snapshot the whole atlas for every copy
+  const scratch = newCanvas(Math.ceil(cellPx * 4), Math.ceil(cellPx * 2));
   const ids = Object.keys(painters).map(Number);
   for (const id of ids) {
     const paint = (painters as Record<number, Painter>)[id];
     if (!paint) continue;
     const [col, row, cw, chh] = cellGrid(atlas, id);
     const x = col * cellPx + g, y = row * cellPx + g, w = cw * cellPx - 2 * g, h = chh * cellPx - 2 * g;
+    const target = scratch ? scratch.ctx : ctx;
+    const ox = scratch ? 0 : x, oy = scratch ? 0 : y;
+    if (scratch) target.clearRect(0, 0, w + 1, h + 1);
+    target.save();
+    target.beginPath();
+    target.rect(ox, oy, w, h);
+    target.clip();
+    // painters work in a 224-unit square; wide cells get a horizontal stretch, except the uniform ones
+    target.translate(ox, oy);
+    const uni = UNIFORM.has(paint);
+    target.scale(uni ? h / 224 : w / 224, h / 224);
+    const c: Cell = { ctx: target, x: 0, y: 0, w: uni ? (224 * w) / h : 224, h: 224, s: 1, r: mulberry32(seed + id * 7919) };
+    paint(c);
+    target.restore();
+    target.globalAlpha = 1;
+    target.globalCompositeOperation = 'source-over';
+    if (!scratch) { wrapGutters(ctx, x, y, w, h, g); continue; }
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x, y, w, h);
+    ctx.rect(x - g, y - g, w + 2 * g, h + 2 * g);
     ctx.clip();
-    // painters work in a 224-unit square; wide cells get a horizontal stretch via a transform
-    ctx.translate(x, y);
-    ctx.scale(w / 224, h / 224);
-    const c: Cell = { ctx, x: 0, y: 0, w: 224, h: 224, s: 1, r: mulberry32(seed + id * 7919) };
-    paint(c);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) ctx.drawImage(scratch.canvas, 0, 0, w, h, x + dx * w, y + dy * h, w, h);
     ctx.restore();
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    wrapGutters(ctx, x, y, w, h, g);
   }
 }
 

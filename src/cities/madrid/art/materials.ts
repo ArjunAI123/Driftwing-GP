@@ -138,7 +138,8 @@ function patchCommon(sh: THREE.WebGLProgramParametersWithUniforms, instanced: bo
 /** sample a tiled atlas cell with gradients taken before the wrap (no seams at tile edges) */
 const SAMPLE = (tex: string, extra = '') => /* glsl */ `
 vec2 mG = vUvM / vTile;
-vec2 mUV = vCell.xy + fract(mG) * vCell.zw;
+// the atlas runs down from the canvas top while v runs up the wall
+vec2 mUV = vCell.xy + vec2(fract(mG.x), 1.0 - fract(mG.y)) * vCell.zw;
 ${extra}
 vec4 mTex = textureGrad(${tex}, mUV, dFdx(mG) * vCell.zw, dFdy(mG) * vCell.zw);
 `;
@@ -186,7 +187,7 @@ uniform float uChase; uniform float uLedDay; uniform float uFloodFloor; uniform 
 int gm = int(vMat + 0.5);
 // screens cycle their four panels (each a quarter of the atlas wide)
 if (gm == 4) mUV.x = fract(mUV.x + 0.25 * mod(floor(uTime / 5.0 + vSeed), 4.0));
-if (gm == 3) { mUV = vCell.xy + fract(mG - vec2(uChase, 0.0)) * vCell.zw; }`)}
+if (gm == 3) { mUV.x = vCell.x + fract(mG.x - uChase) * vCell.z; }`)}
 diffuseColor.rgb *= mTex.rgb;`)
       .replace('#include <emissivemap_fragment>', `
 float gOn = uLights;
