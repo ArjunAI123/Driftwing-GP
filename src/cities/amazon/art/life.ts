@@ -186,8 +186,8 @@ export function lifeBuffers(track: Track, preset: PresetName) {
   // fireflies: half over the flooded forest and the lagoon on the circuit, a third on the sprint
   const wet = track.def.id === 'amazon-varzea' ? 0.5 : 0.3;
   for (let n = 0; n < sizes.firefly; n++) {
-    if (r() < wet) inEllipse('firefly', r() < 0.7 ? FLOODED : LAGOON, 0.4, 3.0, 0.22);
-    else besideRoad('firefly', 1, 30, 0.5, 4, 0.22);
+    if (r() < wet) inEllipse('firefly', r() < 0.7 ? FLOODED : LAGOON, 0.4, 3.0, 0.3);
+    else besideRoad('firefly', 1, 30, 0.5, 4, 0.3);
   }
   for (let n = 0; n < sizes.butterfly; n++) besideRoad('butterfly', 1, 14, 0.8, 3.5, 0.16);
   for (let n = 0; n < sizes.leaf; n++) besideRoad('leaf', 0, 12, 1, 8, 0.12);

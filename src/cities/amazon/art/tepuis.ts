@@ -135,7 +135,7 @@ void main() {
   float side = dwSunSide(dir, L);
   vec3 fogc = mix(uFog, uFogSun, side) + uSunColor * pow(max(dot(dir, L), 0.0), 8.0) * 0.12 * uGlow;
   float hh = clamp(vW.y / 400.0, 0.0, 1.0);
-  float haze = clamp(mix(0.92, 0.5, pow(hh, 0.7)) * uHaze, 0.0, 1.0);
+  float haze = clamp(mix(0.78, 0.32, pow(hh, 0.7)) * uHaze, 0.0, 1.0);
   col = mix(col, fogc, haze);
   gl_FragColor = vec4(col, uVis);
 }`;
@@ -177,7 +177,7 @@ export function tepuis(_track: Track, ctx: ExtrasContext): CityExtra[] {
       u.uMoon.value = a.stars;
       u.uTime.value = time;
       // as the backdrop: thicker haze in thick air, hidden by heavy cloud and fog
-      u.uHaze.value = Math.pow(Math.max(a.fogDensity, 1e-5) / 0.00045, 0.35) * 0.85;
+      u.uHaze.value = Math.pow(Math.max(a.fogDensity, 1e-5) / 0.00045, 0.35) * 0.8;
       const clouds = 1 - THREE.MathUtils.smoothstep(a.cloudCover, 0.6, 0.97);
       u.uVis.value = clouds * THREE.MathUtils.smoothstep(a.visibility, 0.4, 0.75);
       mesh.visible = u.uVis.value > 0.004;

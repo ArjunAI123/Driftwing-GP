@@ -13,6 +13,7 @@ import type { Track } from '../../../world/track';
 import type { Atmosphere } from '../../../render/tod';
 import type { CityExtra, ExtrasContext } from '../../artTypes';
 import { FALLS } from '../places';
+import { amazonHeight } from '../terrain';
 import { CORNERS, fogUniforms, paintedTexture, presetOf, quadBuffer, rng } from './fx';
 
 const G = 9.81;
@@ -28,6 +29,17 @@ const ROWS = 12;
 /** The curtain's local frame: the lip runs along x at local z 0; +z faces the gorge (south). */
 export const CURTAIN_AT = { x: (FALLS.x0 + FALLS.x1) / 2, z: FALLS.z };
 
+/** How far south of the lip's line (m) the land at (x, y) is: the face under the lip is not sheer
+ *  in the terrain (about 65° from 44 m to the pool), so the water clears it by `gap`. */
+export function faceOut(x: number, y: number, gap: number) {
+  let z = FALLS.z - 3;
+  while (z < FALLS.z + 40 && amazonHeight(x, z) > y - 0.3) z += 0.25;
+  return z - FALLS.z + gap;
+}
+
+/** Where the curtain meets the pool (the spray's foot): the face's foot under the middle chute. */
+export const sprayFoot = () => ({ x: FALLS.spray.x, y: FALLS.spray.y, z: Math.max(FALLS.spray.z, FALLS.z + faceOut(FALLS.spray.x, 0.5, 4)) });
+
 /** The curtains' geometry, in world space: front strips, the back copy, the lip. */
 export function curtainGeometry() {
   const pos: number[] = [], uv: number[] = [], info: number[] = [], idx: number[] = [];
@@ -39,12 +51,14 @@ export function curtainGeometry() {
     for (let r = 0; r <= ROWS; r++) {
       const t = r / ROWS;
       const y = top - drop * t;
-      const out = 3.2 * Math.sqrt(t) - 0.5 * t - (back ? 0.6 : 0);
+      const bow = 3.2 * Math.sqrt(t) - 0.5 * t - (back ? 0.6 : 0);
       const wide = wide0 * (1 + 0.15 * t);
       const tf = fallTime(drop * t);
       for (let c = 0; c <= cols; c++) {
         const u = c / cols;
         const x = cx + (u - 0.5) * wide;
+        // the free-fall bow, or clear of the face where the land leans out further
+        const out = r === 0 ? bow : Math.max(bow, faceOut(CURTAIN_AT.x + x, y, back ? 0.8 : 1.6));
         pos.push(CURTAIN_AT.x + x, y, CURTAIN_AT.z + out);
         uv.push(x / 7, tf);
         info.push(t, back ? 0.72 : 1, u);
@@ -237,6 +251,7 @@ export function fallsWater(_track: Track, ctx: ExtrasContext): CityExtra[] {
   curtain.renderOrder = 2;
   group.add(curtain);
 
+  const foot = sprayFoot();
   const nFoot = low ? SPRAY.footLow : SPRAY.foot, nVeil = low ? 0 : SPRAY.veil;
   const { g: sGeo, arrays } = quadBuffer(nFoot + nVeil, { aCorner: 2, aSeed: 4, position: 3 });
   const r = rng(11);
@@ -246,13 +261,13 @@ export function fallsWater(_track: Track, ctx: ExtrasContext): CityExtra[] {
       const v = q * 4 + c;
       arrays.aCorner.set([CORNERS[c][0], CORNERS[c][1] * 2 - 1], v * 2);
       arrays.aSeed.set(seed, v * 4);
-      arrays.position.set([FALLS.spray.x, FALLS.spray.y, FALLS.spray.z], v * 3);
+      arrays.position.set([foot.x, foot.y, foot.z], v * 3);
     }
   }
   const sUni = {
     ...fogUniforms(),
     uTime: { value: 0 },
-    uFoot: { value: new THREE.Vector3(FALLS.spray.x, FALLS.spray.y, FALLS.spray.z) },
+    uFoot: { value: new THREE.Vector3(foot.x, foot.y, foot.z) },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uSunColor: { value: new THREE.Color() },
     uAmb: { value: new THREE.Color() },
