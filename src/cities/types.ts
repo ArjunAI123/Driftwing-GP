@@ -112,9 +112,9 @@ export interface SceneryKit {
   shadowLodBeyond?: number;
   /** the kinds that cast shadows, a subset of `kinds` (default: every kind not in `shadowless`) */
   casters?: string[];
-  /** the near band's draw cells (m across; default 160): larger cells cost fewer draw calls and
-   *  more triangles, since a cell turns simple only once its nearest tree is past the switch */
-  nearCell?: number;
+  /** draw the scenery tree by tree (src/world/sceneryTrees.ts): one detailed and one simple mesh per
+   *  kind, refilled each frame with the trees in view, each at its own LOD (default: cells) */
+  perTree?: boolean;
 }
 
 export type PropGround = 'land' | 'water' | 'shore';

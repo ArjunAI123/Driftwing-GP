@@ -34,9 +34,6 @@ const SCALE: Record<string, [number, number]> = {
 export const LOD_AT: Record<string, number> = { kapok: 120, canopy: 160, palm: 110, strangler: 120, shrub: 70, rock: 50 };
 /** Casters past this distance from the shadow's focus cast with their simple mesh (E5). */
 export const SHADOW_LOD_BEYOND = 60;
-/** The near band's draw cells (m; the base's are 160): a quarter of the draw calls, for the
- *  triangles of the trees a cell keeps detailed further out (CITY.md section 10; DECISIONS ## P6). */
-export const NEAR_CELL = 320;
 /** The kinds that cast shadows: the trees, not the verge or the rocks. */
 export const CASTERS = ['kapok', 'canopy', 'palm', 'strangler'];
 
@@ -87,8 +84,8 @@ export function weights(biome: string, h: number, slope: number, rd: number, x: 
   const fall = rd < 50 ? 1 : Math.max(0.4, 1 - ((rd - 50) / 100) * 0.6);
   const under = rd < UNDER_REACH ? 0.3 : 0;
   switch (biome) {
-    case 'varzea': return { canopy: 0.4 * fall, kapok: inGrove(x, z) ? 0.045 : 0, palm: (h < 4.5 ? 0.16 : h < 7 ? 0.06 : 0) * fall, shrub: under };
-    case 'terra': return { canopy: 0.42 * fall, kapok: inGrove(x, z) ? 0.045 : 0, shrub: under, strangler: patch(x, z, 2, 0.4) ? 0.08 : 0 };
+    case 'varzea': return { canopy: 0.3 * fall, kapok: inGrove(x, z) ? 0.04 : 0, palm: (h < 4.5 ? 0.16 : h < 7 ? 0.06 : 0) * fall, shrub: under };
+    case 'terra': return { canopy: 0.32 * fall, kapok: inGrove(x, z) ? 0.04 : 0, shrub: under, strangler: patch(x, z, 2, 0.4) ? 0.08 : 0 };
     case 'flooded': return { canopy: 0.18, palm: 0.26, shrub: rd < UNDER_REACH ? 0.04 : 0 };
     case 'face': {
       const scree = patch(x, z, 3, 0.5);
@@ -260,5 +257,5 @@ export const scenery: SceneryKit = {
   lodAt: LOD_AT,
   shadowLodBeyond: SHADOW_LOD_BEYOND,
   casters: CASTERS,
-  nearCell: NEAR_CELL,
+  perTree: true,
 };

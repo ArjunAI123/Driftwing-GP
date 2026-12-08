@@ -82,7 +82,7 @@ describe('P6 nature', async () => {
       const e = (want[kind] ?? 0) / n, o = (got[kind] ?? 0) / n;
       expect(Math.abs(o - e), `${kind}: ${o.toFixed(4)} against ${e.toFixed(4)}`).toBeLessThanOrEqual(Math.max(0.03 * e, 0.004));
     }
-    expect(Object.values(got).reduce((a, b) => a + b, 0)).toBeGreaterThan(1000);
+    expect(Object.values(got).reduce((a, b) => a + b, 0)).toBeGreaterThan(500);
   });
 
   it('only the verge near a ramp flight and in the clearings, and no crown over a flight\'s road', () => {
@@ -153,30 +153,37 @@ describe('P6 nature', async () => {
     } finally { g.document = had; }
   });
 
-  it('E5: other cities keep the base scenery; the Amazon\'s kinds switch at their own distances', () => {
+  it('E5: other cities keep the base scenery; the Amazon draws tree by tree, each kind at its own distance', () => {
     const jk = cityOf('japan').kit.scenery;
-    expect([jk.lodAt, jk.shadowLodBeyond, jk.casters, jk.nearCell]).toEqual([undefined, undefined, undefined, undefined]);
+    expect([jk.lodAt, jk.shadowLodBeyond, jk.casters, jk.perTree]).toEqual([undefined, undefined, undefined, undefined]);
     const t = tracks['amazon-canopy'];
     const items = placeScenery(t, 0.75, placeProps(t));
     const b = buildScenery(items, createSceneryMaterial(), true, 'amazon');
-    const names = (b.group.children as InstanceType<typeof THREE.InstancedMesh>[]).map((m) => m.name);
-    expect(names.filter((n) => n.startsWith('shadow-')).sort()).toEqual(['shadow-canopy', 'shadow-canopy~1', 'shadow-kapok', 'shadow-kapok~1', 'shadow-palm', 'shadow-palm~1', 'shadow-strangler', 'shadow-strangler~1']);
-    // a near cell's canopy turns simple past 160 m (on Medium), its kapoks past 120 m
+    const meshes = b.group.children as InstanceType<typeof THREE.InstancedMesh>[];
+    expect(meshes.filter((m) => m.name.startsWith('shadow-')).map((m) => m.name).sort()).toEqual(['shadow-canopy', 'shadow-canopy~1', 'shadow-kapok', 'shadow-kapok~1', 'shadow-palm', 'shadow-palm~1', 'shadow-strangler', 'shadow-strangler~1']);
+    expect(meshes.length).toBeLessThanOrEqual(6 * 3 + 8);
     const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 3600);
-    const kinds = new Map<string, { near: number; simple: boolean }[]>();
-    cam.position.set(t.x[200], t.y[200] + 2.6, t.z[200]); cam.updateMatrixWorld();
+    const i = 300;
+    cam.position.set(t.x[i] - t.tx[i] * 7, t.y[i] + 2.6, t.z[i] - t.tz[i] * 7);
+    cam.lookAt(t.x[i] + t.tx[i] * 10, t.y[i] + 1.2, t.z[i] + t.tz[i] * 10);
+    cam.updateMatrixWorld();
     b.update(cam, 650);
-    for (const m of b.group.children as InstanceType<typeof THREE.InstancedMesh>[]) {
-      if (!/^\w+-n/.test(m.name) || m.name.endsWith('~1') || !m.boundingSphere) continue;
-      const simple = b.group.getObjectByName(`${m.name}~1`)!;
-      if (!m.visible && !simple.visible) continue;
-      const kind = m.name.split('-')[0], gap = cam.position.distanceTo(m.boundingSphere.center) - m.boundingSphere.radius;
-      (kinds.get(kind) ?? kinds.set(kind, []).get(kind)!).push({ near: gap, simple: simple.visible });
+    const m4 = new THREE.Matrix4(), s = new THREE.Sphere();
+    let checked = 0;
+    for (const kind of T.KINDS) for (const lod of [0, 1]) {
+      const mesh = b.group.getObjectByName(`${kind}-near${lod ? '~1' : ''}`) as InstanceType<typeof THREE.InstancedMesh> | undefined;
+      if (!mesh) continue;
+      const bs = amazonTree(kind, 0).boundingSphere!;
+      for (let k = 0; k < mesh.count; k++) {
+        mesh.getMatrixAt(k, m4);
+        s.copy(bs).applyMatrix4(m4);
+        const gap = cam.position.distanceTo(s.center) - s.radius;
+        if (lod) expect(gap, `${kind} simple at ${gap.toFixed(0)} m`).toBeGreaterThan(T.LOD_AT[kind] - 0.01);
+        else expect(gap, `${kind} detailed at ${gap.toFixed(0)} m`).toBeLessThanOrEqual(T.LOD_AT[kind] + 6.01);
+        checked++;
+      }
     }
-    for (const [kind, list] of kinds) for (const { near, simple } of list) {
-      if (near > T.LOD_AT[kind] + 8) expect(simple, `${kind} at ${near.toFixed(0)} m`).toBe(true);
-      if (near < T.LOD_AT[kind]) expect(simple, `${kind} at ${near.toFixed(0)} m`).toBe(false);
-    }
+    expect(checked).toBeGreaterThan(100);
     b.dispose();
   }, 60000);
 });

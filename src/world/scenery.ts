@@ -8,6 +8,7 @@ import { worldUniforms } from './terrainMesh';
 import type { SceneryItem, SceneryKind } from './sceneryLayout';
 import { cityOf } from '../cities';
 import { cityArt } from '../cities/art';
+import { buildTreeScenery } from './sceneryTrees';
 
 /** One kind's shape at scale 1 in a city, at a level of detail (0 is the nearest). */
 export function kindGeometry(city: string, kind: SceneryKind, lod: number) {
@@ -97,11 +98,12 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
   for (const k of SCENERY_KINDS) for (const lod of [0, 1]) geos.set(`${k}${lod}`, kindGeometry(city, k, lod));
   const casters: SceneryKind[] = shadows ? (kit.casters ?? SCENERY_KINDS).filter((k) => SCENERY_KINDS.includes(k) && !kit.shadowless.includes(k)) : [];
   const casterCount = casters.map(() => 0);
+  // a kit may draw its scenery tree by tree instead (sceneryTrees.ts)
+  if (kit.perTree) return buildTreeScenery(items, material, shadows, kit, art, geos, SCENERY_SHADOW_LAYER);
   // bucket into cells: small near the road (good culling), large further out
-  const nearCell = kit.nearCell ?? 160;
   const buckets = new Map<string, SceneryItem[]>();
   for (const it of items) {
-    const size = it.far ? 400 : nearCell;
+    const size = it.far ? 400 : 160;
     const key = `${it.far ? 'f' : 'n'}${Math.floor(it.x / size)},${Math.floor(it.z / size)}`;
     let b = buckets.get(key);
     if (!b) buckets.set(key, (b = []));
