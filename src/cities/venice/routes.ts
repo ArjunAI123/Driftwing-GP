@@ -62,7 +62,7 @@ export function laguna(): RouteDef {
     // one kind for both sides (the engine's rule); 'none' stretches are open to the water on one side
     barrierZones: [
       { from: 0, to: 165, kind: 'stone' }, { from: 165, to: 320, kind: 'none' }, { from: 320, to: 1850, kind: 'stone' },
-      { from: 1850, to: 2010, kind: 'none' }, { from: 2060, to: 2420, kind: 'wood' }, { from: 2420, to: 2647, kind: 'stone' },
+      { from: 1850, to: 2010, kind: 'none' }, { from: 2080, to: 2420, kind: 'wood' }, { from: 2420, to: 2647, kind: 'stone' },
     ],
     driftZones: [{ from: 1500, to: 1830, name: 'Campo dei Remi and the Zattere turn' }],
     // R2, the Ponte Grande: the hump's crest throws the car (R1 stays a hump only)
@@ -107,7 +107,7 @@ export function ponteLungo(): RouteDef {
     barrierZones: [
       { from: 0, to: 200, kind: 'concrete' }, { from: 200, to: 1300, kind: 'stone' }, { from: 1300, to: 1930, kind: 'none' },
       { from: 1930, to: 2780, kind: 'stone' },
-      { from: 2780, to: 2940, kind: 'none' }, { from: 2990, to: 3350, kind: 'wood' }, { from: 3350, to: 3480, kind: 'stone' },
+      { from: 2780, to: 2940, kind: 'none' }, { from: 3005, to: 3350, kind: 'wood' }, { from: 3350, to: 3480, kind: 'stone' },
     ],
     driftZones: [{ from: 1040, to: 1300, name: 'Porta di Terra' }],
     // La Passerella, a timber kicker on the causeway (race metre 394); R3, the Ponte delle Sfide's crest
