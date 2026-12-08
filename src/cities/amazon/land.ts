@@ -54,10 +54,12 @@ const S = (base: string, alt: string, mix: number, veg: string, rock: string): S
 /** ATMOSPHERE 2.1's GroundStyle per biome. */
 const STYLE: Record<string, Style> = {
   beach: S('#c9ae7c', '#8d7650', 0.5, '#8d7650', '#8b7b63'),
-  varzea: S('#3d3322', '#5a4630', 0.35, '#3a5226', '#6f6558'),
+  // the forest floors: dark leaf litter and moss under the canopy (the review: the first paint read
+  // as red laterite between bare trunks)
+  varzea: S('#2f2e1c', '#34482a', 0.55, '#3a5226', '#6f6558'),
   flooded: S('#4a3a28', '#2a2218', 0.4, '#3a4a22', '#6f6558'),
   face: S('#9a4a2c', '#7a3a22', 0.3, '#4a6a2a', '#6f6558'),
-  terra: S('#4a3c26', '#3f5a2a', 0.4, '#3f5a2a', '#6f6558'),
+  terra: S('#33301d', '#36502a', 0.6, '#3f5a2a', '#6f6558'),
   gorge: S('#2e2b28', '#2f4a2a', 0.3, '#2f4a2a', '#3a3632'),
   clearing: S('#6b8a3a', '#7d9a46', 0.5, '#7d9a46', '#8e4a2b'),
 };
@@ -89,7 +91,7 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
   const n = landNoise(x, z, 1.3) * 0.5 + 0.5;
   set(o, st.base);
   mixInto(o, st.alt, st.mix * n * 1.6 > 1 ? 1 : st.mix * n * 1.6);
-  o.veg = biome === 'beach' || biome === 'river' ? 0.05 : biome === 'gorge' ? 0.15 : biome === 'face' ? 0.35 : biome === 'clearing' ? 0.9 : 0.75;
+  o.veg = biome === 'beach' || biome === 'river' ? 0.05 : biome === 'gorge' ? 0.15 : biome === 'face' ? 0.35 : biome === 'clearing' ? 0.9 : biome === 'terra' || biome === 'varzea' ? 0.3 : 0.75;
   o.tone = 1;
   // 2. the shore: wet sand at the waterline (and the beach's wet band within 6 m of the water)
   const above = water !== null ? h - water : h;
@@ -123,7 +125,7 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
   if (biome === 'varzea' || biome === 'terra') {
     const r = hash2(Math.floor(x / 0.6), Math.floor(z / 0.6));
     if (r < 0.25) mixInto(o, STYLE.varzea.alt, 0.5);
-    else if (r < 0.33) mixInto(o, LEAVES, 0.5);
+    else if (r < 0.31) mixInto(o, LEAVES, 0.35);
     else if (r < 0.43) mixInto(o, MOSS, 0.5);
   }
   // 7. clearings: grass with laterite paths

@@ -1303,7 +1303,7 @@ describe('P6 nature', async () => {
   const { cityOf } = await import('../../src/cities');
   const T = await import('../../src/cities/amazon/trees');
   const { amazonTree } = await import('../../src/cities/amazon/art/trees');
-  const { shellGeometry, shellHeight, SHELL } = await import('../../src/cities/amazon/art/shell');
+  const { shellGeometry, shellHeight, shellEdges, SHELL } = await import('../../src/cities/amazon/art/shell');
   const { land } = await import('../../src/cities/amazon/land');
   const { canopyTop, amazonHeight } = await import('../../src/cities/amazon/terrain');
   const { FLIGHT_SPANS, CLEARINGS } = await import('../../src/cities/amazon/places');
@@ -1379,8 +1379,9 @@ describe('P6 nature', async () => {
     let full = 0;
     for (let i = 0; i < p.count; i += 3) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = T.roadDist(x, z);
-      if (d < SHELL.hole) expect(y, `a shell vertex ${d.toFixed(0)} m from a road`).toBeLessThanOrEqual(Math.max(amazonHeight(x, z), -1) + 3.01);
-      if (d >= SHELL.full && shellHeight(x, z) !== null) { expect(y).toBeCloseTo(canopyTop(x, z) - 1.5, 3); full++; }
+      const [hole, fullAt] = shellEdges(x, z);
+      if (d < hole) expect(y, `a shell vertex ${d.toFixed(0)} m from a road`).toBeLessThanOrEqual(Math.max(amazonHeight(x, z), -1) + 3.01);
+      if (d >= fullAt && shellHeight(x, z) !== null) { expect(y).toBeCloseTo(canopyTop(x, z) - 1.5, 3); full++; }
     }
     expect(full).toBeGreaterThan(1000);
     expect(shellHeight(78, -508 + 0), 'the Mother Tree\'s glade is open').toBeNull();

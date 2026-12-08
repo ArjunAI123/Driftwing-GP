@@ -27,7 +27,7 @@ const BANDS: Record<string, [number, number, number][]> = {
 /** Scale ranges by kind [lo, hi] (ATMOSPHERE.md 3.3). The engine gives every kind the same stretch
  *  (0.85-1.2). */
 const SCALE: Record<string, [number, number]> = {
-  kapok: [0.85, 1.2], canopy: [0.8, 1.25], palm: [0.8, 1.25], shrub: [0.7, 1.4], strangler: [0.8, 1.2], rock: [0.5, 1.9],
+  kapok: [0.85, 1.2], canopy: [0.8, 1.25], palm: [0.8, 1.25], shrub: [0.9, 1.7], strangler: [0.8, 1.2], rock: [0.5, 1.9],
 };
 
 /** Per-kind LOD1 distances on Medium (E5): where each kind's outline stops changing visibly. */
@@ -41,7 +41,7 @@ export const CASTERS = ['kapok', 'canopy'];
 /** The band edge between the near forest and the far band (m from a road's centre line). */
 const NEAR = 150;
 /** Understory grows only this close to a road (thinned from 45 m: CITY.md section 10, step 3). */
-const UNDER_REACH = 30;
+const UNDER_REACH = 38; // (30 after step 3; the review brought the verge back for a denser look, within the share)
 /** Near-band density kept beside Buttress Alley and the Canopy Stair (section 10, step 4). */
 const THIN_KEEP = 0.75;
 /** Within this many metres of a ramp flight's road (25 m past the corridor's edge), only the verge. */
@@ -83,7 +83,7 @@ export function weights(biome: string, h: number, slope: number, rd: number, x: 
     default: return {};
   }
   const fall = rd < 50 ? 1 : Math.max(0.4, 1 - ((rd - 50) / 100) * 0.6);
-  const under = rd < UNDER_REACH ? 0.3 : 0;
+  const under = rd < UNDER_REACH ? 0.48 : 0;
   switch (biome) {
     case 'varzea': return { canopy: 0.3 * fall, kapok: inGrove(x, z) ? 0.04 : 0, palm: (h < 4.5 ? 0.16 : h < 7 ? 0.06 : 0) * fall, shrub: under };
     case 'terra': return { canopy: 0.32 * fall, kapok: inGrove(x, z) ? 0.04 : 0, shrub: under, strangler: patch(x, z, 2, 0.4) ? 0.08 : 0 };

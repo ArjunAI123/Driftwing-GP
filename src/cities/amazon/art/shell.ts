@@ -13,19 +13,29 @@ import { amazonHeight, canopyTop, zoneAt } from '../terrain';
 import { roadDist } from '../trees';
 
 /** The shell's extent and its edges (m from the nearer road's centre line). */
-export const SHELL = { x0: -1700, x1: 2100, z0: -3200, z1: 1100, grid: 36, lowGrid: 72, hole: 110, full: 140, tile: 60 };
+export const SHELL = { x0: -1700, x1: 2100, z0: -3200, z1: 1100, grid: 36, lowGrid: 72, hole: 110, full: 140, tile: 60, nearHole: 62, nearFull: 100 };
+
+/** The hole's and the skirt's edges at (x, z): in the dry forest (terra firme and várzea) the skirt
+ *  comes in to 62-100 m as a green wall behind the near trunks, so the forest never reads as a park
+ *  with sky between its trunks (the review's fix); elsewhere 110-140 m. */
+export function shellEdges(x: number, z: number, h = amazonHeight(x, z)): [number, number] {
+  const zn = zoneAt(x, z, h);
+  return zn === 'terra' || zn === 'varzea' ? [SHELL.nearHole, SHELL.nearFull] : [SHELL.hole, SHELL.full];
+}
 
 /** The shell's height at a vertex, or null where it has a hole (near a road, open ground, the
  *  escarpment's face where the canopy is under 10 m). */
 export function shellHeight(x: number, z: number): number | null {
   const d = roadDist(x, z);
-  if (d < SHELL.hole) return null;
+  if (d < SHELL.nearHole) return null;
+  const h = amazonHeight(x, z);
+  const [hole, full] = shellEdges(x, z, h);
+  if (d < hole) return null;
   const top = canopyTop(x, z);
   if (top <= 0) return null;
-  const h = amazonHeight(x, z);
   if (top - h < 10) return null;
-  if (d >= SHELL.full) return top - 1.5;
-  return lerp(h + 3, top - 1.5, smoothstep(SHELL.hole, SHELL.full, d));
+  if (d >= full) return top - 1.5;
+  return lerp(h + 3, top - 1.5, smoothstep(hole, full, d));
 }
 
 /** The shell's geometry on a grid (36 m, 72 m on Low): quads with a corner in the shell; corners in a
@@ -46,6 +56,8 @@ export function shellGeometry(grid: number): THREE.BufferGeometry {
     const patchy = 0.94 + 0.12 * (0.5 + 0.5 * Math.sin(x * 0.0071 + Math.sin(z * 0.0053) * 2.1) * Math.cos(z * 0.0063 - x * 0.0021));
     if (zone === 'flooded') c.setRGB(1, 1, 1).lerp(wet, 0.35).multiplyScalar(1.06 * patchy);
     else c.setScalar((zone === 'terra' ? 0.92 : 1) * patchy);
+    // the skirt's foot is the shaded understory: darker low down
+    if (y !== null) c.multiplyScalar(lerp(0.55, 1, smoothstep(h + 3, h + 22, y)));
     tint[k * 3] = c.r; tint[k * 3 + 1] = c.g; tint[k * 3 + 2] = c.b;
   }
   const pos: number[] = [], col: number[] = [], uv: number[] = [];

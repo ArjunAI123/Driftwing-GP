@@ -252,7 +252,7 @@ function shaftMesh(track: Track, n: number) {
     const lat = side * (track.halfW[i] + 4 + r() * 6);
     const x = track.x[i] + track.rx[i] * lat, z = track.z[i] + track.rz[i] * lat;
     const y = Math.max(track.terrainHeight(x, z, i), track.y[i] - 1);
-    const width = 3 + r() * 3, seed = r();
+    const width = 4 + r() * 4, seed = r();
     for (let c = 0; c < 4; c++) {
       const v = q * 4 + c;
       arrays.aBase.set([x, y, z], v * 3);
@@ -274,7 +274,7 @@ function shaftMesh(track: Track, n: number) {
     // only while the sun is 4–40° up under a broken sky
     const el = Math.asin(Math.max(-1, Math.min(1, a.sunDir.y))) * 57.2958;
     const vis = smooth(3, 6, el) * (1 - smooth(36, 42, el)) * (1 - smooth(0.5, 0.65, a.cloudCover));
-    const k = 0.08 * (1 - weatherFog(a)) * vis * a.sunIntensity * 0.45;
+    const k = 0.09 * (1 - weatherFog(a)) * vis * a.sunIntensity; // brighter than ATMOSPHERE's 0.036: they vanished against the sky
     mesh.visible = k > 0.002;
     uniforms.uColor.value.copy(a.sunColor).multiplyScalar(k);
     uniforms.uSunDir.value.copy(a.sunDir);
@@ -285,7 +285,8 @@ function shaftMesh(track: Track, n: number) {
 
 // ---------------------------------------------------------------- rain streaks (ATMOSPHERE §7)
 
-export const RAIN_BOX: [number, number, number] = [60, 40, 60];
+/** The streaks' box round the camera: small, so its fixed count reads as a downpour near the car. */
+export const RAIN_BOX: [number, number, number] = [36, 24, 36];
 
 const rainVert = /* glsl */ `
 attribute vec3 aOff;    // a place in the box
@@ -305,9 +306,9 @@ void main() {
   tail *= clamp(L, 0.9, 4.0) / max(L, 1e-3);
   vec3 toCam = normalize(cameraPosition - p);
   vec3 side = normalize(cross(normalize(tail), toCam) + vec3(1e-4, 0.0, 0.0));
-  vec3 w = p + tail * aCorner.y + side * aCorner.x * 0.03 * (1.0 + aRand) * (0.6 + 0.05 * distance(p, cameraPosition));
+  vec3 w = p + tail * aCorner.y + side * aCorner.x * 0.009 * (1.0 + aRand) * (0.6 + 0.08 * distance(p, cameraPosition));
   float d = distance(p, cameraPosition);
-  vA = (1.0 - smoothstep(18.0, 30.0, d)) * smoothstep(0.6, 2.0, d) * (1.0 - 0.6 * aCorner.y);
+  vA = (1.0 - smoothstep(11.0, 18.0, d)) * smoothstep(0.6, 2.0, d) * (1.0 - 0.6 * aCorner.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`;
 
@@ -366,7 +367,7 @@ function rainMesh(n: number) {
     mesh.visible = a.rain > 0.02;
     uniforms.uRel.value.copy(uniforms.uFall.value).sub(vel);
     uniforms.uTime.value = time;
-    uniforms.uAlpha.value = 0.22 * Math.min(1, a.rain * 1.3);
+    uniforms.uAlpha.value = 0.34 * Math.min(1, a.rain * 1.3);
     // lit by the sky: bright by day, dim at night
     uniforms.uColor.value.copy(base).multiplyScalar(0.25 + 0.75 * Math.min(1, a.envIntensity));
   };
