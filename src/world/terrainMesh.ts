@@ -518,9 +518,13 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
         if (c >= first) arr.set(list, n);
         n += list.length;
       }
-      g.index.clearUpdateRanges();
-      if (n > from) g.index.addUpdateRange(from, n - from);
-      g.index.needsUpdate = true;
+      // queue the range without clearing earlier ones: a frame this mesh isn't drawn leaves its
+      // range waiting, and three.js clears the list once it has uploaded them. A list that only got
+      // shorter needs no upload: the draw range hides the tail.
+      if (n > from) {
+        g.index.addUpdateRange(from, n - from);
+        g.index.needsUpdate = true;
+      }
       g.geo.setDrawRange(0, n);
     }
   };

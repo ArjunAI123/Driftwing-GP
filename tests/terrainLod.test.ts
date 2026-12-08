@@ -138,3 +138,54 @@ describe.each(['japan-gates', ...Object.keys(ROUTES).filter((id) => id !== 'japa
     expect(kept).toBeLessThan(total * 0.9);
   }, 60000);
 });
+
+describe('terrain index uploads', () => {
+  /** What the GPU holds of a mesh's index: three.js uploads the queued ranges (or the whole buffer if
+   *  none) when a drawn frame finds a new version, then clears the list. */
+  class Mirror {
+    gpu: Uint32Array; version: number;
+    constructor(private attr: THREE.BufferAttribute) { this.gpu = Uint32Array.from(attr.array); this.version = attr.version; }
+    draw() {
+      const a = this.attr;
+      if (a.version === this.version) return;
+      if (!a.updateRanges.length) this.gpu.set(a.array);
+      for (const r of a.updateRanges) this.gpu.set(a.array.subarray(r.start, r.start + r.count), r.start);
+      a.clearUpdateRanges();
+      this.version = a.version;
+    }
+  }
+
+  it('keeps what the GPU draws equal to the chosen chunks, with frames left undrawn between changes', () => {
+    const track = new Track(ROUTES['japan-gates']());
+    const terrain = buildTerrain(track, new THREE.MeshStandardMaterial(), PRESETS.medium.terrainDetail);
+    const ms = meshes(terrain);
+    const mirrors = ms.map((m) => new Mirror(m.geometry.index!));
+    const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 4000);
+    let undrawn = 0, shrinksWithoutUpload = 0, frames = 0;
+    for (let i = 0; i < track.n; i += 7) {
+      for (const turn of [0, 0.35, -0.35]) {
+        const j = track.idx(i + 6);
+        cam.position.set(track.x[i], track.y[i] + 3, track.z[i]);
+        cam.lookAt(track.x[j] + Math.sin(turn) * 40, track.y[j] + 1, track.z[j] + Math.cos(turn) * 40);
+        cam.updateMatrixWorld();
+        const before = ms.map((m) => [m.geometry.index!.version, m.geometry.drawRange.count]);
+        terrain.update!(cam, 1080);
+        ms.forEach((m, k) => {
+          const [v, c] = before[k];
+          if (m.geometry.index!.version === v && m.geometry.drawRange.count < c) shrinksWithoutUpload++;
+        });
+        frames++;
+        // every third frame isn't drawn: its queued ranges must wait for the next drawn one
+        if (frames % 3 === 0) { undrawn++; continue; }
+        ms.forEach((m, k) => {
+          mirrors[k].draw();
+          const n = Math.min(m.geometry.drawRange.count, m.geometry.index!.count);
+          expect(Array.from(mirrors[k].gpu.subarray(0, n))).toEqual(Array.from(m.geometry.index!.array.subarray(0, n)));
+        });
+      }
+    }
+    expect(undrawn).toBeGreaterThan(10);
+    // a list that only got shorter is drawn from what the GPU already has
+    expect(shrinksWithoutUpload).toBeGreaterThan(0);
+  }, 120000);
+});
