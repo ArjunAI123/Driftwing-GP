@@ -17,3 +17,7 @@
 - Glass towers over 150 m get a blinking red aviation glow (c.glows, kind 'aviation').
 - c.bands: circles along each L0 lot within 40 m of a corridor (r = half the short side), ground to roof.
 - districts.ts builds both routes' Tracks once (cached in roadIndex()); trees.ts still builds its own copies (not mine to change).
+- L1 sectors: all L1 lots go into two sectors (east and west of the river) instead of the sink's 1,200 m grid: at most 2 draws; since every vertex of a sector is submitted, the L1 set per route is thinned to stay <= 45 k (rainlight ~44 k, lumen ~27 k): lots this route never sees at L0 that are under 26 m and over 1.1 km from it are skipped, and under 30 m and over 600 m lose their roof. The audit checks both.
+- Lots keep 3 m off the far skyline's tower footprints (skylinePlan().towers, imported from art/skyline.ts: districts.ts now pulls three.js in through it, which is harmless in Node and the game; the lead may move skylinePlan to a pure file).
+- Measured (Medium, same camera, tiles stubbed vs on, 1,200 m sectors at the time): grid +4 draws / +49 k counted triangles; Lantern Avenue at night +17 draws / +50 k. With two L1 sectors the Lantern view drops about 3 draws (estimate ~14). Node estimate of L0 in view: ~4.5-6 k triangles at both views.
+- Shots: /tmp/ny-districts-shots (grid, lantern, canyon-high, bends), /tmp/ny-districts-shots3.
