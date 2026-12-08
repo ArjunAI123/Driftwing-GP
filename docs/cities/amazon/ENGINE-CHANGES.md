@@ -64,6 +64,7 @@ before.
   near, and larger cells to save draws cost even more triangles); tree by tree it is 7–34 draws and 50–205 k
   (DECISIONS.md ## P6). The cost: a loop over the route's trees per frame (about 6,400 on the sprint at Medium, six
   plane tests each) and an instance-buffer upload of the trees in view; no allocation per frame.
+- Cheaper tree refill (`sceneryTrees.ts` only): trees stored in 64 m cells, only cells reaching the camera's range and frustum walked (distance first, planes second), refilled every 2nd frame with the view widened by 4 m and 3° (a cut, or a new lens or distance, refills at once).
 
 **Proof that other cities are unchanged:** a scratch script built Lake Kagami's scenery on both its routes at
 Low, Medium and High with the old and the new `scenery.ts` side by side and stepped a race camera and the sun
