@@ -117,6 +117,7 @@ export function audit(): string[] {
     bad(TILE_STATS.other <= 200, `${t.def.id}: a back lot has ${TILE_STATS.other} triangles (want <= 200)`);
     bad(TILE_STATS.l1 <= 12, `${t.def.id}: an L1 lot has ${TILE_STATS.l1} triangles (want <= 12)`);
     bad(TILE_STATS.lattice <= 6000, `${t.def.id}: ${TILE_STATS.lattice} lattice triangles from the lots (want <= 6000)`);
+    bad(tri1 <= 45000 && c.tiles.far.size <= 2, `${t.def.id}: L1 ${tri1} triangles in ${c.tiles.far.size} sectors (want <= 45 k in <= 2: they are all submitted)`);
     bad(tri0 > 0 && tri1 > 0, `${t.def.id}: no tiles (${tri0}) or sectors (${tri1})`);
     void c.bands.length;
   }

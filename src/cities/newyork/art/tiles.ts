@@ -275,12 +275,11 @@ function routeDist(l: Lot, sub: Float32Array) {
 
 /** L1 thinning for lots this route never sees up close: low ones far back are hidden behind the
  *  nearer blocks (skipped), and low roofs seen from far away at a grazing angle are dropped. */
-export const L1_THIN = { skipBeyond: 1300, skipUnder: 20, roofBeyond: 700, roofUnder: 25 };
+export const L1_THIN = { skipBeyond: 1100, skipUnder: 26, roofBeyond: 600, roofUnder: 30 };
 
-/** L1 lots go into sectors of SECTOR_GROUP metres (the sink keys them by the position passed): fewer,
- *  larger sectors keep the draws down; their submitted triangles stay inside the L1 line. */
-export const SECTOR_GROUP = 2400;
-const group = (v: number) => (Math.floor(v / SECTOR_GROUP) + 0.5) * SECTOR_GROUP;
+/** L1 lots go into two sectors, one each side of the river (the sink keys them by the position
+ *  passed): at most 2 draws, and the whole set stays inside the L1 line (<= 45 k triangles). */
+const group = (x: number) => (x < 0 ? -600 : 600);
 
 /** What the last build spent (P2's audit reads it): the largest L0 lot facing a road and not,
  *  the largest L1 lot, and the lot counts at each level. */
@@ -334,7 +333,7 @@ export const tiles: ArtModule = (c) => {
     const colour = l.type === 'glass' ? GLASS[0] : l.type === 'limestone' ? LIMESTONE[0] : l.type === 'deco' ? DECO[0] : l.type === 'brownstone' ? BROWNSTONE[0] : l.type === 'castiron' ? CASTIRON[0] : tint(BRICK, u(), 0.5);
     const win = l.type === 'glass' ? 4 : l.type === 'brownstone' || l.type === 'tenement' || l.type === 'shop' ? 2 : 1;
     const hide = l0 ? { hide: [...c.tiles.tileCentre(l.x, l.z), 1] as [number, number, 1] } : {};
-    const far = c.tiles.farAt(group(l.x), group(l.z)), f0 = far.triangles;
+    const far = c.tiles.farAt(group(l.x), 0), f0 = far.triangles;
     mass(far, l.frontage, l.depth, l.height, 0, 0, 0,
       { colour, rough: l.type === 'glass' ? 0.2 : 0.85, metal: l.type === 'glass' ? 0.5 : 0, windows: win as 1 | 2 | 4, ...hide },
       roofless ? null : { colour: TAR, rough: 0.95, ...hide }, topScale);
