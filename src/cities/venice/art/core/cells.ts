@@ -90,9 +90,16 @@ export const TALL_CELLS = new Set(['T_PROC_UP', 'T_LIB', 'T_BELFRY', 'T_DRUMB', 
 
 // ---------- preview patterns (what the canvas painter draws), u, v in 0..1 of one tile ----------
 export type RGB = [number, number, number];
-const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const HEX = new Map<string, RGB>();
+/** A hex colour as 0..1 rgb, parsed once (the painters call this per pixel): treat it as read-only. */
+const hex = (h: string): RGB => {
+  let c = HEX.get(h);
+  if (!c) HEX.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]));
+  return c;
+};
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const DARK: RGB = hex('#232224'), GLASS: RGB = hex('#2c3742'), WHITE: RGB = hex('#ece6d8'), SHUT: RGB = hex('#3f6b4a'), GOLD: RGB = hex('#d9b04a');
+/** Glass pixels are GLASS itself (the painters return it by reference), so the mask painter can find them. */
+export const DARK: RGB = hex('#232224'), GLASS: RGB = hex('#2c3742'), WHITE: RGB = hex('#ece6d8'), SHUT: RGB = hex('#3f6b4a'), GOLD: RGB = hex('#d9b04a');
 const inRect = (u: number, v: number, x0: number, y0: number, x1: number, y1: number) => u >= x0 && u <= x1 && v >= y0 && v <= y1;
 /** inside an arched opening: x0..x1, springing at ys, top at yt (round or pointed) */
 function inArch(u: number, v: number, x0: number, x1: number, y0: number, ys: number, yt: number, pointed = false) {
