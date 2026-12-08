@@ -304,7 +304,7 @@ function spanDress(track: Track): SpanDress[] {
     const uA = (a - ic) * track.ds - 0.5, uB = (b - ic) * track.ds + 0.5;
     const pg = d.dress === 'venice-ponte-grande';
     const legno = d.dress === 'venice-timber-bridge';
-    const crown = pg ? Math.max(R2_CLEAR, track.y[ic] - 1.0) : track.y[ic] - (legno ? 0.6 : 0.9);
+    const crown = pg ? Math.max(R2_CLEAR, track.y[ic] - 1.0) : track.y[ic] - (legno ? 1.4 : 1.35);
     out.push({ dress: d.dress, from: d.from, to: d.to, i0, i1, ic, uA, uB, half: pg ? PG_HALF : edge + 0.05, spring: pg ? 0.6 : 0.35, crown, units: [] });
   }
   return out;

@@ -519,15 +519,138 @@ describe('Venice P4: cityscape', () => {
 });
 
 describe('Venice P5: waterfront', () => {
+  type Built = { pieces: import('../../src/cities/venice/art/contract').ArchPiece[]; bands: import('../../src/game/tvCams').BandLike[]; extras: import('../../src/cities/artTypes').CityExtra[] };
+  let W: typeof import('../../src/cities/venice/waterfrontLayout');
+  let places: typeof import('../../src/cities/venice/places');
+  let region: typeof import('../../src/cities/venice/region');
+  let checks: typeof import('../../src/cities/venice/checks');
+  let routes: typeof import('../../src/cities/venice/routes');
+  let tracks: import('../../src/world/track').Track[];
+  const built = new Map<string, Built>();
+
   beforeAll(async () => {
-    await import('../../src/cities/venice/waterfrontLayout');
+    W = await import('../../src/cities/venice/waterfrontLayout');
+    places = await import('../../src/cities/venice/places');
+    region = await import('../../src/cities/venice/region');
+    checks = await import('../../src/cities/venice/checks');
+    routes = await import('../../src/cities/venice/routes');
+    const { Track } = await import('../../src/world/track');
+    const { PRESETS } = await import('../../src/render/quality');
+    const { createCore } = await import('../../src/cities/venice/art/core/core');
+    const { module } = await import('../../src/cities/venice/art/waterfront');
+    tracks = Object.keys(routes.ROUTES).map((id) => new Track(routes.ROUTES[id]()));
+    for (const t of tracks) {
+      // the module's output, caught on its way into the batch
+      const core = createCore(t, { preset: PRESETS.medium, shadows: true, renderer: null });
+      const b: Built = { pieces: [], bands: [], extras: [] };
+      const ctx = { ...core.ctx, addPiece: (p: Built['pieces'][number]) => { b.pieces.push(p); }, addBands: (x: Built['bands']) => { b.bands.push(...x); } };
+      b.extras = module.build(ctx);
+      built.set(t.def.id, b);
+    }
+  }, 120000);
+
+  it('the quay pieces follow quayEdges(), clear of the glide lines, with no earth in front of a wall', () => {
+    // every edge as segments (closed lines close)
+    const segs: [number, number, number, number][] = [];
+    for (const e of routes.routeQuayEdges()) {
+      const n = e.pts.length;
+      for (let k = 0; k < (e.closed ? n : n - 1); k++) segs.push([...e.pts[k], ...e.pts[(k + 1) % n]] as [number, number, number, number]);
+    }
+    const segDist = (x: number, z: number, [ax, az, bx, bz]: [number, number, number, number]) => {
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      return Math.hypot(x - ax - dx * f, z - az - dz * f);
+    };
+    for (const t of tracks) {
+      const w = W.waterfront(t);
+      if (w.quays.length < 10) throw new Error(`${t.def.id}: only ${w.quays.length} quay runs`);
+      for (const q of w.quays) for (const p of q.pts) {
+        let best = Infinity;
+        for (const sg of segs) best = Math.min(best, segDist(p.x, p.z, sg));
+        if (best > 11) throw new Error(`${t.def.id}: quay point (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) ${best.toFixed(1)} m off the edges`);
+        if (W.glideDist(p.x, p.z) < places.CLEAR.glide) throw new Error('a quay point within 12.6 m of a Volo line');
+        // beside the road the face stands where the fill has dropped below the water (§3.5)
+        if (p.road && t.terrainHeight(p.x + p.nx * 0.05, p.z + p.nz * 0.05) >= 0) throw new Error(`${t.def.id}: earth in front of the wall at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+      }
+      const quayPieces = built.get(t.def.id)!.pieces.filter((p) => p.kind === 'quay');
+      if (quayPieces.length < 5) throw new Error('no quay cells');
+      for (const p of quayPieces) if (!p.name.startsWith('quay:') || p.instances.length !== 1) throw new Error(`odd quay piece ${p.name}`);
+    }
   });
-  it.todo('the quay pieces follow quayEdges(), clear of the glide lines');
-  it.todo('about 471 mooring groups');
-  it.todo('one dress per dressed span; R2 keeps 6.5 m clear under its arch');
-  it.todo('every boat on water and outside both glide bands');
-  it.todo('the pontoons and AS are registered water: true');
-  it.todo('addBands received a band for every bridge\'s arch');
+
+  it('about 471 mooring groups', () => {
+    const keys = new Set<string>();
+    for (const t of tracks) for (const m of W.waterfront(t).moorings) keys.add(`${Math.round(m.bx)},${Math.round(m.bz)}`);
+    if (Math.abs(keys.size - 471) > 47) throw new Error(`${keys.size} mooring groups`);
+  });
+
+  it('one dress per dressed span; R2 keeps 6.5 m clear under its arch; the shops stand off the asphalt', () => {
+    for (const t of tracks) {
+      const names = built.get(t.def.id)!.pieces.map((p) => p.name);
+      for (const d of t.def.dressedSpans ?? []) {
+        if (names.filter((n) => n === `${d.dress}:${d.from}`).length !== 1) throw new Error(`${t.def.id}: no single dress for ${d.dress} at ${d.from}`);
+      }
+      for (const s of W.waterfront(t).spans) {
+        if (s.dress !== 'venice-ponte-grande') continue;
+        const mid = W.archY(s, (s.uA + s.uB) / 2)!;
+        if (!(s.crown >= W.R2_CLEAR && mid >= W.R2_CLEAR)) throw new Error(`R2 clear ${mid}`);
+        const edge = t.halfW[s.ic] + t.shoulder;
+        const depth = W.PG_HALF - edge - 0.15;
+        for (const sh of W.pgShops(t, s)) {
+          if (Math.abs(sh.lat) - depth / 2 < edge - 0.01) throw new Error(`a PG shop over the road at u ${sh.u}`);
+          if (sh.h > places.CLEAR.tallH) throw new Error('a PG portico over 10 m');
+        }
+      }
+    }
+  });
+
+  it('every boat on water and outside both glide bands, and so is every mover\'s path', () => {
+    for (const b of W.staticBoats()) {
+      const cx = Math.cos(b.yaw), cz = -Math.sin(b.yaw);
+      for (const f of [-0.9, 0, 0.9]) if (!region.isWater(b.x + cx * b.half * f, b.z + cz * b.half * f)) throw new Error(`${b.group} ${b.type} on land`);
+      if (W.glideDist(b.x, b.z) - b.half < places.CLEAR.glide) throw new Error(`${b.group} ${b.type} in a glide band`);
+    }
+    for (const t of tracks) {
+      const ms = W.waterfront(t).movers;
+      if (!ms.some((m) => m.type === 'vaporetto') || !ms.some((m) => m.type === 'gondola') || !ms.some((m) => m.type === 'launch')) throw new Error(`${t.def.id}: a mover type is missing`);
+      for (const m of ms) for (const [x, z] of W.pathSamples(m, 2)) {
+        if (!region.isWater(x, z)) throw new Error(`${m.type} path on land at (${x}, ${z})`);
+        if (W.glideDist(x, z) - W.MOVER_HALF[m.type] < places.CLEAR.glide) throw new Error(`${m.type} path in a glide band`);
+      }
+      // one InstancedMesh per type
+      const meshes: string[] = [];
+      for (const e of built.get(t.def.id)!.extras) e.object.traverse((o) => { if ((o as { isInstancedMesh?: boolean }).isInstancedMesh) meshes.push(o.name); });
+      if (meshes.length !== 3) throw new Error(`${meshes.length} mover meshes`);
+    }
+  });
+
+  it('the pontoons and AS are registered water: true', () => {
+    for (const t of tracks) {
+      const fixed = W.waterfrontFixed(t);
+      if (fixed.length < 4 || fixed.some((f) => f.kind !== 'pontoon' || !f.water)) throw new Error('pontoons not water: true');
+      const as = checks.landmarkChecks(t).filter((f) => f.kind === 'lm-as');
+      if (!as.length || as.some((f) => !f.water)) throw new Error('AS not water: true');
+    }
+  });
+
+  it('addBands received a band for every bridge\'s arch', () => {
+    for (const t of tracks) {
+      const { bands } = built.get(t.def.id)!;
+      const w = W.waterfront(t);
+      for (const s of w.spans) {
+        const i = s.dress === 'venice-causeway-arcade' ? s.units[0] : s.ic;
+        if (!bands.some((b) => Math.hypot(b.x - t.x[i], b.z - t.z[i]) < b.r + 4)) throw new Error(`${t.def.id}: no band at ${s.dress} ${s.from}`);
+      }
+      for (const f of w.footbridges) if (!bands.some((b) => Math.hypot(b.x - f.x, b.z - f.z) < 1)) throw new Error('a footbridge without a band');
+    }
+  });
+
+  it('clearFailures is empty for everything the waterfront places', () => {
+    for (const t of tracks) {
+      const f = checks.clearFailures(t, W.clearItems(t));
+      if (f.length) throw new Error(`${t.def.id}: ${f.slice(0, 5).join('; ')}`);
+    }
+  });
 });
 
 describe('Venice P6: nature and street', () => {

@@ -176,13 +176,13 @@ function arcadeUnit(half: number, spring: number, crown: number, deck: boolean, 
   const L = 8.2, pier = 1.3, sp = L - 2 * pier, rise = crown - spring;
   const R = ((sp / 2) ** 2 + rise ** 2) / (2 * rise);
   const pts: [number, number][] = [[-L / 2, -6.5], [-L / 2 + pier, -6.5], [-L / 2 + pier, spring]];
-  const segs = lod === 0 ? 6 : 3;
+  const segs = lod === 0 ? 4 : 2;
   for (let j = 1; j < segs; j++) {
     const x = -sp / 2 + (sp * j) / segs;
     pts.push([x, spring + Math.sqrt(Math.max(0, R * R - x * x)) - (R - rise)]);
   }
   pts.push([sp / 2, spring], [sp / 2, -6.5], [L / 2, -6.5], [L / 2, -0.02], [-L / 2, -0.02]);
-  const g = outline(pts, 2 * half).toNonIndexed();
+  const g = outline(pts, 2 * half);
   // drop the top (under the road) and the bottom (under the bed)
   const p = g.getAttribute('position') as THREE.BufferAttribute, uv = g.getAttribute('uv') as THREE.BufferAttribute;
   const keepPos: number[] = [], keepUv: number[] = [];
@@ -195,19 +195,24 @@ function arcadeUnit(half: number, spring: number, crown: number, deck: boolean, 
   body.setAttribute('position', new THREE.Float32BufferAttribute(keepPos, 3));
   body.setAttribute('uv', new THREE.Float32BufferAttribute(keepUv, 2));
   k.add(body, 'T_BRICK');
-  for (const z of [-half - 0.06, half + 0.06]) {
-    k.add(sbox(L, 0.32, 0.14, 0, -0.34, z), 'SW_ISTRIAN');
-    if (lod === 0) for (const x of [-L / 2 + pier / 2, L / 2 - pier / 2]) k.add(sbox(pier + 0.2, 0.2, 0.12, x, spring - 0.2, z), 'SW_ISTRIAN');
+  // the Istrian string course and the piers' caps: flat bands a hand proud of each face
+  const P = new Painter();
+  for (const s of [-1, 1]) {
+    const z = s * (half + 0.05);
+    P.face('SW_ISTRIAN', [-L / 2, -0.66, z], [L / 2, -0.66, z], [L / 2, -0.3, z], [-L / 2, -0.3, z], [0, 0, s]);
+    if (lod === 0) for (const x of [-L / 2, L / 2 - pier]) P.face('SW_ISTRIAN', [x, spring - 0.22, z], [x + pier, spring - 0.22, z], [x + pier, spring, z], [x, spring, z], [0, 0, s]);
   }
   if (deck) {
-    k.add(sbox(L, 0.08, 2 * half, 0, -0.06, 0), 'SW_PLASTER', '#6d6862');
-    for (const z of [-0.75, 0.75]) k.add(sbox(L, 0.12, 0.1, 0, 0, z), 'SW_IRON');
-    for (const z of [-half + 0.18, half - 0.18]) {
-      k.add(walls(L, 0.9, 0.36, 0, 0, z), 'T_BRICK');
-      k.add(sbox(L, 0.1, 0.46, 0, 0.9, z), 'SW_ISTRIAN');
+    P.face('SW_PLASTER', [-L / 2, 0, -half], [L / 2, 0, -half], [L / 2, 0, half], [-L / 2, 0, half], [0, 1, 0], '#6d6862');
+    for (const z of [-0.75, 0.75]) P.face('SW_IRON', [-L / 2, 0.04, z - 0.05], [L / 2, 0.04, z - 0.05], [L / 2, 0.04, z + 0.05], [-L / 2, 0.04, z + 0.05], [0, 1, 0]);
+    for (const s of [-1, 1]) {
+      const zo = s * half, zi = s * (half - 0.35);
+      P.face('T_BRICK', [-L / 2, 0, zo], [L / 2, 0, zo], [L / 2, 0.9, zo], [-L / 2, 0.9, zo], [0, 0, s]);
+      P.face('T_BRICK', [-L / 2, 0, zi], [L / 2, 0, zi], [L / 2, 0.9, zi], [-L / 2, 0.9, zi], [0, 0, -s]);
+      P.face('SW_ISTRIAN', [-L / 2, 0.9, zo], [L / 2, 0.9, zo], [L / 2, 0.9, zi], [-L / 2, 0.9, zi], [0, 1, 0]);
     }
   }
-  return k;
+  return P.into(k);
 }
 
 /** A footbridge over a rio (local x across the rio, z its width), its deck rising from the quay at
