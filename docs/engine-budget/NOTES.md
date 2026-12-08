@@ -141,3 +141,14 @@ for the owner's check on a real one.
 address (and multi-draw). Note that `renderer.info` (and so `measure.mjs` and
 `frame-breakdown.mjs`) counts a whole multi-draw as one call, however many draws it makes inside:
 the batched path's low call count hides its real cost.
+
+## Reference numbers for cities (cells, the default), Japan, Medium
+
+| Shot | Whole frame | Not cars | Trees (main view) |
+|---|---|---|---|
+| Start grid | 361 calls / 861k | 184 / 715k | 110 / 387k |
+| Mid-race (1500 m) | 158 / 583k | 128 / 558k | 53 / 209k |
+| Title | 193 / 438k | 96 / 349k | 33 / 78k |
+
+With `?scenery=batched` (same build, same run): grid 259 / 758k, mid-race 112 / 518k, title
+165 / 369k. In `frame-breakdown.mjs` a shot's `"scenery": "batched"` field adds the switch.
