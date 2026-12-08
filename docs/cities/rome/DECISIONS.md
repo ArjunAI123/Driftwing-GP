@@ -1,0 +1,40 @@
+# Rome: build decisions
+
+Choices made while building Rome, with the reason for each. CITY.md is the design; this file
+records where the build differs from it or settles something it left open.
+
+## The lead's answers (CITY.md 14.2)
+- Decisions 1-9 and 11: CITY.md's defaults are built (the Aracoeli on the west shoulder, Tier 1b;
+  stone barriers on the quay; the current rival tune; invented titles only; nothing in the game
+  for the heritage flag; Japan keeps the first event; the wet time trial kept; the tip density
+  kept; Tier 2 order E3, E7, E1, E8, E10, E9; flights checked once the gameplay merge lands).
+- Decision 10: Rome keeps its arena hero.
+- Decision 12: the gate has `minApex: 10`. The checks pass with it: the computed apex was 6.3 m,
+  now 10.0 m; Ring A (`{ gate: 0, t: 0.5 }`) follows it to y 26.0 and still validates.
+
+## Build choices
+1. **Lamp posts stand 14.2 m from the centre line, not 13.7 m.** The engine drops any fixed prop
+   closer than 4.5 m to the corridor's edge (9.1 m out at width 13), so a post of radius 0.35 at
+   13.7 m would be dropped silently. The road shader's pools are unchanged.
+2. **The sixth scenery kind's id is `rock`, drawn as ruins.** The shared test
+   `tests/scenery-float.test.ts` checks kinds named `rock` and `shrub` on every route. The ruins
+   (broken drums, wall stubs) are Rome's rocks, so the id changed and the look did not.
+3. **Landmark check circles.** Each footprint is covered by circles of at most 12 m reaching at most
+   1 m past it (a band along the outline, a grid inside, small circles for what's left), about
+   3,300 in all. Three footprints lose the circles that fall on the road, by design: the
+   aqueduct and the bridge (they span the road; their arch props carry the crossing), and the
+   theatre (its rectangle is the half ring's bounding box; the facade itself stands 7.9 m off).
+4. **The tunnel portals and tube are not check props.** A portal is a wall 10.1 m from the centre
+   line, which the arch rule (posts 12 m out) can't hold; the tunnel is art in the cut (CITY.md
+   4.4), and the cut stays empty of props, trees and crowds.
+5. **The radio's `gateAhead` lines are dropped.** The shared radio has no `gateAhead` key, so
+   `tests/radio.test.ts` refused it. The gate line moved into `driftZone_rome-anello`.
+6. **Far roofscape paint** uses the distance from the lap's middle, not from the road: the ground
+   callback's road distance stops at 99 m.
+7. **Footprint gap test at 0.4 m.** The aqueduct/Palatine gap is 1.00 m by `city/gaps.py`; sampled at
+   1 m the check reads 0.43, so the test allows 0.4.
+
+## Pending (needs the gameplay merge)
+- The in-game first 30 seconds (R0 lifting the field, the gate's glide through Ring A, R1 through
+  Ring B), rivals through the gate, and whether `gate2` plays: recorded once GAMEPLAY A1-A3 are on
+  the lead's branch.
