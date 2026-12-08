@@ -368,6 +368,9 @@ export function pickLevel(err: ArrayLike<number>, ppm: number, cur: number) {
   return 0;
 }
 
+/** Metres across a merged group of near chunks. */
+const NEAR_GROUP = 1024;
+
 export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial, detail = 1): TerrainBuild {
   const group = new THREE.Group();
   group.name = 'terrain';
@@ -440,8 +443,8 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     const k = at.get(`${s.far ? 'f' : 'n'}${s.x0 + ox * s.size},${s.z0 + oz * s.size}`);
     return k !== undefined && heights[k] !== null && specs[k].segs === s.segs && specs[k].carve === s.carve;
   };
-  // build and merge: near chunks into 512 m groups, far ones into 4096 m groups (a far chunk is
-  // cheap, so drawing fewer, larger groups costs a few triangles off screen and saves calls)
+  // build and merge: near chunks into 1024 m groups, far ones into 4096 m groups (each group leaves
+  // out its chunks off screen itself, so larger groups save calls and cost no triangles)
   // the surf and the rock line are drawn around 0 m (terrain shader), the water at sea level
   const shore: [number, number] = [Math.min(0, sea ?? 0) - 2, Math.max(1.5, sea ?? 0) + 2];
   const groups = new Map<string, { pos: number[]; nor: number[]; col: number[]; knd: number[]; idx: number[]; count: number; lods: ChunkLod[] }>();
@@ -449,7 +452,7 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     const s = specs[k], H = heights[k];
     if (!H) continue;
     const ch = buildChunk(s, H, track, [!twin(s, 0, -1), !twin(s, 1, 0), !twin(s, 0, 1), !twin(s, -1, 0)]);
-    const key = s.far ? `f${Math.floor(s.x0 / 4096)},${Math.floor(s.z0 / 4096)}` : `n${Math.floor(s.x0 / 512)},${Math.floor(s.z0 / 512)}`;
+    const key = s.far ? `f${Math.floor(s.x0 / 4096)},${Math.floor(s.z0 / 4096)}` : `n${Math.floor(s.x0 / NEAR_GROUP)},${Math.floor(s.z0 / NEAR_GROUP)}`;
     let g = groups.get(key);
     if (!g) groups.set(key, (g = { pos: [], nor: [], col: [], knd: [], idx: [], count: 0, lods: [] }));
     const base = g.count, start = g.idx.length;
@@ -493,7 +496,7 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const cp = camera.position;
     for (const g of lodGroups) {
-      let changed = false;
+      let first = -1;
       for (let c = 0; c < g.chunks.length; c++) {
         const ch = g.chunks[c], cur = g.level[c];
         let l = CULLED;
@@ -502,19 +505,21 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
           const dx = Math.max(b[0] - cp.x, 0, cp.x - b[3]), dy = Math.max(b[1] - cp.y, 0, cp.y - b[4]), dz = Math.max(b[2] - cp.z, 0, cp.z - b[5]);
           l = ch.err.length < 2 ? 0 : pickLevel(ch.err, k / Math.max(1e-3, Math.hypot(dx, dy, dz)), cur === CULLED ? 0 : cur);
         }
-        if (l !== cur) { g.level[c] = l; changed = true; }
+        if (l !== cur) { g.level[c] = l; if (first < 0) first = c; }
       }
-      if (!changed) continue;
+      if (first < 0) continue;
+      // the chunks before the first change keep their place: rewrite (and upload) from there on
       const arr = g.index.array as Uint16Array | Uint32Array;
-      let n = 0;
+      let n = 0, from = 0;
       for (let c = 0; c < g.chunks.length; c++) {
+        if (c === first) from = n;
         if (g.level[c] === CULLED) continue;
         const list = g.chunks[c].lists[g.level[c]];
-        arr.set(list, n);
+        if (c >= first) arr.set(list, n);
         n += list.length;
       }
       g.index.clearUpdateRanges();
-      g.index.addUpdateRange(0, n);
+      if (n > from) g.index.addUpdateRange(from, n - from);
       g.index.needsUpdate = true;
       g.geo.setDrawRange(0, n);
     }

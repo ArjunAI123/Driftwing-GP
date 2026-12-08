@@ -68,9 +68,9 @@ describe('shadow-only copies', () => {
         expect(mat.shadowSide).toBe(THREE.BackSide); // the barriers, posts and pillars are one-sided
         o.geometry.computeBoundingBox();
         const box = o.geometry.boundingBox!;
-        // a piece holds triangles whose centres lie in one 256 m cell
-        expect(box.max.x - box.min.x, id).toBeLessThan(256 + 40);
-        expect(box.max.z - box.min.z, id).toBeLessThan(256 + 40);
+        // a piece holds triangles whose centres lie in one 512 m cell
+        expect(box.max.x - box.min.x, id).toBeLessThan(512 + 40);
+        expect(box.max.z - box.min.z, id).toBeLessThan(512 + 40);
         worldTriangles(o, after);
       }
       expect(after.sort(), id).toEqual(before.sort());

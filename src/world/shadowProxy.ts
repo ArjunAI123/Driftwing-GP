@@ -45,7 +45,7 @@ export interface ShadowProxies {
  * change, with any parent already placed) into shadow-only pieces of at most `cell` metres square,
  * and stop the originals casting. A source that can't be copied exactly keeps casting as before.
  */
-export function buildShadowProxies(sources: THREE.Mesh[], cell = 256): ShadowProxies {
+export function buildShadowProxies(sources: THREE.Mesh[], cell = 512): ShadowProxies {
   const buckets = new Map<string, number[]>();
   const replaced: THREE.Mesh[] = [];
   const m = new THREE.Matrix4(), im = new THREE.Matrix4();
