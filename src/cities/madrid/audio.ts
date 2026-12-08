@@ -5,6 +5,7 @@
 import type { CityAudio } from '../types';
 
 export const audio: CityAudio = {
+  places: ['city'],
   place: () => 'city',
-  beds: () => ({ coast: 0.05, forest: 0.3 }),
+  beds: () => ({ water: 0.05, trees: 0.3 }),
 };

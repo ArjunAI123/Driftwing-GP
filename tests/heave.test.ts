@@ -9,13 +9,13 @@ import { EVENT_BY_ID } from '../src/game/events';
 // A car moved by something other than its own motion (Race.collideCars pushing two cars apart,
 // a respawn, a rewind) must not read the jump in ground height as the ground rising under it:
 // that used to throw cars hundreds of metres into the air after a push into a hillside.
-const t = new Track(ROUTES.halvard());
+const t = new Track(ROUTES['japan-lake']());
 const hold = { throttle: 0, brake: 0.3, steer: 0, handbrake: false, wing: false, analogSteer: false };
 
-/** the steepest climb between the lines */
+/** the steepest climb on the lap (the back road up under the shrine hill) */
 function steepest() {
-  let best = t.startIndex;
-  for (let i = t.startIndex; i <= t.finishIndex; i++) if (t.grade[i] > t.grade[best]) best = i;
+  let best = 0;
+  for (let i = 0; i < t.n; i++) if (t.grade[i] > t.grade[best]) best = i;
   return best;
 }
 
@@ -41,9 +41,9 @@ function after(car: Vehicle, rest: number) {
 }
 
 describe('heave: only the car\'s own motion moves the ground under it', () => {
-  it('a car pushed 2.5 m up a 12 % slope (0.3 m higher ground) only hops on its springs', () => {
+  it('a car pushed 2.5 m up a 10 % slope (0.25 m higher ground) only hops on its springs', () => {
     const i = steepest();
-    expect(t.grade[i]).toBeGreaterThan(0.11);
+    expect(t.grade[i]).toBeGreaterThan(0.095);
     const car = settled(i);
     const rest = car.y - t.ground(car.x, car.z, car.index).y;
     // a push along the road, as collideCars separates two cars in one step
@@ -59,11 +59,11 @@ describe('heave: only the car\'s own motion moves the ground under it', () => {
 });
 
 describe('heave: the caps on what the ground can do to a car', () => {
-  it('a jump in the ground nothing flagged (3 m up in one step) is read as no more than 30 m/s', () => {
+  it('a jump in the ground nothing flagged (2.5 m up in one step) is read as no more than 30 m/s', () => {
     const i = steepest();
     const car = settled(i);
     const rest = car.y - t.ground(car.x, car.z, car.index).y;
-    // moved 25 m up the hill without movedBy(): the ground "rose" 3 m in one step, 360 m/s; the
+    // moved 25 m up the hill without movedBy(): the ground "rose" 2.5 m in one step, 300 m/s; the
     // ground speed cap (GROUND_VEL_MAX) and the bottom-out cap keep the kick to under 20 m/s
     car.x += Math.sin(car.heading) * 25;
     car.z += Math.cos(car.heading) * 25;
@@ -74,7 +74,7 @@ describe('heave: the caps on what the ground can do to a car', () => {
 
 describe('heave: a shove between two cars in a race', () => {
   it('Race.collideCars, after the finish, tells both cars it moved them, so neither reads the push as the ground rising (and leaves racing as it was)', () => {
-    const race = new Race(EVENT_BY_ID['halvard-first-light'], t);
+    const race = new Race(EVENT_BY_ID['japan-mirror-dawn'], t);
     const me = race.addRacer('player', 'You', CAR_BY_ID.albatross, undefined, '#fff', null, 0);
     const other = race.addRacer('rival', 'Rival', CAR_BY_ID.albatross, undefined, '#f00', null, 1);
     const i = steepest();

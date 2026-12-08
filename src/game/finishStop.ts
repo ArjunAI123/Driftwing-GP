@@ -46,6 +46,10 @@ export const STOP = {
   /** never into a bend faster than this share of the grip allows (a stop that starts mid-route,
    *  when the sun sets before the line, can meet a hairpin before its spot) */
   curveGrip: 0.85,
+  /** a bend that asks for more than this share of the planned deceleration is more than the
+   *  planned stop can give (the sun set at racing speed just before a hairpin): it is braked
+   *  for as an emergency, until it asks for no more than the plan */
+  bendHard: 1.3,
   /** a lone car takes the emptier lane only below this speed (m/s); faster, it keeps its side */
   farLaneBelow: 45,
   /** the brake that stops a car facing back along the road: under 0.5, which would select reverse */
@@ -89,6 +93,8 @@ export class FinishStop {
   private committed = false;
   /** braking for a bend ahead */
   private curveBraking = false;
+  /** ...one the planned stop can't make: braked for as an emergency */
+  private hardBend = false;
   /** facing back along the road (a spin over the line): it only brakes to rest */
   private backwards = false;
   /** throttle on and no progress: Race puts the car on its spot once this passes 2 s */
@@ -225,6 +231,7 @@ export class FinishStop {
       // a fast wet bend only unsettles the car), then until it no longer asks for much
       this.curveBraking = aCurve >= this.plan * (this.curveBraking ? 0.3 : 0.85);
       if (this.curveBraking) aReq = Math.max(aReq, aCurve);
+      this.hardBend = aCurve > this.plan * (this.hardBend ? 1 : STOP.bendHard);
     }
     let lead: Vehicle | null = null, leadGap = Infinity;
     for (const o of others) {
@@ -237,7 +244,8 @@ export class FinishStop {
       const gap = f - (car.def.length + o.def.length) / 2;
       if (gap < leadGap) { leadGap = gap; lead = o; }
     }
-    let emergency = false;
+    // (a bend the planned stop can't make is braked for as hard as a car ahead too close)
+    let emergency = this.hardBend;
     if (lead) {
       const vl = Math.max(0, lead.forwardSpeed * Math.cos(wrapAngle(lead.heading - car.heading)));
       // the gap kept: standstill at rest; while closing on it, a following distance as well (as

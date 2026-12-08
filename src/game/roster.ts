@@ -1,4 +1,4 @@
-// The people of Driftwing GP: your crew chief and the rivals of the Solmara season.
+// The people of Driftwing GP: your crew chief and the rivals of the world tour.
 // All original characters.
 
 import type { AIStyle } from './ai';
@@ -21,7 +21,7 @@ export const CREW_CHIEF = { id: 'tess', name: 'Tess Marlow', role: 'Crew chief' 
 export const RIVALS: Rival[] = [
   {
     id: 'mags', name: 'Marisol "Mags" Ferro', short: 'Mags', colour: '#1d5fd1', car: 'albatross', voiced: true,
-    bio: 'Three-time Solmara champion. Clean lines, no mercy, never misses a braking point.',
+    bio: 'Three-time world tour champion. Clean lines, no mercy, never misses a braking point.',
     style: { id: 'mags', name: 'Mags', skill: 0.9, aggression: 0.45, line: 0.97, consistency: 0.95, drift: 0.25 },
   },
   {
@@ -31,7 +31,7 @@ export const RIVALS: Rival[] = [
   },
   {
     id: 'dario', name: 'Dario Venn', short: 'Dario', colour: '#e8a020', car: 'cormorant', voiced: true,
-    bio: 'A showman from Porto Lume who would rather slide past you than overtake you.',
+    bio: 'A showman from a Mediterranean harbour town who would rather slide past you than overtake you.',
     style: { id: 'dario', name: 'Dario', skill: 0.8, aggression: 0.6, line: 0.76, consistency: 0.78, drift: 0.95 },
   },
   {

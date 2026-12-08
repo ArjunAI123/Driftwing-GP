@@ -54,7 +54,7 @@ describe('road mesh', () => {
       expect(top, id).toBeLessThan(0.2);
       checked++;
     }
-    expect(checked).toBeGreaterThanOrEqual(2);
+    expect(checked).toBeGreaterThanOrEqual(1);
     // and every other kind of wall is left whole: no corner of any wall is out of place
     for (const [id, { road }] of Object.entries(roads)) {
       road.group.traverse((o) => {
@@ -111,7 +111,7 @@ describe('road mesh', () => {
         }
       }
     }
-    // Halvard's timber rails turn to granite at 300 m
+    // Thousand Gates' timber rails turn to stone at the great gate and on the causeway
     expect(changes).toBeGreaterThan(0);
   });
 });

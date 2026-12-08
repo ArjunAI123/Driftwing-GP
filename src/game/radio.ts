@@ -14,7 +14,7 @@ const L = (id: string, who: string, text: string): RadioLine => ({ id, who, text
  *  Radio tries `${group}_${event id}`, then `${group}_${route id}`, then `${group}_${city id}`. */
 const SHARED: Record<string, RadioLine[]> = {
   start: [
-    L('tess_start_1', 'tess', 'Sun is dropping fast. Drift to charge the wing, then cut the coves.'),
+    L('tess_start_1', 'tess', 'Sun is dropping fast. Drift to charge the wing, then take the shortcut.'),
     L('tess_start_2', 'tess', 'Clean start, no heroics in the first corner. The wing does the heavy lifting.'),
     L('tess_start_3', 'tess', 'Lights are out soon. Keep it tidy and chase that sun.'),
   ],
@@ -28,12 +28,13 @@ const SHARED: Record<string, RadioLine[]> = {
   ],
   glideClean: [
     L('tess_glide_1', 'tess', 'Beautiful landing! That is time in the bank.'),
-    L('tess_glide_2', 'tess', 'Textbook. The cove never saw you.'),
+    L('tess_glide_2', 'tess', 'Textbook. Nobody even saw you go.'),
     L('tess_glide_3', 'tess', 'Clean! Use that burst.'),
   ],
   glideRough: [
     L('tess_rough_1', 'tess', 'Bit heavy on the landing. Nose straight next time.'),
   ],
+  driftZone: [L('tess_zone_1', 'tess', 'Drift zone. Every slide counts double in here.')],
   lead: [
     L('tess_lead_1', 'tess', 'You are leading! Eyes forward.'),
     L('tess_lead_2', 'tess', 'P1. Now make it stick.'),
@@ -52,7 +53,7 @@ const SHARED: Record<string, RadioLine[]> = {
   ],
   // main.ts adds the 'sunset' scope when the sun is going down as the player wins
   win_sunset: [
-    L('tess_win_2', 'tess', 'P1 at sunset. The whole coast saw that.'),
+    L('tess_win_2', 'tess', 'P1 at sunset. The whole world saw that.'),
   ],
   podium: [
     L('tess_podium_1', 'tess', 'Podium. Good points, and the wing work is getting sharper.'),

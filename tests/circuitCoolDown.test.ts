@@ -63,7 +63,7 @@ function afterTheLine(eventId: string, carId: string, s: number) {
 }
 
 describe('circuits: a cool-down lap after the finish', () => {
-  for (const [ev, car, s] of [['coast-cup-final', 'albatross', 1234], ['driftwing-gp', 'petrel', 1236]] as const) {
+  for (const [ev, car, s] of [['japan-mirror-dawn', 'albatross', 1234], ['japan-lanterns', 'petrel', 1236]] as const) {
     it(`${ev}, ${car}: no wall hit, no rival running into the player, on the road, no respawn`, () => {
       const r = afterTheLine(ev, car, s);
       expect(r.impact, 'wall impact (m/s)').toBeLessThanOrEqual(2);

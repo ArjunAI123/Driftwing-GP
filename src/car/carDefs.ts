@@ -94,7 +94,7 @@ export const CARS: CarDef[] = [
     paint: '#ff6f3c', accent: '#f4f1ea',
   },
   {
-    id: 'shearwater', name: 'Shearwater', cls: 'C', blurb: 'A long-bonnet grand tourer built for coast roads.', price: 18000,
+    id: 'shearwater', name: 'Shearwater', cls: 'C', blurb: 'A long-bonnet grand tourer built for fast open roads.', price: 18000,
     length: 4.6, width: 1.92, axleF: 0.2, axleR: 0.76, wheelR: 0.34, tyreW: 0.26,
     stations: [
       [0.0, 0.24, 0.42, 0.55, 0.56, 0.56, 0.78, 0],

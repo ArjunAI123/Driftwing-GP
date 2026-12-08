@@ -27,7 +27,7 @@ const SECTIONS: Section[] = [
     title: 'Made ahead of time with AI tools',
     lines: [
       ['ElevenLabs', 'Crew chief and rival voices, sound effects, ambience and music'],
-      ['fal.ai', 'Loading art, route postcards, billboard pictures and portraits'],
+      ['fal.ai', 'Loading art, route postcards and portraits'],
       ['Meshy', 'Trackside landmarks and the trophy'],
       ['', 'Nothing calls an AI service while you play: every file ships with the game.'],
     ],
@@ -43,7 +43,7 @@ const SECTIONS: Section[] = [
   {
     title: 'Thanks',
     lines: [
-      ['OpenGame Game Jam #1', 'For the excuse to build a coast'],
+      ['OpenGame Game Jam #1', 'For the excuse to build a world'],
       ['You', 'For driving it'],
     ],
   },
