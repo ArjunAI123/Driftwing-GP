@@ -46,4 +46,5 @@ export const kit: CityKit = {
     wood: { colour: '#7a5a3a' },                       // base camp's timber rails
   },
   snowPoles: ['mountain'],
+  gantry: { clear: 8.5 },                              // the summit shows under the start board (E14, P4)
 };

@@ -174,6 +174,8 @@ export interface CityKit {
   barriers?: Partial<Record<BarrierKind, { colour: string; cap?: string }>>;
   /** red and white snow poles beside the road on these themes */
   snowPoles?: string[];
+  /** the start and finish gantries: `clear` is the beam's underside over the road (m, default 5.8) */
+  gantry?: { clear?: number };
 }
 
 /** The race's ambience on a route. */
