@@ -127,3 +127,17 @@ Every place the build departs from `CITY.md`, and why. Newest last.
 - Footbridges by P5's own rule (one per 70 m of rio, 25–360 m from the road).
 - Triangles (whole route LOD0/LOD1): quays 64k/20k circuit, 86k/32k sprint; bridges 13k/7.6k, 28k/17k; boats
   5.6k/2k; movers 2.8k. Build 0.7–1 s a route, plus 1.4 s once for the quay edges (cached).
+
+## M2 review fixes
+- **Quay walls run everywhere along the shore, under the Volo lines too:** walls, coping and paving are
+  ground-level road dress (never above the road), so they're out of `clearItems`; bollards, piles, paline,
+  bricole, boats, footbridges and mover paths keep the 12.6 m rule. Without them an earth slope showed at the
+  Molo landing and the Punta's tip, in the signature view.
+- `quayEdges()` had dropped the whole San Marco shore (a closed loop collapsed by its thinning step): fixed.
+  Moorings now reach 170 m from the route: 469 groups.
+- On the widened Molo the wall face stands where the bank first drops below the water, never on the asphalt.
+- **Windows** take their night id from their place in the bay (the filtered mask flickered), light only when
+  `lights` > 0.02, and the atlas filter stays inside each cell's gutter. **Floodlight** is 0.45 × stone ×
+  colour × strength, capped at 0.6 luminance.
+- **Load time:** the quay-edge grid is two-pass, canal and polygon tests are boxed, and vertex welding uses a
+  numeric hash: Venice's own load work fell by about 2.5 s.
