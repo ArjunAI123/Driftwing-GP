@@ -161,6 +161,8 @@ export function buildHollow(kit: Kit, ground: (x: number, z: number) => number, 
   // ferns on the back and three saplings: a nurse log
   for (let i = 0; i < 30; i++) {
     const a = 0.9 + R() * 1.3, x = H.x0 + R() * L;
+    // none over the rot holes: from inside their cards would show through as pale patches
+    if (Math.abs(x - H.cx) < 11 && a > 1.25 && a < 2.05) continue;
     for (const g of cardsG([x, H.axisY + Math.sin(a) * (H.rOut + 0.4), H.cz + Math.cos(a) * (H.rOut + 0.4)], [0.2, 0.2, 0.2], 1, 2.2, R)) {
       put(kit, 'leaf', g, COL.mossDark, CELL.leafFern, undefined, 0.3);
     }
