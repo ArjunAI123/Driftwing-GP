@@ -81,7 +81,7 @@ export const CROWD_GROUPS: { id: string; x: number; z: number; w: number; d: num
   { id: 'canyon-n', x: 556, z: -492, w: 30, d: 3, count: 15, route: 'newyork-rainlight' },
   { id: 'canyon-s', x: 556, z: -468, w: 30, d: 3, count: 15, route: 'newyork-rainlight' },
   { id: 'slip', x: 300, z: -320, w: 30, d: 12, count: 120 },
-  { id: 'ferry', x: 309, z: -215, w: 40, d: 10, y: 12.5, count: 70, onFerry: true },
+  { id: 'ferry', x: 305, z: -215, w: 30, d: 10, y: 11.4, count: 70, onFerry: true },
   { id: 'terrace', x: -560, z: 45.5, w: 40, d: 14, y: 22, count: 120 },
   { id: 'landing', x: -760, z: 35, w: 30, d: 8, count: 80 },
   { id: 'finish-n', x: -880, z: -17, w: 40, d: 6, count: 100 },

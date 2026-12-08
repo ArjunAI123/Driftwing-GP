@@ -10,6 +10,7 @@ import {
 } from '../districts';
 import { Kit, TileSink, HeroSink, makeMaterials, type NyCtx } from '../art/core';
 import { tiles, TILE_STATS } from '../art/tiles';
+import { skylinePlan } from '../art/skyline';
 
 /** The lot count this city expects (both passes; open yards included). */
 export const LOT_COUNT = { min: 5500, max: 7500 };
@@ -52,6 +53,9 @@ export function audit(): string[] {
     for (const k of KEEP_OUT) {
       if (Math.abs(k.r.x - l.x) > k.r.hw + k.r.hd + l.frontage + l.depth + 12 || Math.abs(k.r.z - l.z) > k.r.hw + k.r.hd + l.frontage + l.depth + 12) continue;
       bad(!rectsOverlap(grown, k.r), `${name(l)} within 6 m of ${k.name}`);
+    }
+    for (const t of skylinePlan().towers) {
+      if (Math.abs(t.x - l.x) < 120 && Math.abs(t.z - l.z) < 120) bad(!rectsOverlap(r, { x: t.x, z: t.z, hw: t.w / 2, hd: t.d / 2, c: 1, s: 0 }), `${name(l)} on a skyline tower`);
     }
     for (const k of CROWD_KEEP) bad(!rectsOverlap(r, k.r), `${name(l)} on ${k.name}`);
     // 5. the sightline cones

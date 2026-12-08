@@ -12,6 +12,7 @@ import { nyNaturalHeight, nyZoneAt, manhattanLand, brooklynLand, type NyZone } f
 import { ROUTES } from './routes';
 import { CHECK_RECTS } from './checks';
 import { BEDS, CROWD_GROUPS, EL, LUMEN_GATE, PLACES } from './places';
+import { skylinePlan } from './art/skyline';
 
 export interface Lot {
   /** centre (m) */
@@ -230,6 +231,8 @@ export const KEEP_OUT: { name: string; r: Rect; rad?: number }[] = [
 /** The crowds' standing room (kept clear by `crowdClear`; they stand on the sidewalks). */
 export const CROWD_KEEP: { name: string; r: Rect }[] = CROWD_GROUPS.filter((g) => g.y === undefined && !g.onFerry).map((g) => ({ name: `crowd ${g.id}`, r: box(g.x, g.z, g.w, g.d) }));
 const CROWD_CLEAR = 0.5;
+/** Lots keep this far from the far skyline's towers. */
+const SKY_CLEAR = 3;
 
 const ZONE_NAMES: NyZone[] = ['river', 'wharf', 'heights', 'brooklyn', 'civic', 'lumen', 'midtown', 'downtown', 'manhattan', 'cliffs', 'farshore'];
 let ZONE_GRID: Int8Array | null = null;
@@ -332,6 +335,14 @@ export function lotProblem(l: Lot): string | null {
     const kr = k.rad ?? (k.rad = Math.hypot(k.r.hw, k.r.hd));
     if (Math.abs(k.r.x - l.x) > gr + kr || Math.abs(k.r.z - l.z) > gr + kr) continue;
     if (rectsOverlap(grown, k.r)) return `structure ${k.name}`;
+  }
+  // the far skyline's towers (art/skyline.ts) stand from ~1.26 km out: no lot on their footprints
+  if ((l.roadDist ?? roadDistance(l.x, l.z)) > 1000) {
+    const sr = rectOf(l, SKY_CLEAR);
+    for (const t of skylinePlan().towers) {
+      if (Math.abs(t.x - l.x) > 120 || Math.abs(t.z - l.z) > 120) continue;
+      if (rectsOverlap(sr, box(t.x, t.z, t.w, t.d))) return 'a skyline tower';
+    }
   }
   const cg = rectOf(l, CROWD_CLEAR);
   for (const k of CROWD_KEEP) if (rectsOverlap(cg, k.r)) return k.name;
