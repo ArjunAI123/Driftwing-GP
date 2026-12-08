@@ -73,3 +73,9 @@ Every place the build departs from `CITY.md`, and why. Newest last.
 3. The cypress shadow is the whole near group in the shadow box, not "the nearest 28"; Low casts none.
 4. Fixed plane trees are 9.5 m; café sets have 2 chairs; wellheads only at Campo dei Remi and San Polo; no wall
    lanterns (`lampPosts` has no wall type).
+
+## The city lead
+- **The sprint's run-off runs straight on** along the Molo, over the Rio di Palazzo (a dressed stone-arch span,
+  S 3698–3724) and onto the Riva: 420 m, stop at 320 m. The design's left turn between the columns into the
+  Piazzetta was too short a stop: finishers at 60 m/s and more hit the wall in its bend. Now a car crossing at
+  77 m/s stops on its spot with 100 m to spare, as Japan's test asks. Photo spot 12 moves to the Riva stop.

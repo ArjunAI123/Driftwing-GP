@@ -1131,13 +1131,13 @@ describe('Venice P8: race day and the whole city', () => {
     }
   });
 
-  it('the sprint\'s run-off: a car crossing at up to 55 m/s stops on its spot, short of the road end, inside the walls', async () => {
+  it('the sprint\'s run-off: a car crossing at up to 77 m/s stops on its spot, short of the road end, inside the walls', async () => {
     const { Vehicle, DT } = await import('../../src/car/physics');
     const { CAR_BY_ID } = await import('../../src/car/carDefs');
     const { FinishStop, STOP, alongS } = await import('../../src/game/finishStop');
     const t = tracks['venice-ponte'];
     const spotS = t.sAt(t.finishIndex) + t.def.runoff!.stopAt;
-    for (const v of [40, 55]) {
+    for (const v of [40, 55, 77]) {
       const car = new Vehicle(CAR_BY_ID.petrel, t);
       car.placeOnRoad(t.finishIndex, 1.5, v);
       const stop = new FinishStop(car, t, { s: spotS, lane: STOP.lane }, 0);
@@ -1149,16 +1149,12 @@ describe('Venice P8: race day and the whole city', () => {
       }
       expect(stop.atRest, `${v} m/s`).toBe(true);
       expect(Math.abs(alongS(t, car) - spotS), `${v} m/s stop error (m)`).toBeLessThanOrEqual(1);
-      expect(t.sAt(t.n - 1) - alongS(t, car), `${v} m/s road left ahead (m)`).toBeGreaterThanOrEqual(20);
+      expect(t.sAt(t.n - 1) - alongS(t, car), `${v} m/s road left ahead (m)`).toBeGreaterThanOrEqual(100);
       expect(wide, `${v} m/s past the wall line (m)`).toBeLessThan(0);
       expect(impact, `${v} m/s wall impact`).toBe(0);
     }
   }, 30_000);
 
-  // CITY.md §16.2 asks for 77 m/s, as Japan's finishStop test: today a car crossing at 60 m/s or more
-  // hits the wall (12-33 m/s) in the run-off's left bend about 140 m past the line (stopAt 200 is
-  // short for that speed). Turn into a real test once the run-off is lengthened or eased.
-  it.todo('the sprint\'s run-off at 77 m/s: stops on its spot with no wall hit (fails today from 60 m/s)');
 
   for (const frac of [0.3, 0.5, 0.75]) {
     it(`L'Ultimo Raggio, the sun setting at ${frac} of the target time: a gentle lap on the asphalt, clear of the walls`, async () => {
