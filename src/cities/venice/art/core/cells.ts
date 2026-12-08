@@ -58,7 +58,7 @@ export const CELLS: Cell[] = [
   { id: 'SW_ROOF', kind: 'swatch', col: '#b5644a', rough: 0.85, metal: 0, note: 'roof tile' },
   { id: 'SW_LEAD', kind: 'swatch', col: '#8d949a', rough: 0.55, metal: 0.45, note: 'lead' },
   { id: 'SW_COPPER', kind: 'swatch', col: '#5e9c86', rough: 0.5, metal: 0.3, note: 'verdigris' },
-  { id: 'SW_GOLD', kind: 'swatch', col: '#e0b84e', rough: 0.25, metal: 1, note: 'gilding' },
+  { id: 'SW_GOLD', kind: 'swatch', col: '#e0b84e', rough: 0.25, metal: 1, flood: true, note: 'gilding (floodable: the globe and the vanes glow at night)' },
   { id: 'SW_BRONZE', kind: 'swatch', col: '#7a6040', rough: 0.4, metal: 0.85, note: 'bronze' },
   { id: 'SW_LACQUER', kind: 'swatch', col: '#141518', rough: 0.22, metal: 0, note: 'gondola black lacquer' },
   { id: 'SW_GLASS', kind: 'swatch', col: '#2c3742', rough: 0.12, metal: 0, lit: true, note: 'dark glass' },

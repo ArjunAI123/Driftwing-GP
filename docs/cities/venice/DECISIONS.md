@@ -93,3 +93,12 @@ Every place the build departs from `CITY.md`, and why. Newest last.
    FR's campanile is 10 m wide on the nave's east side. GW is built only south of Rio Foscari. RS's canopy is 88 m
    on 12 columns. Arcades use one-sided arch faces.
 - Triangles: 6.3k / 2.1k / 1.2k for all buildings.
+
+## P3b, the Punta and across the water
+1. GU is two pieces, `GU` and `GU-mill`, one per box (they stand 550 m apart).
+2. SA's top statue is trimmed so it stands 62.0 m, as `LM` (LANDMARKS says 62.8).
+3. SG and Il Voto are shifted back so their columns and steps stand on the facade line; SG's lighthouse sits
+   inside SG's box at about (84, 408).
+4. DT's tower is Istrian (T_RENAIS tinted white) with T_RUSTIC quoins; its vane is a small mover that turns with
+   the wind. The gilding cell is now floodable, so the globe glows at night (§11.5).
+- Triangles: 7.4k / 2.2k / 0.9k.
