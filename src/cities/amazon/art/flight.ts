@@ -74,16 +74,16 @@ export function buildLeapDress(lod: Lod, kit: Kit, t: Track) {
   // kapok roots gripping each row of three and pouring over its far end
   if (lod < 2) for (let r = 0; r + 2 < blocks.length; r += 3) {
     const row = blocks.slice(r, r + 3).sort((a, b) => a.x - b.x);
-    const top = (c: { x: number; z: number; radius?: number }) => ground(t, c.x, c.z) - 0.3 + Math.min(2, 0.7 + (c.radius ?? 1.3) * Math.SQRT2 * 0.6) + 0.25;
+    const top = (c: { x: number; z: number; radius?: number }) => ground(t, c.x, c.z) - 0.3 + Math.min(2, 0.7 + (c.radius ?? 1.3) * Math.SQRT2 * 0.6) + 0.1;
     const pts: THREE.Vector3[] = [];
     const a = row[0], c = row[2];
     pts.push(V(a.x - 3.5, ground(t, a.x - 3.5, a.z) - 0.6, a.z));
     row.forEach((b, k) => {
       pts.push(V(b.x, top(b), b.z));
-      if (k < 2) { const n = row[k + 1], mx = (b.x + n.x) / 2, mz = (b.z + n.z) / 2; pts.push(V(mx, ground(t, mx, mz) + 0.35, mz)); }
+      if (k < 2) { const n = row[k + 1], mx = (b.x + n.x) / 2, mz = (b.z + n.z) / 2; pts.push(V(mx, (top(b) + top(n)) / 2 - 0.6, mz)); }
     });
     pts.push(V(c.x + 3.5, ground(t, c.x + 3.5, c.z) - 0.8, c.z));
-    kit.tube({ cell: CELL.kapok, tint: RC.kapok, moss: 0.7 }, pts, pts.map((_, k) => 0.9 - (0.4 * k) / (pts.length - 1)), lod === 0 ? 5 : 4);
+    kit.tube({ cell: CELL.kapok, tint: RC.kapokDark, moss: 0.6 }, pts, pts.map((_, k) => 0.75 - (0.35 * k) / (pts.length - 1)), lod === 0 ? 5 : 4);
   }
   // the streamer poles: 9 m, three chevron streamers each, 6 m long
   const lip = t.gates[0]?.launch ?? 0;
