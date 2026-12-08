@@ -1,1 +1,0 @@
-APEX_TEST.test('daily', function () { var L = CORE.LEAGUE, out = []; for (var d = 12; d <= 17; d++) { var k = '2026-10-' + d; out.push(k + ' ' + L.dailyTrack(k) + ' (' + L.rotation(k).length + ')'); } return '\n' + out.join('\n'); });

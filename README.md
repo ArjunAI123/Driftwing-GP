@@ -1,38 +1,107 @@
 # Driftwing GP
 
-Online time-trial stunt racing in one HTML page. 20 courses, 8 car builds, medals and ghosts,
-a daily challenge, friend challenge codes, leaderboards and Elo-ranked multiplayer rooms.
+An original 3D racing game for the browser, made from scratch for **OpenGame Game Jam #1**.
 
-**Play:** open `dist/driftwinggp.html` in Chrome, Edge or Safari. (Online leaderboards and rooms work when the
-page is published as a Claude artifact; a downloaded copy keeps times on the device and uses direct
-peer-to-peer rooms.)
+**Every race chases the sun.** The light, sky and weather sweep through the day while you race, and the drift you build up charges a fold-out wing that glides you across cliff and harbour shortcuts.
 
-## Build and test
+- Runs in a desktop browser with keyboard and mouse; a controller works too.
+- No install, account, sign-in or email. No payments, ads or tracking.
+- Everything is in the build: it starts and races with the internet off.
+
+## Play
+
+Open the built game (`dist/index.html` served by any static web server), click **Drive**, and you're racing.
+
+| Action | Keyboard | Controller |
+|---|---|---|
+| Accelerate | W or ↑ | right trigger |
+| Brake and reverse | S or ↓ | left trigger |
+| Steer | A / D or ← / → | left stick |
+| Drift (handbrake) | Space | A / cross |
+| Driftwing (at a wing gate) | Left Shift or E | B / circle or right bumper |
+| Rewind (hold) | Q or Backspace | X / square |
+| Respawn at the last checkpoint | R | d-pad up |
+| Restart the event | Enter | View / Select |
+| Change camera | C | Y / triangle |
+| Pause | Esc or P | Menu / Start |
+| Photo mode | F | d-pad down |
+| Hide the HUD | H | |
+
+**Menus.** Every menu works with a controller: the d-pad or left stick moves, A chooses, B goes back, the bumpers change tab and the right stick scrolls. The tips and the title's help switch to the controller's buttons once you use one.
+
+**Replays.** Pick **Replay** on the results, or **Watch replay** in the pause menu for the last 20 seconds. Space plays or pauses, ← and → skip 5 s, ↑ and ↓ change the speed, Tab follows the next car, C changes the camera, F takes a photo, H hides the bar and Esc leaves. On a controller: A plays or pauses, the bumpers skip, the triggers change the speed, X follows the next car and B leaves.
+
+## Develop
+
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-python3 build.py          # assembles dist/driftwinggp.html from src/
-./tests/run.sh            # core tests (physics, courses, hazards, league rules) in headless Chrome
-./tests/plot.sh lava-gorge          # plan + height profile of one course -> shots/plot-<id>.png
-./tests/shot.sh lava-gorge start    # real WebGL frame (start | mid | land | top) -> shots/
+npm install
 ```
 
-Scenery checks: open `dist/driftwinggp.html?test=scenery` (every course loads, brands itself with Driftwing GP
-signs and keeps every prop off the road and out of the glide lines). Autopilot races:
-`?test=race&only=lava-gorge,obsidian-keep`.
+```bash
+npm run dev
+```
 
-## Layout
+That serves the game at http://localhost:5173 and reloads it when you change the code.
 
-- `src/game.html` — the game: CORE physics (deterministic, fixed 1/120 s step, no THREE), renderer, cars, UI.
-- `src/courses/_kit.js` — course kit: map-space authoring, gate placement with recorded anchors, bank
-  smoothing, rolling contact, hazard floors (sink and respawn), bot landing. Every wrap checks the track id,
-  so the seven original courses run the untouched code path (the tests assert byte-identical geometry,
-  gates and bot laps against the original file).
-- `src/courses/_league.js` — daily rotation (join dates keep past days fixed), pairwise zero-sum Elo, standings.
-- `src/courses/<id>.js` — one file per added course; `src/scenery/<id>.js` — its theme and landmarks.
-- `src/scenery/_kit.js` — seeded, instanced scenery helpers with the 4 m barrier clearance rule built in.
+| Command | What it does |
+|---|---|
+| `npm run build` | Builds the static site into `dist/`, with three checks that fail the build: no scenery within 4 m of the road, nothing shaped like an API key, and the size limits (40 MB to the first frame, 150 MB in all). |
+| `npm run preview` | Serves `dist/` at http://localhost:4173. |
+| `npm test` | Unit tests (Vitest). |
+| `npm run typecheck` | TypeScript checks for the game, tests and scripts. |
+| `npm run playtest` | Plays the built game in a muted headless browser with the network blocked: first frame, one click to racing, respawn and restart timing, memory leaks, pause, hidden tab, window resizing, an autopilot race to the finish and frame rates per quality preset. Add `-- --quick` to skip the last two. |
 
-## Originality
+Test-only page options (they need `?test`): `quality=low|medium|high|ultra`, `autopilot=1` (the game drives itself) and `maxdt=1` (lets slow software renderers run the race at real speed).
 
-All course names, layouts, scenery, signage and cars are original Driftwing GP designs. Course themes draw on
-generic settings (a downtown, a mountain railway, a spaceport, a jungle temple, a cinema, a stadium and so
-on); no layouts were traced from any other game, and no third-party names, characters, logos, music or art are used.
+## Sponsor assets (ElevenLabs, fal.ai, Meshy)
+
+AI-made voices, sounds, images and models are generated **ahead of time on your own computer** and saved into `public/` as ordinary files. The game never calls an AI service, and no key ever goes into the build: the scripts read keys from environment variables, and `npm run build` fails if anything shaped like a key gets into `dist/`.
+
+Every script has a dry run that needs no key and shows what it would make and roughly what it costs:
+
+```bash
+npm run gen:voice -- --dry-run
+```
+
+Then run it for real with your key in the environment (never in a file inside the project):
+
+```bash
+ELEVENLABS_API_KEY=your-key npm run gen:voice
+```
+
+| Script | Key | Makes |
+|---|---|---|
+| `gen:voice` | `ELEVENLABS_API_KEY` | the crew chief's and rivals' radio lines; add `-- --design` to design each character's voice from their written brief |
+| `gen:sfx` | `ELEVENLABS_API_KEY` | ambient sound beds (coast, harbour, forest, night, rain, crowd, glide wind) and the wing, landing, gate, win and camera sounds |
+| `gen:music` | `ELEVENLABS_API_KEY` | the title theme, three race tracks (day, dusk, night) the game crossfades as the sun sets, and the results fanfare |
+| `gen:images` | `FAL_KEY` | the loading art, route postcards, billboard pictures and character portraits |
+| `gen:models` | `MESHY_API_KEY` | trackside props (lighthouse, boats, market stalls…) and the winner's trophy |
+
+Each script skips what it has already made, so running it again only makes what's missing or changed. `--only <ids>` makes just those items, and `--force` remakes them. Everything a script made is recorded in `sponsor-log/`.
+
+The game works without any of them: every sponsor asset has a fallback made in code. [SPONSOR_USAGE.md](SPONSOR_USAGE.md) records what each tool made.
+
+## How it's built
+
+TypeScript, [three.js](https://threejs.org) (WebGL2) and [postprocessing](https://github.com/pmndrs/postprocessing), bundled with [Vite](https://vite.dev). No UI framework.
+
+```text
+src/
+  main.ts       the game loop: title, race, pause, results
+  car/          car physics (120 Hz) and the procedural car models
+  world/        routes, road, terrain, scenery and its placement rules
+  render/       sky, time of day, water, post-processing, quality presets
+  game/         race rules, AI rivals, camera, ghosts, radio, events
+  audio/        engine and effects synthesised with Web Audio
+  ui/           HUD, title, pause and results screens
+scripts/        build checks, playtest and the sponsor generation scripts
+tests/          unit tests
+```
+
+See [PLAN.md](PLAN.md) for the design and schedule, [CHANGELOG.md](CHANGELOG.md) for progress and [CREDITS.md](CREDITS.md) for credits.
+
+## License
+
+The code is under the [Mozilla Public License 2.0](LICENSE). Fonts and libraries keep their own licenses; see [CREDITS.md](CREDITS.md).

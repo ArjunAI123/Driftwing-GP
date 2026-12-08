@@ -1,2 +1,0 @@
-{ "wheelNodes": "^Cylinder\\.00[01]_[012]$", "tyreMat": "rubber", "dropMats": ["coat"], "dropNodes": "^Plane_0$", "lift": 0.63,
-  "keepUV": ["license", "logo", "tex_shiny"] }

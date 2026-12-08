@@ -1,17 +1,10 @@
-# build output and large media (kept on disk, not in git)
-.DS_Store
+node_modules/
 dist/
-shots/
-print/
-store/
-firebase/public/index.html
-firebase/public/press/
-firebase/public/firebase-config.js
-tools/models/**/*.glb
-tools/marketing/*.mp4
-# Swift / Xcode
-.build/
-.swiftpm/xcode/
-DerivedData/
-*.xcuserstate
-xcuserdata/
+.env
+.env.*
+*.log
+.DS_Store
+# raw sponsor downloads before cleanup; processed files live in public/
+gen-raw/
+test-results/
+playtest-output/
