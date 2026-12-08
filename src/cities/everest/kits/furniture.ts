@@ -19,7 +19,7 @@ import { iceFixed, sprintNearest, PLACER_GAP, GLIDE_HALF, SIZES as ICE_SIZES } f
 
 /** Every kind this group places: check-only (its zone draws it; buildProps draws nothing). */
 export const FURNITURE_KINDS: string[] = [
-  'balcony', 'rift-tower', 'rift-bridge', 'flag-pole', 'flood-pole', 'tarn-stand',
+  'balcony', 'rift-tower', 'rift-bridge', 'line-pole', 'flood-pole', 'tarn-stand',
 ];
 
 /** Footprint radius and height (m) of each kind. */
@@ -32,7 +32,7 @@ export const SIZES: Record<string, { radius: number; height: number }> = {
   'balcony': { radius: 3, height: 7.2 },          // LANDMARKS 10.1: 5.1 m from the corridor at radius 3
   'rift-tower': { radius: 2, height: 5.4 },
   'rift-bridge': { radius: 3, height: 2 },        // the deck's middle, over the rift
-  'flag-pole': { radius: 0.3, height: 6 },
+  'line-pole': { radius: 0.3, height: 6 },
   'flood-pole': { radius: 0.6, height: 9.5 },
   'tarn-stand': { radius: 4.5, height: 3 },
 };
@@ -135,13 +135,13 @@ export function furnitureFixed(track: Track): FixedProp[] {
   out.push({ kind: 'rift-tower', x: r.south.x, z: r.south.z, rot: 0, y: r.south.y - 2 });
   out.push({ kind: 'rift-tower', x: r.north.x, z: r.north.z, rot: 0, y: r.north.y - 2 });
   out.push({ kind: 'rift-bridge', x: r.x, z: (r.south.z + r.north.z) / 2, rot: 0, y: Math.min(r.south.y, r.north.y) - r.sag - 1 });
-  for (const l of r.lines) for (const p of [l.south, l.north]) out.push({ kind: 'flag-pole', x: p.x, z: p.z, rot: 0 });
+  for (const l of r.lines) for (const p of [l.south, l.north]) out.push({ kind: 'line-pole', x: p.x, z: p.z, rot: 0 });
   for (const f of floodSpec()) out.push({ kind: 'flood-pole', x: f.x, z: f.z, rot: f.yaw });
   const t = tarnSpec();
   out.push({ kind: 'tarn-stand', x: t.stand.x, z: t.stand.z, rot: t.stand.yaw });
   for (const c of t.cairns) {
     out.push({ kind: 'cairn', x: c.x, z: c.z, rot: c.yaw, scale: c.scale });
-    out.push({ kind: 'flag-pole', x: c.pole.x, z: c.pole.z, rot: 0 });
+    out.push({ kind: 'line-pole', x: c.pole.x, z: c.pole.z, rot: 0 });
   }
   return out;
 }
