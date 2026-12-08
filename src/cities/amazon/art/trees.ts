@@ -217,11 +217,10 @@ function canopy(lod: number, rng: () => number) {
   const ends: THREE.Vector3[] = [];
   for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + rng(); ends.push(new THREE.Vector3(Math.cos(a) * 3.6, H + 3.5, Math.sin(a) * 3.6)); }
   if (!lod) for (const e of ends) parts.push({ geo: limb(new THREE.Vector3(0.2, H - 3, 0.1), e, 0.28, 0.14, 4), colour: K('canopyBark'), sway: 0 });
-  const crown: [number, number, number, number][] = [[0, H + 5.2, 0, 4.2], ...ends.map((e) => [e.x * 1.12, e.y + 0.4, e.z * 1.12, 3.7 + rng() * 0.8] as [number, number, number, number]), [-1.2, H + 1.2, -3.2, 3.4]];
+  const crown: [number, number, number, number][] = [[0, H + 5.2, 0, 4.2], ...ends.map((e) => [e.x * 1.12, e.y + 0.4, e.z * 1.12, 3.7 + rng() * 0.8] as [number, number, number, number]), [-2.4, H * 0.62, -2.6, 3.2]]; // the last: a lower lump on a side limb, the sub-canopy
   crown.forEach(([x, y, z, r], i) => {
     const tone = [K('crownA'), K('crownB'), K('crownC'), K('crownSun')][Math.floor(rng() * 4)];
-    if (lod && i === 4) return; // the small inner lump: inside the outline
-    parts.push({ geo: blob(lod ? 0 : i === 0 ? 1 : -1, [r * 1.08, r * 0.85, r * 1.08], [x, y, z], lod ? 0.24 : 0.34), colour: tone, sway: SWAY.canopyCrown, shade: [0.45, 1.08] });
+    parts.push({ geo: blob(lod ? (i >= 3 ? -2 : 0) : i === 0 ? 1 : -1, [r * 1.08, r * 0.85, r * 1.08], [x, y, z], lod ? 0.24 : 0.34), colour: tone, sway: SWAY.canopyCrown, shade: [0.45, 1.08] });
   });
   if (!lod) for (let k = 0; k < 3; k++) parts.push({ geo: vine(ends[k].clone().setY(H + 2.5), 6 + rng() * 4, 0.16, 2, rng() * 6), colour: K('liana'), sway: SWAY.canopyVine, shade: [0.7, 1] });
   return assemble(parts, new THREE.Vector3(0, H + 5, 0));
