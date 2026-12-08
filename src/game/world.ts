@@ -140,6 +140,8 @@ export class World {
     this.water.setRipple(lerp(w.wind, w.calm, still));
     // the frame's height in pixels: a photo is drawn bigger than the screen, and shows trees bigger
     this.scenery.update(camera, this.sceneryDistance, this.sky.sun, this.renderer.getDrawingBufferSize(this.frame).y);
+    // the terrain leaves out the chunks off screen and draws far ones coarser where no pixel shows it
+    this.terrain.update?.(camera, this.frame.y);
     this.propsBuild.update(time, a.lights);
     for (const x of this.extras) x.update?.(time, a, camera);
     this.fog.color.copy(a.fogColor);
