@@ -829,25 +829,25 @@ describe('P3 ruins, falls and flight dress', async () => {
     const yawOf = (rig: CameraRig) => (rig as unknown as { yaw: number }).yaw;
 
     it('the Leap carries the look; no other gate in any city does', () => {
-      expect(leap.look).toEqual({ yaw: -0.45, from: 0.05, to: 0.6 });
+      expect(leap.look).toEqual({ yaw: -0.7, from: 0, to: 0.62 });
       for (const id of Object.keys(ROUTES)) {
         if (id === 'amazon-canopy') continue;
         for (const g of new Track(ROUTES[id]()).gates) expect(g.look, id).toBeUndefined();
       }
     });
 
-    it('the weight is 0 before 0.05, full over about 0.22-0.43, 0 again from 0.6', () => {
+    it('the weight is 0 at the lip, full over about 0.19-0.43, 0 again from 0.62', () => {
       const w = (u: number) => {
         const x = leap.start[0] + (leap.target[0] - leap.start[0]) * u, z = leap.start[2] + (leap.target[2] - leap.start[2]) * u;
-        return gateLookWeight(leap, 0.05, 0.6, x, z);
+        return gateLookWeight(leap, 0, 0.62, x, z);
       };
-      for (const u of [0, 0.02, 0.0499]) expect(w(u)).toBe(0);
-      expect(w(0.05)).toBeLessThan(1e-12);
-      for (let u = 0.22; u <= 0.43; u += 0.01) expect(w(u)).toBeGreaterThan(0.995);
-      for (const u of [0.6001, 0.7, 1]) expect(w(u)).toBe(0);
+      expect(w(0)).toBeLessThan(1e-12);
+      expect(w(0.05)).toBeLessThan(0.25);
+      for (let u = 0.19; u <= 0.43; u += 0.01) expect(w(u)).toBeGreaterThan(0.995);
+      for (const u of [0.6201, 0.7, 1]) expect(w(u)).toBe(0);
     });
 
-    it('the chase camera turns 0.45 rad left over the glide and back', () => {
+    it('the chase camera turns 0.7 rad left over the glide and back', () => {
       const base: number[] = [], with_: number[] = [], us: number[] = [];
       fly(plain, (u, rig) => { base.push(yawOf(rig)); us.push(u); });
       fly(leap, (u, rig) => { with_.push(yawOf(rig)); });
@@ -855,13 +855,13 @@ describe('P3 ruins, falls and flight dress', async () => {
       const off = with_.map((y, i) => -(y - base[i]));
       let peak = 0;
       us.forEach((u, i) => {
-        if (u < 0.05) expect(Math.abs(off[i])).toBeLessThan(1e-9);
-        if (u >= 0.3 && u <= 0.43) expect(off[i]).toBeCloseTo(-0.45, 1);
-        if (u >= 0.72) expect(Math.abs(off[i])).toBeLessThan(0.01);
+        if (u <= 0) expect(Math.abs(off[i])).toBeLessThan(1e-9);
+        if (u >= 0.3 && u <= 0.43) expect(off[i]).toBeCloseTo(-0.7, 1);
+        if (u >= 0.75) expect(Math.abs(off[i])).toBeLessThan(0.01);
         peak = Math.min(peak, off[i]);
       });
-      expect(peak).toBeGreaterThan(-0.4501);
-      expect(peak).toBeLessThan(-0.44);
+      expect(peak).toBeGreaterThan(-0.7001);
+      expect(peak).toBeLessThan(-0.69);
     });
 
     it('without a look, follow() gives exactly the same camera, frame by frame', () => {
@@ -1825,7 +1825,7 @@ describe('P8 assembly', () => {
     expect(leap.minApex).toBeUndefined();
     expect(sprint.gates[0].minSpeed).toBe(22);
     expect(sprint.gates[0].apex).toBeCloseTo(7.8, 1);
-    expect(leap.look).toEqual({ yaw: -0.45, from: 0.05, to: 0.6 });
+    expect(leap.look).toEqual({ yaw: -0.7, from: 0, to: 0.62 });
     expect(lily.minSpeed).toBeUndefined();
     expect(circuit.gates[0].minSpeed).toBe(p8Track.GLIDE.minSpeed);
   });
@@ -1841,5 +1841,38 @@ describe('P8 assembly', () => {
     }
     expect(p8Places.OPEN_EDGES).toBe(false);
     expect(p8Places.BRINK_OPEN).toBe(false);
+  });
+});
+
+
+// ---------------------------------------------------------------- M3 falls
+
+describe('M3 falls', () => {
+  it('the curtain carries the plunge pool\'s foam disc and the spray one bow sheet, still 2 draws', async () => {
+    const { expect } = await import('vitest');
+    const F = await import('../../src/cities/amazon/art/fallsWater');
+    const { Track } = await import('../../src/world/track');
+    const { ROUTES } = await import('../../src/cities/amazon/routes');
+    const { PRESETS } = await import('../../src/render/quality');
+    const g = F.curtainGeometry();
+    const info = g.getAttribute('aInfo'), pos = g.getAttribute('position');
+    const foot = F.sprayFoot();
+    let pool = 0;
+    for (let i = 0; i < info.count; i++) {
+      if (info.getY(i) !== 3) continue;
+      pool++;
+      expect(pos.getY(i)).toBeCloseTo(F.POOL.y, 6);
+      expect(Math.abs(pos.getX(i) - foot.x)).toBeLessThanOrEqual(F.POOL.r1 * 1.25 + 1e-6);
+      expect(pos.getZ(i)).toBeGreaterThanOrEqual(foot.z - 4 - 1e-6); // in front of the face only
+    }
+    expect(pool).toBe((F.POOL.rings + 1) * (F.POOL.seg + 1));
+    const t = new Track(ROUTES['amazon-canopy']());
+    const [x] = F.fallsWater(t, { shadows: true, preset: PRESETS.medium, renderer: null } as never);
+    const spray = x.object.getObjectByName('amz-falls-spray') as unknown as { geometry: { getAttribute(n: string): { count: number; getX(i: number): number } } };
+    const seed = spray.geometry.getAttribute('aSeed');
+    let bow = 0;
+    for (let i = 0; i < seed.count; i += 4) if (seed.getX(i) === 2) bow++;
+    expect(bow).toBe(F.SPRAY.bow);
+    x.dispose();
   });
 });
