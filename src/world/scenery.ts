@@ -145,6 +145,15 @@ export interface SceneryOptions {
   /** draw the trees as a few THREE.BatchedMesh (needs WEBGL_multi_draw) instead of an instanced mesh
    *  per cell and kind; falls back to instanced meshes if the city's shapes can't share a batch */
   batched?: boolean;
+  /** an explicit `?scenery=cells|batched` from the address: it wins over a kit's `perTree` */
+  forced?: boolean;
+}
+
+/** Whether the address names a scenery path (`?scenery=cells` or `?scenery=batched`), which then wins
+ *  over a kit's own `perTree`. */
+export function sceneryForced(search = typeof location === 'undefined' ? '' : location.search) {
+  const mode = new URLSearchParams(search).get('scenery');
+  return mode === 'cells' || mode === 'batched';
 }
 
 /** Whether every geometry can go in one BatchedMesh: the same attributes (size, type, normalized)
@@ -183,7 +192,8 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
   const casters: SceneryKind[] = shadows ? casterKinds(kit) : [];
   const casterCount = casters.map(() => 0);
   // a kit may draw its scenery tree by tree instead (sceneryTrees.ts)
-  if (kit.perTree) return buildTreeScenery(items, material, shadows, kit, art, geos, SCENERY_SHADOW_LAYER);
+  // order: an explicit ?scenery= path, else the kit's perTree, else cells (batched only when asked)
+  if (kit.perTree && !opts.forced) return buildTreeScenery(items, material, shadows, kit, art, geos, SCENERY_SHADOW_LAYER);
   // bucket into cells: small near the road (good culling), large further out
   const buckets = new Map<string, SceneryItem[]>();
   for (const it of items) {
