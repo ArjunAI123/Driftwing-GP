@@ -4,7 +4,7 @@
   −1,446). At −1,435 the row also stays inside one column of the scatter's 160 m near cells (x −1,440 to −1,280).
 - **Jardines de la Cuesta split by place, not at random:** stone pines west of x −1,200 (the lower slopes), cypresses
   east of it (the upper terraces). A random 65/35 mix put both kinds in every cell and cost about 9 calls at the
-  Cuesta (35 max on Medium); the split brings the share to about 74/26 and the sweep to 26 at p95, 30 max.
+  Cuesta (35 max on Medium).
 - **Paseo avenue windows are ATMOSPHERE's + 150 m** (s 710–840 and 1,300–1,990): the frozen Paseo starts 150 m
   further north than the prototype's.
 - **Rows without E11** are loose lines: avenue planes take every cell 18.1–20.1 m from the centre line in the
@@ -20,3 +20,14 @@
   engine's clearance to both routes), not as one random draw: deterministic and within 10 % of ATMOSPHERE 3.2.
 - **Ponds** are the engine's `Water` on the union of each pond's ellipses grown 3 % (rays from the middle), so the
   banks hide the edge.
+- **Six kinds: `shrub` and `rock` replace `cypress`** (the kit allows six; the shared `scenery-float` test needs rocks
+  and shrubs near both roads). `shrub` is a clipped topiary column between two box balls: it stands where the
+  cypresses stood (the Cuesta's upper terraces, east of x −1,120, now the split line so the near cells don't mix) and
+  in the box verges (16–18 m) of one short avenue stretch per route (Paseo s 710–840, Anillo s 120–420), with a few
+  granite guard stones (`rock`). Both sink by slope × radius so their flat bases never hang.
+- **Street trees** (shared `scenery` test wants over 1,000 items a route; the Anillo is an urban lap with about 250):
+  planes in the old city's open ground (`plaza` biome, off the fabric), one per 650 m², only over 150 m from both
+  routes (far cells: the 64-triangle shape, few calls) and east of x −450 (the Avenida and Cuesta views are full).
+  Anillo 1,382 items at density 1, Paseo 3,161.
+- **Centre lines from the Tracks' own samples** (every 4 m, run-off included; 0.25 m spare for the chords).
+- **Fabric:** nothing grows where `fabricOccupied(x, z, r)` says a building or church stands.
