@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { check, near, within, all, type Spec } from './assert';
 import {
   townFixed, townHouses, landmarkProps, districtOf, corridorGap, alongGlide, baseY, rampGap, slopeAt, houseDims,
-  TOWN_SIZES, TOWN_RULES, HOUSE_KINDS, type HouseKind,
+  TOWN_SIZES, TOWN_RULES, HOUSE_KINDS, onQuayStrip, type HouseKind,
 } from '../town';
+import { harbourFixed, HARBOUR_SIZES } from '../harbour';
 import { CHURCHES, CHAPELS, KAMARA, MILLS, SITE_MASKS } from '../places';
 import { roadTrack, ROAD_IDS } from '../roadGrid';
 import { greekBiome } from '../land';
@@ -98,13 +99,15 @@ export const SPECS: Spec[] = [
     timeout: 60000,
   },
   {
-    name: 'houses keep 3 m clear of the landmark props and of each other',
+    name: 'houses keep 3 m clear of the landmark props, the harbour\'s props and each other, and off the quay strip',
     run: () => {
-      const hs = houses(), lm = landmarkProps();
+      const hs = houses(), lm = landmarkProps(), hb = harbourFixed(roadTrack('greece-helios'));
+      const rr = (p: FixedProp) => p.radius ?? (TOWN_SIZES[p.kind] ?? HARBOUR_SIZES[p.kind]).radius * (p.scale ?? 1);
       all(hs, (h) => {
-        for (const o of [...lm, ...hs]) {
+        check(!onQuayStrip(h.x, h.z), `${h.kind} (${f1(h.x)}, ${f1(h.z)}) on the quay strip`);
+        for (const o of [...lm, ...hb, ...hs]) {
           if (o === h) continue;
-          const gap = Math.hypot(h.x - o.x, h.z - o.z) - r(h) - r(o);
+          const gap = Math.hypot(h.x - o.x, h.z - o.z) - r(h) - rr(o);
           check(gap >= TOWN_RULES.gap - 1e-6, `${h.kind} (${f1(h.x)}, ${f1(h.z)}) ${gap.toFixed(2)} m from ${o.kind} (${f1(o.x)}, ${f1(o.z)})`);
         }
       }, 'house spacing');

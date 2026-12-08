@@ -14,6 +14,7 @@ import type { FixedProp } from '../types';
 import { GREECE_LAND, greekBiome } from './land';
 import { CHURCHES, CHAPELS, KAMARA, MILLS, SITE_MASKS } from './places';
 import { distAny, roadTrack, ROAD_IDS } from './roadGrid';
+import { harbourFixed, HARBOUR_SIZES } from './harbour';
 
 /** Footprint radius and height (m) of each kind at scale 1 (the landmark heights as their shapes measure). */
 export const TOWN_SIZES: Record<string, { radius: number; height: number }> = {
@@ -59,6 +60,24 @@ export const TOWN_RULES = {
   /** no house's footprint is wider */
   maxR: 4.6,
 };
+
+/** The quay strip: no house on the Helios Run's left (the sea side) between these metres, where the
+ *  tavernas and stalls stand (P5), within this many metres of the road. */
+export const QUAY_STRIP = { from: 370, to: 640, reach: 90 };
+
+/** On the quay strip: left of the Helios Run between s 370 and 640, near it. */
+export function onQuayStrip(x: number, z: number): boolean {
+  const t = roadTrack('greece-helios');
+  let best = Infinity, k = -1;
+  for (let i = Math.round(QUAY_STRIP.from / t.ds); i <= Math.round(QUAY_STRIP.to / t.ds); i++) {
+    const d = (t.x[i] - x) ** 2 + (t.z[i] - z) ** 2;
+    if (d < best) { best = d; k = i; }
+  }
+  if (Math.sqrt(best) > QUAY_STRIP.reach) return false;
+  // only where this stretch is the nearest road (not a street beyond it)
+  if (distAny(x, z) < Math.sqrt(best) - 6) return false;
+  return (x - t.x[k]) * t.rx[k] + (z - t.z[k]) * t.rz[k] < 0;
+}
 
 /** Ramp flight zones, metres along each route (CITY.md 8.1). */
 export const RAMP_ZONES: Record<string, [number, number][]> = {
@@ -300,6 +319,8 @@ function generate(): FixedProp[] {
   // the widest corridor edge of each route, so far spots skip the exact measure
   const edge = tracks.map((t) => Math.max(...t.halfW) + t.shoulder);
   const placed: Circle[] = landmarkProps().map((p) => ({ x: p.x, z: p.z, r: TOWN_SIZES[p.kind].radius * (p.scale ?? 1) }));
+  // the harbour's props (P5) are kept clear too
+  for (const p of harbourFixed(tracks[0])) placed.push({ x: p.x, z: p.z, r: p.radius ?? HARBOUR_SIZES[p.kind].radius * (p.scale ?? 1) });
   const out: FixedProp[] = [];
 
   for (const dist of Object.keys(DISTRICTS) as District[]) {
@@ -313,6 +334,7 @@ function generate(): FixedProp[] {
       const x = D.x0 + gx * GRID + (hash2(gx * 3 + seed, gz) - 0.5) * 3;
       const z = D.z0 + gz * GRID + (hash2(gx + seed, gz * 5 + 1) - 0.5) * 3;
       if (inMask(x, z, R)) continue;
+      if (dist === 'kato' && onQuayStrip(x, z)) continue;
       const road = distAny(x, z);
       if (road < roadMin + R + 4) continue; // every corridor edge is at least 4 m off its centre line
       if (road > FAR) continue; // the fill never reaches this far from a street
