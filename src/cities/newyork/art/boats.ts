@@ -170,7 +170,7 @@ function tug(k: Kit, x: number, z: number) {
  *  w the phase). Pure geometry: used by the extra and by P5's audit. */
 export function boatGeometry(): THREE.BufferGeometry {
   const parts: [Kit, [number, number, number, number]][] = [];
-  const f = new Kit(); ferry(f); parts.push([f, [303, 0, FERRY.z, 0.13]]);
+  const f = new Kit(); ferry(f); parts.push([f, [303, 0, FERRY.z, 0.37]]); // phase shared with the ferry crowd (crowds.ts FERRY_BOB)
   const b1 = new Kit(); barge(b1, 33, -700, '#2a2828'); parts.push([b1, [33, 0, -700, 0.41]]);
   const b2 = new Kit(); barge(b2, 47, -700, '#6a6258'); parts.push([b2, [47, 0, -700, 0.67]]);
   const t = new Kit(); tug(t, 560, 228); parts.push([t, [560, 0, 228, 0.89]]);
