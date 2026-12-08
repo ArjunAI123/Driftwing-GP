@@ -4,7 +4,9 @@ Each engine change the city makes: the file, what was added, and why. A package 
 
 ## P1
 
-(nothing yet)
+None. P1 adds no engine change: the Amazon registers with one line in `src/cities/index.ts` and one in
+`src/cities/art.ts` (each an import and the name added to the list). `ROUTE_EXTRAS.canopy.pillarGaps` is spread into
+the sprint's RouteDef for E3b and is ignored by the engine until P4 types the field.
 
 
 ## P2
