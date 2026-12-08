@@ -1,12 +1,10 @@
 // The six scenery kinds' meshes and colours (CITY.md 9.1, ATMOSPHERE 3.1): juniper mats (`shrub`),
-// dwarf rhododendron in flower, tussock grass, granite boulders (`rock`, built ROCK_UNIT times
-// ATMOSPHERE's size), ice seracs and snow-buried outcrops. Each is three.js primitives with vertex
+// dwarf rhododendron in flower, tussock grass, granite boulders (`rock`), ice seracs and snow-buried outcrops. Each is three.js primitives with vertex
 // colours and the shared scenery material's `aSway` weight; detailed (lod 0) and simple (lod 1).
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { posHash } from '../../../world/treeShapes';
-import { ROCK_UNIT } from '../scenery';
 
 const C = (hex: string) => new THREE.Color(hex);
 
@@ -124,13 +122,13 @@ function tussock(lod: number) {
 
 const GRANITE = C('#5f5c59'), UNDER = C('#3f3d3c'), LICHEN = C('#b8742e');
 /** A granite boulder: flattened, jittered 18 %, sunk 28 % of its height; lichen on every 13th
- *  vertex. Built ROCK_UNIT times ATMOSPHERE's size (scenery.ts). */
+ *  vertex. */
 function boulder(lod: number) {
   const g = new THREE.IcosahedronGeometry(1, lod ? 0 : 1);
   if (!lod) jitter(g, 0.18);
-  g.scale(ROCK_UNIT, 0.7 * ROCK_UNIT, 0.9 * ROCK_UNIT);
-  g.translate(0, 0.7 * ROCK_UNIT * (1 - 2 * 0.28), 0); // the bottom 28 % of its height below the ground
-  const top = 0.7 * ROCK_UNIT * 1.44;
+  g.scale(1, 0.7, 0.9);
+  g.translate(0, 0.7 * (1 - 2 * 0.28), 0); // the bottom 28 % of its height below the ground
+  const top = 0.7 * 1.44;
   return build([{
     g, lo: GRANITE, sway: 0,
     paint: (_x, y, _z, ny, i, out) => {

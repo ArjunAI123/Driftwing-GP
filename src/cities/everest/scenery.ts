@@ -1,11 +1,9 @@
 // Everest's scenery: the six kinds that grow or lie beside the roads, and where each goes (CITY.md 9,
 // ATMOSPHERE 3.1-3.2; `pick` ported from docs/cities/everest/atmo/scatter.ts).
 //
-// Kind names: the shared tests read two kinds by name (`rock`, `shrub`) and need the first kind's
-// radius above 2 m, so ATMOSPHERE's `boulder` is `rock` (listed first, built at 1.4 times its size
-// so its radius at scale 1 is 2.24 m, with every scale divided by 1.4: the same boulders) and the
-// dwarf juniper is `shrub` (DECISIONS.md, P6). The others keep their names: `rhodo`, `tussock`,
-// `serac`, `snowrock`. Pure TS.
+// Kind names: the shared float test holds kinds named `rock` and `shrub` to the drawn ground, so
+// ATMOSPHERE's `boulder` is `rock` and the dwarf juniper is `shrub` (DECISIONS.md, P6). The others keep
+// their names: `rhodo`, `tussock`, `serac`, `snowrock`. Pure TS.
 
 import type { SceneryKit } from '../types';
 import { hash2 } from '../../core/rng';
@@ -16,9 +14,6 @@ import { CAMP_RECT } from './places';
 /** The dev switch for measuring Everest's share of a frame (CITY.md 12.1): with
  *  VITE_EVEREST_BARE=1 at build time nothing is scattered. Inert in every normal build and in Node. */
 const BARE = (import.meta as any).env?.VITE_EVEREST_BARE === '1';
-
-/** The boulder's mesh is built this many times ATMOSPHERE's size (see the header). */
-export const ROCK_UNIT = 1.4;
 
 /** ATMOSPHERE's name for each of Everest's kinds. */
 export const KIND_SOURCE = { rock: 'boulder', shrub: 'juniper', rhodo: 'rhodo', tussock: 'tussock', serac: 'serac', snowrock: 'snowrock' } as const;
@@ -41,6 +36,9 @@ function vn(x: number, z: number, f: number) {
   return a + (b - a) * s(fx) + (c - a) * s(fz) + (a - b - c + d) * s(fx) * s(fz);
 }
 
+/** Steep ground, plus rocky noise patches. */
+const rocky = (x: number, z: number, slope: number) => ss(0.25, 0.6, slope) + (vn(x - 211, z + 97, 0.03) > 0.45 ? 0.35 : 0);
+
 /** Inside base camp's tent rectangle. */
 export const inCamp = (x: number, z: number) => x >= CAMP_RECT.x0 && x <= CAMP_RECT.x1 && z >= CAMP_RECT.z0 && z <= CAMP_RECT.z1;
 
@@ -52,23 +50,26 @@ const w: Record<EverestKind, number> = { shrub: 0, rhodo: 0, tussock: 0, rock: 0
 export function pickKind(biome: string, x: number, z: number, h: number, slope: number, r: number, roadDist?: number): EverestKind | null {
   if (BARE) return null;
   if (h < SCATTER_MIN_Y) return null;
-  if (inTunnelFootprint(x, z) && h < groundHeight(x, z) - 0.3) return null; // the cave's floor, under the lid
-  const patch = vn(x, z, 0.012) * 0.5 + 0.5, clump = vn(x + 517, z - 233, 0.02) * 0.5 + 0.5;
-  const rocky = ss(0.25, 0.6, slope) + (vn(x - 211, z + 97, 0.03) > 0.45 ? 0.35 : 0);
+  // the cave's floor, under the lid (the cheap box test first; groundHeight only inside it)
+  if (inTunnelFootprint(x, z) && h < groundHeight(x, z) - 0.3) return null;
   const high = ss(260, 330, h); // above about y 300 boulders wear snow: snowrock replaces boulder
   const far = roadDist !== undefined && roadDist >= FAR_BAND;
   w.shrub = w.rhodo = w.tussock = w.rock = w.serac = w.snowrock = 0;
   let none = 1;
+  // the patch, clump and rocky noises, each computed only for the biomes that read it
   switch (biome) {
-    case 'pasture': w.tussock = 0.7; w.shrub = 0.3 * ss(0.35, 0.7, patch) + 0.05; w.rhodo = 0.6 * ss(0.7, 0.88, clump); w.rock = 0.08 + rocky * 0.25; none = 1.2; break;
-    case 'moraine': w.rock = 0.2 + rocky * 0.3; w.tussock = z > -1150 ? 0.14 * patch : 0; none = 1.6; break;
+    case 'pasture': {
+      const patch = vn(x, z, 0.012) * 0.5 + 0.5, clump = vn(x + 517, z - 233, 0.02) * 0.5 + 0.5;
+      w.tussock = 0.7; w.shrub = 0.3 * ss(0.35, 0.7, patch) + 0.05; w.rhodo = 0.6 * ss(0.7, 0.88, clump); w.rock = 0.08 + rocky(x, z, slope) * 0.25; none = 1.2; break;
+    }
+    case 'moraine': w.rock = 0.2 + rocky(x, z, slope) * 0.3; w.tussock = z > -1150 ? 0.14 * (vn(x, z, 0.012) * 0.5 + 0.5) : 0; none = 1.6; break;
     case 'tarn': w.tussock = 0.4; w.rock = 0.2; none = 1.0; break;
-    case 'glacier': w.serac = 0.15 + 0.3 * ss(0.6, 0.85, patch); w.snowrock = 0.1; none = 1.6; break;
+    case 'glacier': w.serac = 0.15 + 0.3 * ss(0.6, 0.85, vn(x, z, 0.012) * 0.5 + 0.5); w.snowrock = 0.1; none = 1.6; break;
     case 'icefall': w.serac = 1.2; none = 0.6; break;
     case 'crevasse': w.serac = 0.45; none = 1.0; break;
     case 'icecap': w.serac = 0.15; w.snowrock = 0.12; none = 1.6; break;
-    case 'snow': w.snowrock = 0.22 + rocky * 0.25; none = 1.6; break;
-    case 'rock': w.rock = 0.2 + rocky * 0.25; none = 1.6; break;
+    case 'snow': w.snowrock = 0.22 + rocky(x, z, slope) * 0.25; none = 1.6; break;
+    case 'rock': w.rock = 0.2 + rocky(x, z, slope) * 0.25; none = 1.6; break;
     case 'rift': w.snowrock = 0.25; w.serac = 0.08; none = 1.4; break;
   }
   if (high > 0) { w.snowrock += w.rock * high; w.rock *= 1 - high; w.tussock *= 1 - high; w.shrub *= 1 - high; w.rhodo *= 1 - high; }
@@ -88,18 +89,17 @@ const SCALE: Record<EverestKind, [number, number, number, number]> = {
   shrub: [0.7, 1.5, 0.7, 1.5],
   rhodo: [0.6, 1.3, 0.6, 1.3],
   tussock: [0.6, 1.4, 0.6, 1.4],
-  rock: [0.45 / ROCK_UNIT, 1.85 / ROCK_UNIT, 1.2 / ROCK_UNIT, 2.6 / ROCK_UNIT],
+  rock: [0.45, 1.85, 1.2, 2.6],
   serac: [0.8, 2.6, 0.8, 4.0], // far: blocks 2.4-12 m tall
   snowrock: [0.6, 2.2, 1.2, 3.0],
 };
 
 export const SCENERY: SceneryKit = {
-  // the first kind's radius must pass 2 m: the shared scenery test plants one 2 m past the shoulder
   kinds: ['rock', 'shrub', 'rhodo', 'tussock', 'serac', 'snowrock'],
-  radius: { rock: 1.6 * ROCK_UNIT, shrub: 1.4, rhodo: 1.0, tussock: 0.5, serac: 1.6, snowrock: 2.0 },
+  radius: { rock: 1.6, shrub: 1.4, rhodo: 1.0, tussock: 0.5, serac: 1.6, snowrock: 2.0 },
   shadowless: ['shrub', 'rhodo', 'tussock'],
   bands: {
-    rock: [[1.3 * ROCK_UNIT, 0, 1.4 * ROCK_UNIT]],
+    rock: [[1.3, 0, 1.4]],
     serac: [[1.2, 0, 3.2]],
     snowrock: [[1.6, 0, 1.2]],
   },
@@ -109,8 +109,7 @@ export const SCENERY: SceneryKit = {
     return far ? s[2] + (s[3] - s[2]) * v : s[0] + (s[1] - s[0]) * v;
   },
   drop(kind, scale, slope) {
-    if (kind === 'rock') return (0.3 + 0.75 * slope) * scale * ROCK_UNIT;
-    if (kind === 'serac' || kind === 'snowrock') return (0.3 + 0.75 * slope) * scale;
+    if (kind === 'rock' || kind === 'serac' || kind === 'snowrock') return (0.3 + 0.75 * slope) * scale;
     return 0.2 + 0.6 * slope * scale;
   },
 };
