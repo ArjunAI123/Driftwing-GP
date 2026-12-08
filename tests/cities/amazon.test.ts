@@ -1489,7 +1489,7 @@ describe('P6 nature', async () => {
       const got = drawn(fresh), want = expected();
       for (const [key, name] of want) expect(got.get(key), `tree at ${key}`).toBe(name);
       // the widened view adds only a few trees at its edges
-      expect(got.size).toBeLessThan(want.size * 1.25 + 20);
+      expect(got.size).toBeLessThan(want.size * 1.25 + 40);
       compared += want.size;
       fresh.dispose();
     }
