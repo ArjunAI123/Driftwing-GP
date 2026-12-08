@@ -91,6 +91,10 @@ describe('newyork P5: ground, trees, boats and the skyline', () => {
     record('wharf', 22); record('avenue', 22);
     expect(Math.min(record('wharf', 22).ms, record('wharf', 22).ms)).toBeLessThan(10);
   });
+  it('the far skyline: one mesh under 25 k triangles, clear of both roads, the lighthouse on its fort', async () => {
+    const { audit } = await import('../../src/cities/newyork/audit/skyline');
+    expect(audit()).toEqual([]);
+  });
 });
 describe('newyork P6: rain, steam, light and the El train', () => {
   it('audit', () => expect(p6()).toEqual([]));
