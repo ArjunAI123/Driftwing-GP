@@ -811,6 +811,186 @@ describe('Venice P4: cityscape', () => {
   it.todo('fabricChecks registers every lot within 40 m of a corridor, and nothing farther');
   it.todo('canal fronts stand within 0.1 m of the quay wall line');
   it.todo('the Porta di Terra cable\'s lowest point is at least 12.5 m over the road');
+
+  describe('P4b fabric', () => {
+    let F: typeof import('../../src/cities/venice/fabricLayout');
+    let places: typeof import('../../src/cities/venice/places');
+    let checks: typeof import('../../src/cities/venice/checks');
+    let land: typeof import('../../src/cities/venice/land');
+    let tracks: import('../../src/world/track').Track[];
+    const IDS = ['venice-laguna', 'venice-ponte'];
+    /** gap (m) from a point to the corridor edge, over every sample */
+    const corridorGap = (t: import('../../src/world/track').Track, x: number, z: number) => {
+      let g = Infinity;
+      for (let i = 0; i < t.n; i++) g = Math.min(g, Math.hypot(t.x[i] - x, t.z[i] - z) - t.halfW[i] - t.shoulder);
+      return g;
+    };
+    beforeAll(async () => {
+      F = await import('../../src/cities/venice/fabricLayout');
+      places = await import('../../src/cities/venice/places');
+      checks = await import('../../src/cities/venice/checks');
+      land = await import('../../src/cities/venice/land');
+      const { Track } = await import('../../src/world/track');
+      const { ROUTES } = await import('../../src/cities/venice/routes');
+      tracks = IDS.map((id) => new Track(ROUTES[id]()));
+    });
+
+    it('is deterministic, quick, and no two lots overlap', async () => {
+      const { Track } = await import('../../src/world/track');
+      const { ROUTES } = await import('../../src/cities/venice/routes');
+      for (const t of tracks) {
+        const a = F.fabricLots(t);
+        const b = F.fabricLots(new Track(ROUTES[t.def.id]()));
+        expect(b).toEqual(a);
+        expect(F.fabricLayoutMs(t)).toBeLessThan(1500); // ~150 ms on an idle machine; generous for CI
+        const boxes = a.map(F.lotObb);
+        const cell = 30, grid = new Map<string, number[]>();
+        boxes.forEach((o, k) => { const key = `${Math.floor(o.x / cell)},${Math.floor(o.z / cell)}`; (grid.get(key) ?? grid.set(key, []).get(key)!).push(k); });
+        let overlaps = 0;
+        boxes.forEach((o, k) => {
+          const i0 = Math.floor(o.x / cell), j0 = Math.floor(o.z / cell);
+          for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+            for (const m of grid.get(`${i},${j}`) ?? []) if (m > k && F.obbOverlap(o, boxes[m])) overlaps++;
+          }
+        });
+        expect(overlaps).toBe(0);
+        // the campanili overlap no lot either
+        for (const tw of F.campanili(t)) {
+          const o = { x: tw.x, z: tw.z, hw: tw.w / 2 + 0.4, hd: tw.w / 2 + 0.4, c: 1, s: 0 };
+          expect(boxes.some((b2) => F.obbOverlap(o, b2))).toBe(false);
+        }
+      }
+    });
+
+    it('isFabric is land.baseBiome === fabric', () => {
+      for (let k = 0; k < 4000; k++) {
+        const x = -1600 + ((k * 7919) % 2700), z = -1200 + ((k * 104729) % 1750);
+        expect(F.isFabric(x, z)).toBe(land.baseBiome(x, z) === 'fabric');
+      }
+    });
+
+    it('keeps out of every exclusion: LM + 6 m, open zones, water and gardens, the corridor + 4 m, GATE_DRESS + 3 m', () => {
+      for (const t of tracks) {
+        const lots = F.fabricLots(t);
+        const lm = Object.values(places.LM).map((b) => F.lmObb(b, 6));
+        const zones = places.OPEN_ZONES.map((z) => ({ x: (z.x0 + z.x1) / 2, z: (z.z0 + z.z1) / 2, hw: (z.x1 - z.x0) / 2, hd: (z.z1 - z.z0) / 2, c: 1, s: 0 }));
+        for (const l of lots) {
+          const o = F.lotObb(l);
+          expect(lm.some((b) => F.obbOverlap(o, b))).toBe(false);
+          expect(zones.some((z) => F.obbOverlap(o, z))).toBe(false);
+          for (const d of places.GATE_DRESS) expect(F.obbDist(o, d.x, d.z)).toBeGreaterThanOrEqual(d.r + 3);
+          // the centre and the corners (0.7 m in: a canal front stands 0.05 m over the water) on the city's own land
+          const inner = { ...o, hw: o.hw - 0.7, hd: o.hd - 0.7 };
+          for (const [x, z] of [[o.x, o.z], ...F.obbCorners(inner)]) expect(land.baseBiome(x, z)).toBe('fabric');
+          // the corridor + 4 m, for the whole box (its corners and edge midpoints)
+          if (Math.hypot(l.x - t.x[0], l.z - t.z[0]) > 0) {
+            const pts = [...F.obbCorners(o), [l.x, l.z]];
+            const near = F.fabricIndex(t).gap(l.x, l.z, Math.hypot(o.hw, o.hd), 10);
+            if (near < 10) for (const [x, z] of pts) expect(corridorGap(t, x, z)).toBeGreaterThanOrEqual(4);
+          }
+        }
+      }
+    });
+
+    it('keeps the height rules near the Volo lines and the flight spans, and passes CLEAR', () => {
+      for (const t of tracks) {
+        for (const l of F.fabricLots(t)) {
+          for (const c of F.lotCircles(l)) {
+            const glide = Math.min(...places.VOLO_LINES.map((v) => places.voloDist(v, c.x, c.z))) - c.r;
+            expect(glide).toBeGreaterThanOrEqual(12.6);
+            if (glide < 28.6) expect(l.h).toBeLessThanOrEqual(9.5);
+          }
+        }
+        expect(checks.clearFailures(t, F.clearItems(t))).toEqual([]);
+      }
+    });
+
+    it('lays 2,000-2,600 lots within 650 m of each route', () => {
+      for (const t of tracks) {
+        const ix = F.fabricIndex(t);
+        const n = F.fabricLots(t).filter((l) => ix.gap(l.x, l.z, 0, 660) <= 650).length;
+        expect(n).toBeGreaterThanOrEqual(2000);
+        expect(n).toBeLessThanOrEqual(2600);
+      }
+    });
+
+    it('stands 12 campanili clear of the Campanile d\'Oro and every clearance', () => {
+      for (const t of tracks) {
+        const towers = F.campanili(t);
+        expect(towers.length).toBe(12);
+        const spans = places.CLEAR.flightSpans[t.def.id] ?? [];
+        for (const tw of towers) {
+          const r = F.towerRadius(tw);
+          expect(tw.h).toBeGreaterThanOrEqual(35);
+          expect(tw.h).toBeLessThanOrEqual(60);
+          expect(Math.hypot(tw.x - places.LM.BT.x, tw.z - places.LM.BT.z)).toBeGreaterThanOrEqual(120);
+          for (const v of places.VOLO_LINES) expect(places.voloDist(v, tw.x, tw.z) - r).toBeGreaterThanOrEqual(28.6);
+          for (const [from, to] of spans) {
+            for (let i = Math.floor(from / t.ds); i <= Math.ceil(to / t.ds); i++) {
+              expect(Math.hypot(t.x[i] - tw.x, t.z[i] - tw.z) - r - t.halfW[i] - t.shoulder).toBeGreaterThanOrEqual(20);
+            }
+          }
+          expect(corridorGap(t, tw.x, tw.z) - r).toBeGreaterThanOrEqual(4);
+        }
+      }
+    });
+
+    it('registers every lot within 40 m of a corridor, and nothing farther', () => {
+      for (const t of tracks) {
+        const fixed = F.fabricChecks(t);
+        const keys = new Set(fixed.filter((f) => f.kind === 'fabric').map((f) => `${f.x.toFixed(3)},${f.z.toFixed(3)}`));
+        let near = 0;
+        for (const l of F.fabricLots(t)) {
+          const cs = F.lotCircles(l);
+          const gap = Math.min(...cs.map((c) => corridorGap(t, c.x, c.z) - c.r));
+          const reg = cs.every((c) => keys.has(`${c.x.toFixed(3)},${c.z.toFixed(3)}`));
+          expect(reg).toBe(gap <= 40);
+          if (reg) { near++; for (const f of fixed.filter((q) => Math.abs(q.x - cs[0].x) < 1e-6 && Math.abs(q.z - cs[0].z) < 1e-6)) expect(f.height).toBe(l.h); }
+        }
+        expect(near).toBeGreaterThan(100);
+        for (const f of fixed.filter((q) => q.kind === 'campanile')) expect(corridorGap(t, f.x, f.z) - (f.radius ?? 0)).toBeLessThanOrEqual(40);
+      }
+    });
+
+    it('stands canal fronts within 0.1 m of the quay wall line', () => {
+      for (const t of tracks) {
+        const fronts = F.fabricLots(t).filter((l) => l.front === 'canal');
+        expect(fronts.length).toBeGreaterThan(200);
+        for (const l of fronts) {
+          // the front is the local +z face: its middle at the centre + (sin, cos) d / 2
+          const fx = l.x + Math.sin(l.rot) * (l.d / 2), fz = l.z + Math.cos(l.rot) * (l.d / 2);
+          expect(Math.abs(F.waterDepth(fx, fz))).toBeLessThanOrEqual(0.1);
+        }
+      }
+    });
+
+    it('builds the cells, the campanili and the skyline', async () => {
+      const { buildFabric, fabricStats } = await import('../../src/cities/venice/art/cityscape/fabric');
+      const { skylineStats } = await import('../../src/cities/venice/art/cityscape/skyline');
+      const { Kit } = await import('../../src/cities/venice/art/core/kit');
+      const t = tracks[0];
+      const pieces: import('../../src/cities/venice/art/contract').ArchPiece[] = [], sky: typeof pieces = [];
+      const ctx = {
+        track: t, preset: 'medium', shadows: true, renderer: null, kit: () => new Kit(),
+        addPiece: (p: (typeof pieces)[number]) => pieces.push(p), addSkyline: (p: (typeof pieces)[number]) => sky.push(p),
+        addBands: () => {}, material: null, uniforms: null,
+      } as unknown as import('../../src/cities/venice/art/contract').BuildCtx;
+      buildFabric(ctx);
+      const fab = pieces.filter((p) => p.kind === 'fabric');
+      expect(fab.length).toBe(fabricStats.cells);
+      expect(pieces.filter((p) => p.name.startsWith('campanile:')).length).toBe(12);
+      for (const p of fab) {
+        expect(p.lods[0].getAttribute('aCell')).toBeTruthy();
+        expect(p.lods[0].getAttribute('uv')).toBeTruthy();
+        expect(p.lods[1]!.index!.count).toBeLessThan(p.lods[0].index!.count);
+      }
+      // LANDMARKS §7: about 46-64 triangles a lot at LOD0, 14-16 at LOD1
+      expect(fabricStats.tris[0] / fabricStats.lots).toBeLessThan(64);
+      expect(fabricStats.tris[1] / fabricStats.lots).toBeLessThanOrEqual(16);
+      expect(sky.length).toBeGreaterThan(4);
+      expect(skylineStats.tris).toBeLessThan(40000);
+    });
+  });
 });
 
 describe('Venice P5: waterfront', () => {
