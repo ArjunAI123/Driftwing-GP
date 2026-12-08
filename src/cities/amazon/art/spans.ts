@@ -400,7 +400,15 @@ export function buildSpan(kit: Kit, track: Track, sp: SpanDef, lod: Lod) {
         // Caiman Crossing: two log trestles at the banks, ropes hanging under the deck between them
         deckStringers(kit, track, sp.from, sp.to, near ? 1 : 4, near ? 6 : 4);
         crossBeams(kit, track, sp.from, sp.to, near ? 2 : 4);
-        bents(kit, track, sp.from, sp.to, sp.to - sp.from - 6, l, 3);
+        // the two bents stand on each bank: the first dry sample in from each end
+        for (const [s0, dir] of [[sp.from + 3, 1], [sp.to - 3, -1]] as const) {
+          for (let s = s0; Math.abs(s - s0) <= 14; s += dir * 2) {
+            const i = sampleAt(track, s);
+            if (groundUnder(track, i, deckW(track, i) / 2) < 0.3) continue;
+            bents(kit, track, s, s + 1, 8, l, 0);
+            break;
+          }
+        }
         ropeRibbon(kit, track, sp.from + 3, sp.to - 3, 1.2, near ? { steps: 8, sides: 5, hangEvery: 2 } : { steps: 4, sides: 3, hangEvery: 0 });
         if (near) { anchor(kit, track, sp.from, -1, l); anchor(kit, track, sp.to, 1, l); }
       } else {
