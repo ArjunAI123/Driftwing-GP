@@ -8,6 +8,7 @@ import { worldUniforms } from './terrainMesh';
 import type { SceneryItem, SceneryKind } from './sceneryLayout';
 import { cityOf } from '../cities';
 import { cityArt } from '../cities/art';
+import type { SceneryKit } from '../cities/types';
 
 /** One kind's shape at scale 1 in a city, at a level of detail (0 is the nearest). */
 export function kindGeometry(city: string, kind: SceneryKind, lod: number) {
@@ -74,6 +75,15 @@ const SIMPLE_FROM = 0.6;
 const RACE_TAN = Math.tan(Math.PI / 6), RACE_FRAME = 1080;
 /** Metres past that before a cell turns simple, so one hovering at the line never flickers. */
 const SIMPLE_HYSTERESIS = 8;
+/** The kinds whose trees cast shadows (the shadow sets), in the city's kit. */
+function casterKinds(kit: SceneryKit): SceneryKind[] {
+  return kit.kinds.filter((k) => !kit.shadowless.includes(k));
+}
+/** Metres from the camera beyond which a near cell's trees of `kind` turn simple, before hysteresis,
+ *  on a lens/frame magnifying them `mag` times the race camera's. */
+function simpleFrom(_kit: SceneryKit, _kind: SceneryKind, maxDist: number, mag: number) {
+  return maxDist * SIMPLE_FROM * mag;
+}
 /** Metres the shadow casters reach past the shadow box, so their set is rebuilt every few frames. */
 const SHADOW_REACH = 12;
 
@@ -98,6 +108,8 @@ interface Pair {
   sphere: THREE.Sphere;
   matrices: Float32Array;
   count: number;
+  /** the kind's place in the kit's kinds */
+  kind: number;
   isSimple: boolean;
   /** shadow casters: the shadow set they go in (-1: none) and each tree's bounding sphere (x, y, z, r) */
   caster: number;
@@ -151,7 +163,7 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
   const kit = cityOf(city).kit.scenery, art = cityArt(city);
   const SCENERY_KINDS = kit.kinds;
   for (const k of SCENERY_KINDS) for (const lod of [0, 1]) geos.set(`${k}${lod}`, kindGeometry(city, k, lod));
-  const casters: SceneryKind[] = shadows ? SCENERY_KINDS.filter((k) => !kit.shadowless.includes(k)) : [];
+  const casters: SceneryKind[] = shadows ? casterKinds(kit) : [];
   const casterCount = casters.map(() => 0);
   // bucket into cells: small near the road (good culling), large further out
   const buckets = new Map<string, SceneryItem[]>();
@@ -212,7 +224,7 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
         for (let i = 0; i < mine.length; i++) sphere.union(sph.copy(g0.boundingSphere!).applyMatrix4(m.fromArray(matrices, i * 16)));
         const pair: Pair | null = far ? null : {
           detailed: null, simple: null, batch: null, ids: null, geo0: -1, geo1: -1,
-          sphere, matrices, count: mine.length, isSimple: false, caster, spheres,
+          sphere, matrices, count: mine.length, kind: SCENERY_KINDS.indexOf(kind), isSimple: false, caster, spheres,
         };
         if (pair) {
           if (caster >= 0) casterCount[caster] += mine.length;
@@ -240,7 +252,7 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
       if (caster >= 0) casterCount[caster] += mine.length;
       cell.pairs.push({
         detailed: mesh, simple, batch: null, ids: null, geo0: -1, geo1: -1,
-        sphere: mesh.boundingSphere!, matrices, count: mesh.count, isSimple: false, caster, spheres,
+        sphere: mesh.boundingSphere!, matrices, count: mesh.count, kind: SCENERY_KINDS.indexOf(kind), isSimple: false, caster, spheres,
       });
     }
     cells.push(cell);
@@ -403,6 +415,7 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
     });
   }
 
+  const simpleAt = new Float64Array(SCENERY_KINDS.length);
   return {
     group,
     batched,
@@ -414,7 +427,8 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
       const lens = camera as THREE.PerspectiveCamera;
       const zoom = lens.isPerspectiveCamera ? (RACE_TAN * lens.zoom) / Math.tan(THREE.MathUtils.degToRad(lens.fov) / 2) : 1;
       const mag = Math.max(1, (zoom * frameHeight) / RACE_FRAME);
-      const simpleAt = maxDist * SIMPLE_FROM * mag, lag = SIMPLE_HYSTERESIS * mag;
+      for (let k = 0; k < SCENERY_KINDS.length; k++) simpleAt[k] = simpleFrom(kit, SCENERY_KINDS[k], maxDist, mag);
+      const lag = SIMPLE_HYSTERESIS * mag;
       let dirty = false;
       for (const c of cells) {
         const lim = (c.far ? maxDist : Math.min(maxDist, 900)) + c.r;
@@ -425,7 +439,7 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
           const s = p.sphere;
           // no tree of the pair is nearer the camera than this
           const gap = cp.distanceTo(s.center) - s.radius;
-          const isSimple = gap > simpleAt + (p.isSimple ? 0 : lag);
+          const isSimple = gap > simpleAt[p.kind] + (p.isSimple ? 0 : lag);
           if (p.spheres && vis !== c.vis && touches(s)) dirty = true;
           if (p.batch) {
             if (isSimple !== p.isSimple) for (const id of p.ids!) p.batch.setGeometryIdAt(id, isSimple ? p.geo1 : p.geo0);
