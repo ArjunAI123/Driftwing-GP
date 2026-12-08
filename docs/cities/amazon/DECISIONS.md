@@ -52,7 +52,8 @@ r 30 (it measures 28.9 at LOD1; top 69.4 m over its ground; roots above ground i
 
 **Measured** (Medium, my shots in `/home/user/shots-p2/`): `grid` 239 draws, 669 k against P1's stub `grid` 240 draws,
 693 k (the frames differ a little; the start district is still empty, so the delta is about 0); `landing`
-198 draws, 646 k; `crown` 150 draws; `turnstile` (s 870) 123 draws. No errors in any shot.
+198 draws, 646 k; `crown` 150 draws; `turnstile` (s 870) 123 draws. No errors in any shot. Atlases in the browser (software GL), first use: `amz-atlas` 31 ms, `amz-leafs` 3 ms, `amz-emit`
+1 ms (caps 120 / 40 / 40).
 
 
 ## P3
