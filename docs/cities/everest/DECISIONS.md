@@ -44,6 +44,16 @@ another package or the integrator.
   centres for the Moraine and Snout rings come from the base's `resolveRings` (within 0.5 m of `RINGS_EXPECTED`).
 - **E5 detail.** The carve arrays store the extra width past the usual edge, so samples no zone reaches keep their
   heights bit for bit (the first version stored the edge itself as a float32 and moved Japan's ground by 1e-8 m).
+- **M1 drive** (`?test&quality=medium&maxdt=0.5&autopilot=1`, muted headless Chromium, software GL, before the
+  other packages' art merged): Base Camp Dawn: Drive to racing 15.3 s (14.9 s in a second run; Japan's Golden Gates
+  14.5 s in the same harness), autopilot finished 2 laps P1 in 122.2 s, the Tarn Gate flown both laps, no respawns,
+  no page errors. Windhorse Ascent: Drive to racing 18.9 s, finished P1 in 120.25 s, through the trench, the Sky
+  Gate flown (lip s 3664), no respawns. The autopilot did not fly the Crevasse Gate this run (the wing was not full
+  there), hence slower than the critic's 109.6 s; P7 re-times the targets.
+- **M1 measure** (`plans/p1.json`, Medium): Base Camp Dawn grid 267 draws / 379 k triangles; Windhorse Ascent grid
+  309 / 700 k; the Stairs from photo spot 10 108 / 336 k. The stub scenery's `art/scenery.ts` must give every
+  geometry a bounding sphere (the engine reads it; a plain box without one stopped the world loading): P6 builds its
+  kinds with `assemble` from `src/world/treeShapes.ts` or calls `computeBoundingSphere()`.
 - **Registry lines.** Each registry takes two lines (the import and the list entry); `everest` is appended at the end.
 
 ## P2
