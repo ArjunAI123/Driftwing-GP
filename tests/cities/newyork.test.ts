@@ -27,9 +27,22 @@ describe('newyork P5: ground, trees, boats and the skyline', () => {
 });
 describe('newyork P6: rain, steam, light and the El train', () => {
   it('audit', () => expect(p6()).toEqual([]));
+  it('the El train is steered to the camera, never jumps in view (10.4)', async () => {
+    const { audit: p6train } = await import('../../src/cities/newyork/audit/p6train');
+    expect(p6train()).toEqual([]);
+  });
 });
 describe('newyork P7: crowds, targets and the finish', () => {
   it('audit', () => expect(p7()).toEqual([]));
+  it('crowds: counts by preset, one instanced draw, off the corridors (8.4)', async () => {
+    const { buildCrowds } = await import('../../src/cities/newyork/art/crowds');
+    const { Track } = await import('../../src/world/track');
+    const { lumenLoop } = await import('../../src/cities/newyork/routes');
+    const built = buildCrowds(new Track(lumenLoop()), 'newyork-lumen', 'low');
+    expect(built?.mesh.isInstancedMesh).toBe(true);
+    expect(built?.people.byGroup.terrace).toBe(60);
+    expect(built?.people.byGroup.start).toBeUndefined();
+  });
 });
 
 describe('newyork P1: originality and engine fields', () => {
