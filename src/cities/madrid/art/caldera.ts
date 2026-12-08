@@ -26,7 +26,8 @@ const OUTWARD = (c: THREE.Vector3) => V(c.x - CX, 0, c.z - CZ);
 // ---- paints: a modern bowl of brushed steel, glass, a pale membrane and LED (no stone, ochre or
 // terracotta on the stadium itself, so it never reads as an arena of arcades); copper only as a thin accent ----
 const STEEL: Paint = { cls: MAT.ZINC, cell: CELL_A.FLAT_SPECKLE, tint: '#e4e8ec', tile: [2, 6] };
-const COPPER_ACCENT: Paint = { cls: MAT.COPPER, cell: CELL_A.COPPER, tint: '#e0a070' };
+// every 7th fin: graphite, not copper (copper read as red stripes against the white fins)
+const COPPER_ACCENT: Paint = { cls: MAT.IRON, cell: CELL_A.FLAT_SPECKLE, tint: '#4c5258', ao: 0 };
 const STEEL_TUBE: Paint = { cls: MAT.ZINC, cell: CELL_A.FLAT_SPECKLE, tint: '#f2f4f6', seed: 40 };
 const GRAPHITE: Paint = { cls: MAT.IRON, cell: CELL_A.FLAT_SPECKLE, tint: '#5a6068', ao: 0 };
 const SKIN: Paint = { cls: MAT.ZINC, cell: CELL_A.ZINC_SEAM, tint: '#f4f6f8', tile: [19.2, 60] };
