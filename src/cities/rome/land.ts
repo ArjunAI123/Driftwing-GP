@@ -97,6 +97,7 @@ const STYLE: Record<Biome, Style> = {
   campagna: S('#a49a5e', '#8e8a4e', 0.5, 0.4, '#a88b6a'),
 };
 const BED = lin('#2a4536'), STAIN = lin('#6b6a55'), WALL = lin('#bcae90'), QUAYWALL = lin('#a9a194');
+const BAND = lin('#d9ccb0'), PAVE_DARK = lin('#6e665c');
 const TUFA = lin('#9a7a58'), BRICK = lin('#94583a'), IVY = lin('#3f5a2f'), STREAK = lin('#5e5244');
 const ROOF_A = lin('#c8743c'), ROOF_B = lin('#d9a441'), STREET = lin('#5a4a3e'), CHIPS = lin('#e8e2d4');
 const PAVED = new Set<Biome>(['piazza', 'lungotevere', 'quay', 'quarter']);
@@ -146,6 +147,13 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
       if (fract(x / 38) < 0.08 || fract((x * 0.31 + z) / 42) < 0.07) mixInto(o, STREET, k * 0.8);
       o.veg *= 1 - k;
     }
+  }
+  // the arena's piazza: travertine bands ringing the amphitheatre through the darker paving
+  if (biome === 'piazza' && Math.hypot(x, z) > 60) {
+    const r = ellR(x, z, COLOSSEUM.x, COLOSSEUM.z, COLOSSEUM.a, COLOSSEUM.b, -COLOSSEUM.rot);
+    const band = fract((r - 1) * 78 / 14);
+    if (band < 0.16) mixInto(o, BAND, 0.7);
+    else mixInto(o, PAVE_DARK, 0.25 * smoothstep(0.3, 0.7, n1.noise(x * 0.09, z * 0.09) * 0.5 + 0.5));
   }
   // marble chips strewn in the fora
   if (biome === 'fora' && hash2(Math.floor(x / 1.3), Math.floor(z / 1.3)) > 0.96) mixInto(o, CHIPS, 0.8);
