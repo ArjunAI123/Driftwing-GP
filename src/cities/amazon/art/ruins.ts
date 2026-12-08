@@ -264,14 +264,14 @@ export function alleyGiants(): AlleyGiant[] {
   return out;
 }
 
-const BARK = '#8a7b62', BARK_UP = '#9b8f78', BARK_FOOT = '#4b4334', BARK_STREAK = '#6c604c', LICHEN = '#7f8a5c';
+const BARK = '#8a7b62', BARK_UP = '#9b8f78', BARK_FOOT = '#4b4334', BARK_STREAK = '#6c604c', LICHEN = '#6f7a52';
 const CROWN = '#46722a', CROWN_TOP = '#5f8c34', CROWN_UNDER = '#263e1c';
 
 /** Bark by height over the ground (`a`): a wet dark foot, grey-brown streaks and lichen, paler higher. */
 function barkAt(x: number, y: number, z: number, a: number) {
   if (a < 0.8) return BARK_FOOT;
-  const h = hash(Math.floor(x * 0.6), Math.floor(y * 0.35), Math.floor(z * 0.6));
-  if (h < 0.18) return LICHEN;
+  const h = hash(Math.floor(x * 1.2), Math.floor(y * 0.9), Math.floor(z * 1.2));
+  if (h < 0.1) return LICHEN;
   if (h > 0.8) return BARK_STREAK;
   return a < 9 ? BARK : BARK_UP;
 }

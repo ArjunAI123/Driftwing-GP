@@ -431,3 +431,51 @@ b1285a1 plus this review. Whole frame (`post.frameInfo`) / the Amazon's share. N
 - The near shell skirt seen from the creek beds shows the crown atlas's big discs (and a flowering crown) as a wall.
 - A translucent pink-striped plane shows at the Leap's lip from above (the engine's, not an Amazon object by name).
 - Root fins still read flat-sided; trunks at their tall ends (about 4 k triangles) would make them giants' roots.
+
+## M3 roots and giants
+
+Medium, the same build before and after (`claude/city-amazon` 54ee176, then this branch); whole frame and the
+Amazon's share by the M2 review's per-object hook. Shots in `/home/user/shots-m3b/before` and `after1`; no errors.
+
+| View | before | after |
+|---|---|---|
+| grid (true pack) | 295 / 840 k; share 39 / 199 k | 295 / 850 k; 39 / 208 k |
+| alley s 330 | 125 / 657 k; 37 / 246 k | 126 / 670 k; 38 / 259 k |
+| alley s 430 | 121 / 658 k; 35 / 250 k | 122 / 671 k; 36 / 263 k |
+| alley s 530 | 120 / 547 k; 37 / 213 k | 120 / 560 k; 37 / 225 k |
+| hollow (s 545) | 120 / 543 k; 37 / 208 k | 120 / 555 k; 37 / 221 k |
+| crown (18.46 h) | 126 / 454 k; 36 / 147 k | 125 / 464 k; 36 / 157 k |
+| turnstile (s 870) | 114 / 492 k; 30 / 156 k | 114 / 505 k; 30 / 168 k |
+| creek bed (side view) | 164 / 686 k; 39 / 218 k | 165 / 699 k; 40 / 230 k |
+
+- **Buttress Alley's giants** (`ruins.ts`, part `root-fins`, still one creek-district part: no new draw; +13 k
+  triangles in the alley views, LOD 0 plus the LOD 1 shadow copy). Every ROOT_FINS fin is now a buttress of a giant
+  kapok: neighbouring fins on one side share a trunk (a lone fin close behind a trunk joins it), 17 trunks in all.
+  The trunk stands 2.4 m behind the fins' line plus its radius (2.4–3.0 m, flared to 1.55×), away from the road;
+  each fin keeps to its ROOT_FINS line, thin and 0.35 m high at its far end, and sweeps up (to 1.3 × h + 1.2 m) and
+  back into the trunk along a Bezier curve, with a flared foot, a rounded crest and a gentle sideways wave; two short
+  back buttresses brace each trunk. The bole rises 13–19 m past the canopy (crowns at y 46–51) to three limbs and a
+  flat two-pad umbrella set 7 m back from the road. Bark is grey-brown with a wet dark foot, streaks and small
+  lichen patches (was pale grey). Counts: fin 113 / 35 / 0 triangles (LOD 0/1/2), a trunk with its braces, limbs
+  and crown 476 / 155 / 40; the part 12.4 k / 4.0 k / 0.7 k (was 2.7 k / 1.5 k / 0).
+- Where the ground behind is creek (the two east fins on the north side, x 100–112) a trunk would stand in water, so
+  those three fins stand alone (straight, tall at one end) as before.
+- **Footprints:** the fins' check discs (checks.ts) are unchanged; every vertex of the part, every LOD, crowns
+  included, is ≥ 4.85 m beyond the corridor of both routes (the P3 test now checks every LOD). The trunks have no
+  collision of their own: they stand behind the fins and the walls (OPEN_EDGES is off). If open edges land, the
+  trunks need check discs (P1's checks.ts).
+- Tests: the fins' "about 70 each" became the giants' counts above (within 10 %, ≤ 13 k on LOD 0, ≤ 4.5 k on LOD 1);
+  P3's part total bound rose from 18 k to 28 k for the giants' 9.7 k.
+- **The canopy shell's atlas** (`shell.ts`): 300 small crowns (r 9–31 px, about 2–7 m across), each a shadowed base
+  under four to six leafy clumps, in seven greens (olive, blue-green, yellow-green, dark terra firme), over a darker
+  gap colour; one small muted yellow flowering crown per tile and no pink. From the creek bed the near skirt reads as
+  layered foliage, not polka dots. Same texture size, same draw.
+- **The Mother Tree** (`giants.ts`, `materials.ts`): deeper crown greens; the LOD 1 crown's pads a third thicker
+  (still inside r 43, top ≤ y 152); its far crown is rigid and less back-lit (a negative sway now means less
+  back-light: the leaf shader's back-light factor is `clamp(sway + 0.5, 0, 1)`). Looked at: from past the gantry at
+  18.46 h the difference is slight; the crown sits in the sun's disc at 940 m, and the sky's fog and bloom, not its
+  vertex colour, wash it out. From the grid it is still behind the gantry's banner (the banner covers about 530 px;
+  the crown at its r 44 limit is about 80 px). Both need the engine (bloom or fog toward the sun) or a moved camera,
+  tree or gantry; not done.
+- The Turnstile Tree reads well at sprint s 870 (dead ahead over the road, root lattice clear); the Sentinel's dark
+  dome shows over the Leap's landing in the glide view.

@@ -92,7 +92,7 @@ const GREENS: [string, string][] = [
   ['#62843a', '#2a441c'], ['#35582a', '#142812'], ['#4d6f30', '#203517'],
 ];
 /** The crown atlas: a 512 px tile of crowns seen from above, wrapping at its edges. Many small
- *  crowns (about 1-3 m across on a 60 m tile), each a cluster of leafy clumps in one of seven greens
+ *  crowns (about 2-7 m across on a 60 m tile), each a cluster of leafy clumps in one of seven greens
  *  with its own sunlit side, over dark gaps; one small flowering crown, muted. Big flat discs read as
  *  polka dots on the near skirt (M3). */
 function crownAtlas(): HTMLCanvasElement {
