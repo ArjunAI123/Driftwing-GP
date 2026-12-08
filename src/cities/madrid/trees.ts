@@ -1,9 +1,17 @@
 // Madrid's scenery kit (CITY.md 9; ATMOSPHERE 3): five kinds, London planes, white poplars, groves of
-// holm oak and stone pine, stone pines and cypresses. P4 replaces the simple pick below with
-// ATMOSPHERE 3.2's zones, rows and no-tree areas. Pure TS.
+// holm oak and stone pine, stone pines and cypresses, and the `pick` that grows them in ATMOSPHERE
+// 3.2's zones. Pure TS (no three.js).
+//
+// The framework scatters round the loaded route only and gives `pick` no road distance, so this file
+// keeps its own: both routes' centre lines (the same Catmull-Rom spline the Track builds, sampled
+// every few metres) in a 50 m spatial hash. With it `pick` refuses every point within 14 m of either
+// route, finds the avenue-row windows by route distance, and tells the near band (6.5 m cells, under
+// 150 m from the nearer route) from the far one (14 m cells) to turn a zone's metres per tree into a
+// chance per cell.
 
 import type { SceneryKit } from '../types';
-import { treeDensity } from './land';
+import { PASEO, ANILLO } from './routes';
+import { LM } from './places';
 
 export const SCENERY_KINDS = ['plane', 'poplar', 'grove', 'pine', 'cypress'];
 
@@ -17,20 +25,202 @@ const BANDS: Record<string, [number, number, number][]> = {
   cypress: [[0.95, 0, 11.1]],
 };
 
-/** A simple first pick by biome (P4 makes it exact). */
-function pick(biome: string, x: number, z: number, _h: number, slope: number, r: number): string | null {
-  if (slope > 0.6) return null;
-  const d = treeDensity(x, z);
-  switch (biome) {
-    case 'park': return r < 0.08 * d ? (r < 0.04 * d ? 'plane' : 'grove') : null;
-    case 'garden': return r < 0.1 * d ? (r < 0.065 * d ? 'cypress' : 'pine') : null;
-    case 'terrace': return r < 0.05 * d ? 'pine' : null;
-    case 'dehesa': return r < 0.06 * (0.4 + d) ? 'grove' : null;
-    // street trees between the blocks until P4's rows and zones
-    case 'avenue': return r < 0.08 ? 'plane' : null;
-    case 'plaza': return r < 0.04 * (0.5 + d) ? 'plane' : null;
-    default: return null;
+/** No tree this close to either route's centre line (m). */
+export const ROUTE_CLEAR = 14;
+/** The framework's scatter bands: near (under 150 m from the route) and far, and their cells (m²). */
+export const NEAR = 150;
+export const CELL_NEAR = 6.5 * 6.5, CELL_FAR = 14 * 14;
+
+// ---------- the two routes' centre lines ----------
+
+type P = [number, number, number?];
+function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
+  const t2 = t * t, t3 = t2 * t;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
+
+/** A route's centre line as a polyline with the distance along it at every vertex. */
+interface Line { xs: Float64Array; zs: Float64Array; s: Float64Array }
+function centreLine(pts: P[], closed: boolean, step = 4): Line {
+  const m = pts.length, xs: number[] = [], zs: number[] = [];
+  const get = (i: number) => (closed ? pts[((i % m) + m) % m] : pts[Math.min(m - 1, Math.max(0, i))]);
+  const segs = closed ? m : m - 1;
+  for (let i = 0; i < segs; i++) {
+    const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+    const steps = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps;
+      xs.push(catmull(p0[0], p1[0], p2[0], p3[0], t));
+      zs.push(catmull(p0[1], p1[1], p2[1], p3[1], t));
+    }
   }
+  xs.push(closed ? xs[0] : pts[m - 1][0]);
+  zs.push(closed ? zs[0] : pts[m - 1][1]);
+  const s = new Float64Array(xs.length);
+  for (let i = 1; i < xs.length; i++) s[i] = s[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
+  return { xs: Float64Array.from(xs), zs: Float64Array.from(zs), s };
+}
+
+const HASH = 50;
+const key = (cx: number, cz: number) => (cx + 4096) * 8192 + (cz + 4096);
+/** Every segment within NEAR of a 50 m cell is listed in it, so one cell's list gives the exact
+ *  distance to anything nearer than NEAR. */
+class RouteIndex {
+  lines: Line[];
+  private cells = new Map<number, number[]>();
+  constructor(lines: Line[]) {
+    this.lines = lines;
+    lines.forEach((ln, r) => {
+      for (let i = 0; i + 1 < ln.xs.length; i++) {
+        const x0 = Math.min(ln.xs[i], ln.xs[i + 1]) - NEAR, x1 = Math.max(ln.xs[i], ln.xs[i + 1]) + NEAR;
+        const z0 = Math.min(ln.zs[i], ln.zs[i + 1]) - NEAR, z1 = Math.max(ln.zs[i], ln.zs[i + 1]) + NEAR;
+        for (let cx = Math.floor(x0 / HASH); cx <= Math.floor(x1 / HASH); cx++) {
+          for (let cz = Math.floor(z0 / HASH); cz <= Math.floor(z1 / HASH); cz++) {
+            const k = key(cx, cz);
+            let list = this.cells.get(k);
+            if (!list) this.cells.set(k, (list = []));
+            list.push(r, i);
+          }
+        }
+      }
+    });
+  }
+  /** Distance to each route's centre line (Infinity past NEAR) and the distance along it there. */
+  query(x: number, z: number, out: { d: number[]; s: number[] }) {
+    out.d.fill(Infinity); out.s.fill(0);
+    const list = this.cells.get(key(Math.floor(x / HASH), Math.floor(z / HASH)));
+    if (!list) return out;
+    for (let k = 0; k < list.length; k += 2) {
+      const r = list[k], i = list[k + 1], ln = this.lines[r];
+      const ax = ln.xs[i], az = ln.zs[i], dx = ln.xs[i + 1] - ax, dz = ln.zs[i + 1] - az;
+      const l2 = dx * dx + dz * dz;
+      const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+      const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+      if (d < out.d[r]) { out.d[r] = d; out.s[r] = ln.s[i] + t * Math.sqrt(l2); }
+    }
+    return out;
+  }
+}
+
+let index: RouteIndex | null = null;
+/** Both routes' centre lines (built on first use): [0] the Paseo, [1] the Anillo. */
+export function routeIndex() {
+  return (index ??= new RouteIndex([centreLine(PASEO, false), centreLine(ANILLO, true)]));
+}
+const Q = { d: [0, 0], s: [0, 0] };
+
+// ---------- zones (ATMOSPHERE 3.2) ----------
+
+type Box = [number, number, number, number]; // x0, x1, z0, z1
+const inBox = (b: Box, x: number, z: number) => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3];
+
+/** One zone: where, what grows and how many square metres per tree. */
+export interface Zone { id: string; box: Box; kind: string; per: number; skip?: Box }
+export const ZONES: Zone[] = [
+  // the belts are 30 m strips, which the scatter's 14 m grid samples about 10 % short: 180, not 200
+  { id: 'alameda-west', box: [140, 170, -420, 250], kind: 'plane', per: 180 },
+  { id: 'alameda-north', box: [170, 1100, -420, -390], kind: 'plane', per: 180 },
+  { id: 'alameda-groves', box: [170, 1100, -390, 250], kind: 'grove', per: 4000, skip: [420, 620, -110, -50] },
+  // 200 per tree over the whole garden, so 175 on what the monument's clearing leaves
+  { id: 'espana', box: [-850, -750, -55, 35], kind: 'plane', per: 175 },
+  { id: 'cuesta', box: [-1300, -920, -130, 250], kind: 'cypress', per: 700 },
+  { id: 'pine-walk', box: [-1420, -1300, -600, 450], kind: 'pine', per: 900 },
+  { id: 'casa-de-campo', box: [-2400, -1545, -1000, 1600], kind: 'grove', per: 2000 },
+];
+
+/** The row zones: without the engine's `rows` (E11) they are loose lines in a 10 m window. */
+export interface RowZone { id: string; x: number; z0: number; z1: number; kind: string; every: number }
+export const ROWS: RowZone[] = [
+  { id: 'west-bank', x: -1508, z0: -1000, z1: 1300, kind: 'poplar', every: 11 },
+  // ATMOSPHERE's x -1452 lies inside the canal's walls (-1494 to -1446): the row stands 11 m east of the
+  // wall, inside one column of the scatter's 160 m cells (x -1440 to -1280)
+  { id: 'east-bank', x: -1435, z0: -994, z1: 300, kind: 'poplar', every: 11 },
+  { id: 'beach', x: -1330, z0: 450, z1: 860, kind: 'pine', every: 12 },
+];
+/** The Jardines de la Cuesta grow stone pines west of this x, cypresses east of it. */
+export const CUESTA_PINES = -1200;
+export const ROW_HALF = 5, ROW_HALF_FAR = 7;
+
+/** The avenue rows: windows of distance along each route ([route, from, to]; the Paseo's are
+ *  ATMOSPHERE's + 150 m, as its start moved 150 m north). */
+export const AVENUE_ROWS: [number, number, number][] = [
+  [0, 710, 840], [0, 1300, 1990],
+  [1, 0, 650], [1, 1390, 1540], [1, 2030, 2494],
+];
+/** Plane trees grow this far from the centre line in the avenue windows (CITY.md 9). */
+export const AVENUE_BAND: [number, number] = [18.1, 20.1];
+
+/** No-tree areas (ATMOSPHERE 3.2): circles [x, z, r] and boxes. */
+const NO_CIRCLES: [number, number, number][] = [
+  [-280, -1000, 45], // the circuit's start and its crowds
+  [-48, 0, 42], // the Plaza de la Diosa
+  [16, -1272, 75], // the Glorieta del Globo
+  [0, -550, 26], // the Plaza de la Columna
+  [-800, -10, 22], // the Plaza de los Jinetes' monument and pool
+];
+const NO_BOXES: Box[] = [
+  [-40, 40, -1500, -1440], [-320, -240, -1500, -1440], // the rail bridges
+  [-230, 230, -1900, -1385], // the tower district's plazas
+];
+/** Landmarks taller than this keep trees off their footprint (the low ones are gardens and beaches). */
+const LM_MIN_H = 3;
+const LANDMARKS = Object.values(LM).filter((p) => p.h > LM_MIN_H);
+
+function blocked(x: number, z: number) {
+  if ((x / 135) ** 2 + ((z + 900) / 160) ** 2 < 1) return true; // La Caldera and its plazas
+  for (const [cx, cz, r] of NO_CIRCLES) if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true;
+  for (const b of NO_BOXES) if (inBox(b, x, z)) return true;
+  return false;
+}
+function onLandmark(x: number, z: number, radius: number) {
+  for (const p of LANDMARKS) if ((x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + radius) ** 2) return true;
+  return false;
+}
+
+/** The zone a point belongs to ('' for none; 'avenue' is left to the route windows). For tests. */
+export function zoneAt(x: number, z: number): string {
+  for (const row of ROWS) if (Math.abs(x - row.x) < ROW_HALF_FAR && z >= row.z0 && z <= row.z1) return row.id;
+  for (const zn of ZONES) if (inBox(zn.box, x, z) && !(zn.skip && inBox(zn.skip, x, z))) return zn.id;
+  return '';
+}
+
+/** What grows at (x, z): ATMOSPHERE 3.2's zones with p = cell area / square metres per tree. */
+function pick(biome: string, x: number, z: number, _h: number, slope: number, r: number): string | null {
+  if (biome === 'canal' || slope > 0.8) return null;
+  const { d, s } = routeIndex().query(x, z, Q);
+  const rd = Math.min(d[0], d[1]);
+  if (rd < ROUTE_CLEAR || blocked(x, z)) return null;
+  const cell = rd < NEAR ? CELL_NEAR : CELL_FAR;
+  let kind: string | null = null;
+  if (biome === 'avenue') {
+    // avenue planes: a loose line each side, 18.1-20.1 m from the centre line, in the windows
+    for (const [ri, s0, s1] of AVENUE_ROWS) {
+      if (d[ri] >= AVENUE_BAND[0] && d[ri] <= AVENUE_BAND[1] && s[ri] >= s0 && s[ri] <= s1) { kind = 'plane'; break; }
+    }
+    if (!kind) return null;
+  } else {
+    // the far band's 14 m cells need a 14 m window to catch a point in every row of cells
+    const half = rd < NEAR ? ROW_HALF : ROW_HALF_FAR;
+    for (const row of ROWS) {
+      if (Math.abs(x - row.x) < half && z >= row.z0 && z <= row.z1) {
+        // one tree per `every` metres of the line, on average
+        if (r >= Math.min(1, cell / (2 * half * row.every))) return null;
+        kind = row.kind;
+        break;
+      }
+    }
+    if (!kind) {
+      const zn = ZONES.find((q) => inBox(q.box, x, z) && !(q.skip && inBox(q.skip, x, z)));
+      if (!zn) return null;
+      const p = Math.min(1, cell / zn.per);
+      if (r >= p) return null;
+      // the Jardines de la Cuesta: cypress walks on the upper terraces, stone pines on the lower slopes
+      // west of x -1200 (a far cell's edge), so few of the scatter's cells draw both kinds
+      kind = zn.id === 'cuesta' ? (x < CUESTA_PINES ? 'pine' : 'cypress') : zn.kind;
+    }
+  }
+  if (onLandmark(x, z, RADIUS[kind])) return null;
+  return kind;
 }
 
 export const scenery: SceneryKit = {
