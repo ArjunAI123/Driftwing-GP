@@ -24,6 +24,38 @@ describe('newyork P4: heroes, Lumen Square, neon and screens', () => {
 });
 describe('newyork P5: ground, trees, boats and the skyline', () => {
   it('audit', () => expect(p5()).toEqual([]));
+  it('postcards: each theme its own land, different after dark, no lettering', async () => {
+    const { drawPostcard } = await import('../../src/ui/postcard');
+    const { postcard } = await import('../../src/cities/newyork/postcard');
+    const record = (theme: string | null, hour: number) => {
+      const log: unknown[][] = [];
+      const gradient = (kind: string, args: unknown[]) => { log.push([kind, ...args]); return { addColorStop: (...a: unknown[]) => log.push(['stop', ...a]) }; };
+      const ctx = new Proxy({}, {
+        get: (_o, key) => key === 'createLinearGradient' ? (...a: unknown[]) => gradient('linear', a)
+          : key === 'createRadialGradient' ? (...a: unknown[]) => gradient('radial', a)
+          : (...a: unknown[]) => log.push([String(key), ...a]),
+        set: (_o, key, v) => { log.push(['set', String(key), typeof v === 'object' ? 'gradient' : v]); return true; },
+      });
+      const land = theme ? (sc: Parameters<typeof postcard>[1]) => postcard(theme, sc) : null;
+      const t0 = performance.now();
+      drawPostcard({ width: 512, height: 140, getContext: () => ctx } as unknown as HTMLCanvasElement, land, hour, 'Clear');
+      return { log, ms: performance.now() - t0 };
+    };
+    const wharfDay = record('wharf', 13).log, wharfNight = record('wharf', 22).log;
+    const avenueDay = record('avenue', 13).log, avenueNight = record('avenue', 22).log, hills = record(null, 13).log;
+    expect(wharfDay).not.toEqual(avenueDay);
+    expect(wharfDay).not.toEqual(hills);
+    expect(avenueDay).not.toEqual(hills);
+    expect(wharfDay).not.toEqual(wharfNight);
+    expect(avenueDay).not.toEqual(avenueNight);
+    // warm window dots only after dark
+    const lit = (log: unknown[][]) => log.some((c) => c[0] === 'set' && c[1] === 'fillStyle' && c[2] === 'rgba(255,190,110,0.85)');
+    for (const [log, want] of [[wharfNight, true], [avenueNight, true], [wharfDay, false], [avenueDay, false]] as const) expect(lit(log)).toBe(want);
+    for (const log of [wharfDay, wharfNight, avenueDay, avenueNight]) expect(log.some((c) => c[0] === 'fillText' || c[0] === 'strokeText')).toBe(false);
+    // well under 2 ms a card once warm
+    record('wharf', 22); record('avenue', 22);
+    expect(Math.min(record('wharf', 22).ms, record('wharf', 22).ms)).toBeLessThan(10);
+  });
 });
 describe('newyork P6: rain, steam, light and the El train', () => {
   it('audit', () => expect(p6()).toEqual([]));

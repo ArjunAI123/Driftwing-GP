@@ -5,7 +5,6 @@
 
 import type { SceneryKit } from '../types';
 import { Track } from '../../world/track';
-import { smoothstep } from '../../core/math';
 import { BEDS, PARK } from './places';
 import { ROUTES } from './routes';
 import { lots } from './districts';
@@ -133,7 +132,32 @@ export const SCENERY: SceneryKit = {
 /** A fixed tree (drawn by art/trees.ts, not the engine): street rows, the park, the plaza, planters. */
 export interface FixedTree { kind: string; x: number; z: number; scale: number; rot: number }
 
-/** The fixed trees (P5 fills these; empty until then). */
-export const FIXED_TREES: FixedTree[] = [];
+/** Crown radius (m, at scale 1) of every fixed kind: the scenery kinds plus the granite planter. */
+export const FIXED_RADIUS: Record<string, number> = { ...RADIUS, planter: 1.1 };
 
-void smoothstep;
+const rot = (k: number) => ((Math.sin(k * 12.9898) * 43758.5453) % 1 + 1) % 1 * Math.PI * 2;
+
+/** The fixed trees (CITY.md 9; ATMOSPHERE 3.2): Lantern Avenue's two street rows (circuit s 136-380,
+ *  x -1000, z 28-272: honey locusts against the west theatres, London planes on the east side,
+ * staggered: 15 m apart), Lamplighter Park's ring of nine and its six planters, the Courthouse plaza's four
+ *  planes and Lumen Square's eight planters. Each trunk stands 4.4 m beyond the corridor edge
+ *  (halfW 7 + shoulder 2): see audit/p5.ts. */
+export const FIXED_TREES: FixedTree[] = (() => {
+  const out: FixedTree[] = [];
+  let k = 0;
+  const add = (kind: string, x: number, z: number, scale: number) => out.push({ kind, x, z, scale, rot: rot(++k) });
+  // Lantern Avenue (west row clear of the west theatres' wall at x -1016, east row of the east's at -980)
+  for (let z = 62; z <= 242; z += 15) add('locust', -1013.7, z, 0.72 + ((k * 7) % 5) * 0.01);
+  for (let z = 69.5; z <= 250; z += 15) add('plane', -986.6, z, 0.82 + ((k * 3) % 5) * 0.01);
+  // Lamplighter Park: a ring of nine round the lawn (every third a plane), planters in the beds
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + 0.2;
+    add(i % 3 === 0 ? 'plane' : 'maple', PARK.x + Math.cos(a) * 15, PARK.z + Math.sin(a) * 10.5, i % 3 === 0 ? 0.95 : 0.9);
+  }
+  for (const [dx, dz] of [[-7, -3], [7, -3], [-4, 4], [4, 4], [0, -6], [0, 6.5]]) add('planter', PARK.x + dx, PARK.z + dz, 1);
+  // the Courthouse plaza: four planes in granite tree pits
+  for (const x of [-464, -452, -428, -416]) add('plane', x, 119, 0.9);
+  // Lumen Square: planters on the corners (no trees in the square)
+  for (const x of [-820, -860, -900, -940]) for (const z of [-26, 26]) add('planter', x, z, 1);
+  return out;
+})();
