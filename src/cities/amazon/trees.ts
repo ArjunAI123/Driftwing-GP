@@ -147,6 +147,11 @@ function maskAt(x: number, z: number) {
   return (mask ??= buildMask())[j * MNX + i];
 }
 
+/** Beside Buttress Alley or the Canopy Stair, where the near forest is thinned. */
+export function inThin(x: number, z: number) {
+  return (maskAt(x, z) & THIN) !== 0;
+}
+
 /** Within a flight span's verge reach (the mask is coarse: this checks the road itself). */
 const flightTracks: Record<string, Track> = {};
 export function nearFlight(x: number, z: number) {
