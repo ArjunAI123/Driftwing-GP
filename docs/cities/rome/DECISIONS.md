@@ -81,3 +81,12 @@ cut scenery mix gave back more draws than the landmarks cost.
     pines away from the road; steep faces and the quay walls are tuff, brick and travertine with
     ivy and rain streaks, and the engine's pale rock layer is kept faint (no white faces); the quay
     is grey stone slabs; lamps ring the hairpin's outside (s 2850-3010) so its line shows at night.
+
+## M3 runs (autopilot, Medium, headless; ramps don't lift yet)
+- Ponentino 98.3 / 99.0 s, Il Trionfo 85.1 s, Sampietrini Bagnati 94.0 s, Giostra di Notte 186.9 s,
+  Tramonto sulla Cupola 187.1 s: all finish, P1, no console errors, 8.0-10.4 s from Drive to racing.
+- `node scripts/playtest.mjs --quick`: passed.
+- Pending until the gameplay merge (CITY.md 10.3, 11): R0 lifting the field, rivals through the gate
+  (expected at least 4 of 5), R1's take-offs and landings at Porta Capena, whether `gate2` plays.
+- Not Rome's: `roadUniforms.uLampSpacing` is shared by every road; Rome sets it (reference-counted)
+  while a Rome world is alive. Harmless while the game holds one world at a time.
