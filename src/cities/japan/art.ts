@@ -1,4 +1,5 @@
-// Lake Kagami's art: its trees, the shrine, the gates, the town and the koi pond's water.
+// Lake Kagami's art: its trees, the shrine, the gates, the town, the koi pond's water and the
+// postcards.
 
 import * as THREE from 'three';
 import type { CityArt } from '../artTypes';
@@ -6,6 +7,7 @@ import { japanTree, japanColour } from './trees';
 import { buildProps } from './props';
 import { Water } from '../../render/water';
 import { WATERS } from './land';
+import { postcard } from './postcard';
 
 /** The koi pond: the lake's water on an ellipse round its lobes (the banks hide the rest). */
 function pond() {
@@ -27,6 +29,7 @@ export const art: CityArt = {
   sceneryGeometry: japanTree,
   sceneryColour: japanColour,
   buildProps,
+  postcard,
   extras() {
     const water = pond();
     return [{ object: water.mesh, dispose: () => water.dispose() }];

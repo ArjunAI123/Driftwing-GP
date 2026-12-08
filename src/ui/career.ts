@@ -11,6 +11,8 @@ import {
 } from '../game/career';
 import type { EventDef } from '../game/race';
 import { drawPostcard } from './postcard';
+import { cityOf } from '../cities';
+import { cityArt } from '../cities/art';
 import type { Progress } from '../core/save';
 
 export interface CareerContext {
@@ -192,7 +194,8 @@ export class CareerPage {
     const cv = el('canvas');
     cv.width = 640;
     cv.height = 208;
-    drawPostcard(cv, route.theme, def.sweep.from, weatherLabel(def));
+    const art = cityArt(cityOf(def.route).id);
+    drawPostcard(cv, art.postcard ? (s) => art.postcard!(route.theme, s) : null, def.sweep.from, weatherLabel(def));
     card.append(cv);
     const url = this.ctx.postcard(def.route);
     if (url) {

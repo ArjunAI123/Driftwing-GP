@@ -1,19 +1,19 @@
-// Rocks and bushes near the road must sit on the ground the game draws. Each item's flat base (its
+// Rocks and shrubs near the road must sit on the ground the game draws. Each item's flat base (its
 // kind's shape, placed as buildScenery places it) is checked against the drawn terrain triangles at
 // Medium's detail: on steep ground a base set at its centre's height hangs off the downhill side.
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { ROUTES } from '../src/world/routes';
+import { ROUTES, ROUTE_ORDER } from '../src/world/routes';
 import { Track } from '../src/world/track';
 import { placeScenery, corridorDistance } from '../src/world/sceneryLayout';
 import { placeProps } from '../src/world/propsLayout';
 import { buildTerrain } from '../src/world/terrainMesh';
 import { kindGeometry } from '../src/world/scenery';
 
-/** Share of rocks and of bushes within 40 m of the road whose base hangs more than 0.5 m in the air. */
+/** Share of rocks and of shrubs within 40 m of the road whose base hangs more than 0.5 m in the air. */
 function floating(route: string) {
   const track = new Track(ROUTES[route]());
-  const items = placeScenery(track, 0.75, placeProps(track)).filter((it) => it.kind === 'rock' || it.kind === 'bush');
+  const items = placeScenery(track, 0.75, placeProps(track)).filter((it) => it.kind === 'rock' || it.kind === 'shrub');
   const terrain = buildTerrain(track, new THREE.MeshStandardMaterial(), 0.75);
   const CELL = 8, tris: number[] = [], grid = new Map<number, number[]>();
   const key = (ix: number, iz: number) => ix * 73856093 ^ iz * 19349663;
@@ -44,21 +44,21 @@ function floating(route: string) {
     }
     return best;
   };
-  // the points a shape stands on: a rock's flat bottom, a bush's lowest sixth
-  const base = (kind: 'rock' | 'bush') => {
+  // the points a shape stands on: a rock's flat bottom, a shrub's lowest sixth
+  const base = (kind: 'rock' | 'shrub') => {
     const p = kindGeometry(track.def.city, kind, 0).getAttribute('position').array as Float32Array;
     let lo = Infinity, hi = -Infinity;
     for (let i = 1; i < p.length; i += 3) { lo = Math.min(lo, p[i]); hi = Math.max(hi, p[i]); }
     const out: number[] = [];
-    for (let i = 0; i < p.length; i += 3) if (p[i + 1] <= lo + (kind === 'bush' ? 0.15 * (hi - lo) : 0.02)) out.push(p[i], p[i + 1], p[i + 2]);
+    for (let i = 0; i < p.length; i += 3) if (p[i + 1] <= lo + (kind === 'shrub' ? 0.15 * (hi - lo) : 0.02)) out.push(p[i], p[i + 1], p[i + 2]);
     return out;
   };
-  const bases = { rock: base('rock'), bush: base('bush') };
+  const bases = { rock: base('rock'), shrub: base('shrub') };
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const count = { rock: [0, 0], bush: [0, 0] };
+  const count = { rock: [0, 0], shrub: [0, 0] };
   for (const it of items) {
     if (it.far || corridorDistance(track, it.x, it.z) >= 40) continue;
-    const kind = it.kind as 'rock' | 'bush', b = bases[kind];
+    const kind = it.kind as 'rock' | 'shrub', b = bases[kind];
     m.compose(v.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.rot), s.set(it.scale, it.scale * it.stretch, it.scale));
     let lift = -Infinity;
     for (let i = 0; i < b.length; i += 3) {
@@ -69,14 +69,17 @@ function floating(route: string) {
     count[kind][0]++;
     if (lift > 0.5) count[kind][1]++;
   }
-  return { rock: count.rock[1] / count.rock[0], bush: count.bush[1] / count.bush[0] };
+  return { rock: count.rock[1] / count.rock[0], shrub: count.shrub[1] / count.shrub[0], counts: count };
 }
 
-describe('rocks and bushes sit on the drawn ground', () => {
-  it('no more of them hang in the air near Halvard\'s road than near Greywater\'s (or 5%)', () => {
-    const h = floating('halvard'), g = floating('greywater');
-    const pc = (f: number) => `${(100 * f).toFixed(1)}%`;
-    expect(h.rock, `Halvard's rocks ${pc(h.rock)}, Greywater's ${pc(g.rock)}`).toBeLessThanOrEqual(Math.max(0.05, g.rock));
-    expect(h.bush, `Halvard's bushes ${pc(h.bush)}, Greywater's ${pc(g.bush)}`).toBeLessThanOrEqual(Math.max(0.05, g.bush));
-  }, 60000);
+describe('rocks and shrubs sit on the drawn ground', () => {
+  for (const route of ROUTE_ORDER) {
+    it(`on ${route}, at most 5% of those near the road hang in the air`, () => {
+      const f = floating(route);
+      const pc = (v: number) => `${(100 * v).toFixed(1)}%`;
+      expect(f.counts.rock[0] + f.counts.shrub[0], 'some to check').toBeGreaterThan(20);
+      expect(f.rock, `rocks ${pc(f.rock)} of ${f.counts.rock[0]}`).toBeLessThanOrEqual(0.05);
+      expect(f.shrub, `shrubs ${pc(f.shrub)} of ${f.counts.shrub[0]}`).toBeLessThanOrEqual(0.05);
+    }, 60000);
+  }
 });

@@ -16,7 +16,7 @@ const paint: unknown = new Proxy({}, {
   set: () => true,
 });
 
-const OPEN = ['corniche', 'greywater', 'halvard'];
+const OPEN = ['japan-gates'];
 const built: Record<string, { t: Track; end: RoadEndBuild }> = {};
 beforeAll(() => {
   vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) });
@@ -129,6 +129,6 @@ for (const id of OPEN) {
 
 describe('the closed road: open routes only', () => {
   it('closed circuits have none', () => {
-    for (const id of ['gull', 'porto']) expect(closurePlan(new Track(ROUTES[id]()))).toBeNull();
+    for (const id of ['japan-lake']) expect(closurePlan(new Track(ROUTES[id]()))).toBeNull();
   });
 });

@@ -7,7 +7,7 @@
 //   npm run gen:sfx -- --dry-run            what would be made; needs no key
 //   ELEVENLABS_API_KEY=… npm run gen:sfx    make the missing or changed sounds
 //
-// Options: --only amb_coast,sfx_wing_deploy  --force  --concurrency <n> (default 2)
+// Options: --only amb_lake,sfx_wing_deploy  --force  --concurrency <n> (default 2)
 
 import { ApiError, audioType, parseArgs, report, request, requireKey, runJobs, updateIndex, type Job } from './sponsor/common';
 
@@ -19,26 +19,23 @@ const FALLBACK_MODEL = 'eleven_text_to_sound_v2';
 interface Sound { id: string; seconds: number; loop?: boolean; influence?: number; prompt: string; use: string }
 
 export const SOUNDS: Sound[] = [
-  // Ambient beds: seamless loops the game crossfades by place, time of day and weather.
+  // Ambient beds: seamless loops the game crossfades by place, time of day and weather. Each city
+  // names its places (CityAudio.places), and each place has a bed, amb_<place>.
   {
-    id: 'amb_coast', seconds: 30, loop: true, use: 'Corniche Alta and Gull Point by day',
-    prompt: 'Mediterranean coastline ambience on a warm summer afternoon: gentle waves washing against rocks below a cliff, distant seagulls, soft warm breeze, cicadas in the pines. No music, no voices.',
+    id: 'amb_cedar', seconds: 30, loop: true, use: 'Lake Kagami: the shrine hill (Thousand Gates)',
+    prompt: 'Ancient cedar forest on a shrine hill on a summer evening: wind moving through tall cedars in slow gusts, a creaking trunk, cicadas and evening birds, a large temple bell struck once far away and fading slowly. No music, no voices.',
   },
   {
-    id: 'amb_harbour', seconds: 30, loop: true, use: 'Porto Lume',
-    prompt: 'Small Mediterranean harbour town ambience: water lapping against moored wooden boats, ropes creaking, rigging clinking against masts, distant gulls, faint cafe chatter far away. No music.',
-  },
-  {
-    id: 'amb_forest', seconds: 30, loop: true, use: 'Greywater Pines and Halvard Pass',
-    prompt: 'Pine forest ambience in the hills above the Mediterranean on a summer afternoon: wind moving through tall pines in slow gusts, a creaking trunk, songbirds and a distant woodpecker, a faint river far below. No music, no voices.',
+    id: 'amb_lake', seconds: 30, loop: true, use: 'Lake Kagami: the lake shore (Mirror Lake)',
+    prompt: 'Calm lake shore at the foot of a mountain: small ripples lapping against a stone embankment and wooden boat moorings, reeds rustling in a light breeze, a few frogs and water birds, a quiet village far across the water. No music, no voices.',
   },
   {
     id: 'amb_night', seconds: 30, loop: true, use: 'every route after sunset',
-    prompt: 'Warm coastal night ambience: crickets and cicadas, slow quiet surf on a beach, a light night breeze through dry grass. Calm and spacious. No music, no voices.',
+    prompt: 'Warm summer night ambience: crickets and cicadas, a light night breeze through grass and leaves, water lapping quietly somewhere close. Calm and spacious. No music, no voices.',
   },
   {
     id: 'amb_rain', seconds: 30, loop: true, use: 'rain showers',
-    prompt: 'Steady summer rain shower falling on an open coastal road and rocks, occasional distant rolling thunder, gusts of wind. No music.',
+    prompt: 'Steady summer rain shower falling on an open road and trees, rain dripping from leaves, occasional distant rolling thunder, gusts of wind. No music.',
   },
   {
     id: 'amb_crowd', seconds: 25, loop: true, use: 'the start and finish area',

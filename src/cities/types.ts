@@ -174,10 +174,12 @@ export interface CityKit {
 
 /** The race's ambience on a route. */
 export interface CityAudio {
-  /** which ambience stream plays (by its name without the amb_ prefix) */
+  /** every place this city's routes name: each has a baked bed, public/audio/amb_<place> */
+  places: string[];
+  /** which of them plays on a route */
   place(route: RouteDef): string;
-  /** the synthesized beds' levels: distant surf and wind in the trees */
-  beds(route: RouteDef): { coast: number; forest: number };
+  /** the synthesised beds' levels: water at the shore and wind in the trees */
+  beds(route: RouteDef): { water: number; trees: number };
 }
 
 export interface CityDef {
