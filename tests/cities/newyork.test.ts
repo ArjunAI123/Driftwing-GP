@@ -18,6 +18,35 @@ describe('newyork P2: look core, districts and street', () => {
 });
 describe('newyork P3: civil structures', () => {
   it('audit', () => expect(p3()).toEqual([]));
+  it('the El: clear of the Leap line by 10 m, of the roads under it by 4.8 m; bollards off the corridors', async () => {
+    const { audit } = await import('../../src/cities/newyork/audit/el');
+    expect(audit()).toEqual([]);
+  });
+  it('the El and the quays build into the L0 tiles, cheaply', async () => {
+    const { TileSink, HeroSink, Kit } = await import('../../src/cities/newyork/art/core');
+    const { el } = await import('../../src/cities/newyork/art/el');
+    const { quays } = await import('../../src/cities/newyork/art/quays');
+    const { nyTracks } = await import('../../src/cities/newyork/art');
+    const tracks = nyTracks();
+    const c = {
+      track: tracks['newyork-lumen'], route: 'newyork-lumen', tracks, tiles: new TileSink(), lattice: new Kit(), heroes: new HeroSink(),
+      glows: [], lights: [], neon: [], bands: [],
+    } as unknown as Parameters<typeof el>[0];
+    expect(el(c)).toEqual([]);
+    let near = 0;
+    for (const t of c.tiles.near.values()) near += t.kit.triangles;
+    // about 2,850 m of El: at most ~300 triangles per 15 m bay at L0
+    expect(near).toBeGreaterThan(20000);
+    expect(near).toBeLessThan(190 * 300 + 2000);
+    expect(c.bands.length).toBeGreaterThan(20);
+    expect(c.glows.length).toBeGreaterThan(10);
+    const before = near;
+    quays(c);
+    near = 0;
+    for (const t of c.tiles.near.values()) near += t.kit.triangles;
+    expect(near - before).toBeGreaterThan(1000);
+    expect(near - before).toBeLessThan(12000);
+  });
 });
 describe('newyork P4: heroes, Lumen Square, neon and screens', () => {
   it('audit', () => expect(p4()).toEqual([]));
