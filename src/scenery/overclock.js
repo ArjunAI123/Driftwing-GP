@@ -180,7 +180,7 @@ APEX_SCENERY['overclock'] = function (K) {
       card(740, 20, 264, 150, 'DRIFTWING GP'); cx2.save(); drawA(cx2, 872, 100, 90); cx2.restore();
     }
     paint(0);
-    var scr = add(new THREE.Mesh(K.plane(), basic('#ffffff', { map: stTex, side: THREE.DoubleSide }))), sh2 = K.heading(sm);
+    var scr = add(new THREE.Mesh(K.plane(), K.readBoth(basic('#ffffff', { map: stTex })))), sh2 = K.heading(sm);
     scr.position.set(sp.x, gy + 66, sp.z); scr.rotation.y = sh2 + (ss > 0 ? -Math.PI / 2 : Math.PI / 2); scr.scale.set(sLen, sLen / 4, 1);
     K.mesh(K.box(), black, sp.x + Math.sin(sh2 + Math.PI / 2) * ss * 2, gy + 66, sp.z + Math.cos(sh2 + Math.PI / 2) * ss * 2, sLen + 8, sLen / 4 + 8, 2, sh2 + Math.PI / 2, { force: true });
     K.anim(function (t) { if (t - clockT < 0.25) return; clockT = t; fps = 230 + Math.random() * 30; temp += (Math.random() - 0.5) * 2; temp = Math.max(48, Math.min(72, temp)); paint(t); stTex.needsUpdate = true; });

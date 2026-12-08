@@ -4,7 +4,7 @@ APEX_THEMES.rainbow = {
   top: '#05021a', hor: '#2a1a6a', bot: '#04020c', sun: [0.2, 0.4, -0.6], sunCol: '#a8b4ff', sunI: 0.8,
   hemiSky: '#8a7cff', hemiGround: '#140a30', hemiI: 0.65, ground: '#0a0820', groundB: '#140f38', fog: [700, 4600], fogCol: '#1a1050', exp: 1.1,
   glassRoad: true, road: '#120a22', line: '#ffffff', curbA: '#ff3fb4', curbB: '#ffffff', wall: '#1b1240', stripe: '#7af0ff', concrete: '#2a1f55',
-  neon: true, glowA: '#7af0ff', glowB: '#ff3fb4', scenery: 'none', noMountains: true, stars: 1, aurora: 0.4, mountain: '#120a26'
+  neon: true, bloom: 0.7, bloomTh: 0.7, glowA: '#7af0ff', glowB: '#ff3fb4', scenery: 'none', noMountains: true, stars: 1, aurora: 0.4, mountain: '#120a26'
 };
 APEX_SCENERY['prism-ribbon-2'] = function (K) {
   var THREE = K.THREE, T = K.T, R = K.R, N = K.N, hw = K.hw;

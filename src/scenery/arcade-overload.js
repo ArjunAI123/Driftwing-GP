@@ -1,5 +1,5 @@
 /* Arcade Overload scenery: racing inside a giant retro arcade game. A striped synthwave sun sets behind
-   wireframe mountains over a pulsing neon grid. Spinning coins hang over the whole lap and colour-cycling
+   wireframe mountains over a pulsing neon grid. Colour-cycling
    rings arch over the road. The start runs through a coin slot under an INSERT COIN sign, the pinball
    table has bumpers, flippers and a bouncing steel ball, a giant joystick and buttons sit inside the loop,
    and the arcade row is lined with flickering cabinets, a claw machine and a live HI-SCORE board. A pixel
@@ -41,22 +41,6 @@ APEX_SCENERY['arcade-overload'] = function (K) {
   K.inst(K.cone(4), solid, peaks, { force: true, kind: 'far' });
   K.inst(K.cone(4), wire, peaks.map(function (p) { return [p[0], p[1] + 0.5, p[2], p[3] * 1.01, p[4] * 1.01, p[5] * 1.01, p[6]]; }), { force: true, kind: 'far' });
   K.mark('Synthwave sun and grid');
-
-  /* ---- spinning coins over the whole lap ---- */
-  var coinTex = K.tex(64, 64, function (x, w, h) { x.fillStyle = '#ffcf1a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#fff2a0'; x.lineWidth = 5; x.strokeRect(6, 6, w - 12, h - 12); x.fillStyle = '#c98a10'; x.font = '900 34px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('$', w / 2, h / 2 + 2); });
-  var coinG = new THREE.CylinderGeometry(1, 1, 0.35, 20); coinG.rotateX(Math.PI / 2);
-  var coins = [], coinMat = new THREE.MeshStandardMaterial({ color: K.col('#ffd21a'), metalness: 0.9, roughness: 0.25, emissive: K.col('#ff9a00'), emissiveIntensity: 0.45, map: coinTex });
-  for (var ci = 12; ci < N; ci += 32) {
-    var jump = false; for (var d = -14; d <= 50; d++) if (T.flag[K.wrap(ci + d)] & 9) jump = true;
-    var cy = K.maxRoadY(ci, 12) + (jump ? 16 : 11), a0 = K.at(ci, 0), blocked = false;
-    for (var dj = 0; dj < N; dj += 2) if (Math.abs(T.py[dj] - cy) < 6 && Math.hypot(T.px[dj] - a0.x, T.pz[dj] - a0.z) < hw + 12) { blocked = true; break; }
-    if (blocked) continue;
-    for (var cc = -1; cc <= 1; cc++) {
-      var p0 = K.at(ci + cc * 5, 0), c = add(new THREE.Mesh(coinG, coinMat), true); c.scale.setScalar(2.2); c.position.set(p0.x, cy, p0.z); c.userData.y = cy; coins.push(c);
-    }
-  }
-  K.anim(function (t) { coins.forEach(function (c, k) { c.rotation.y = t * 3 + k * 0.4; c.position.y = c.userData.y + Math.sin(t * 3 + k) * 0.6; }); });
-  K.mark('Spinning coins (' + coins.length + ')');
 
   /* ---- colour-cycling rings over the road ---- */
   var ringMats = NEON.map(function (c) { return basic(c); }), rings = [];
@@ -181,7 +165,7 @@ APEX_SCENERY['arcade-overload'] = function (K) {
     draw(0);
     var yaw = Math.atan2(T.px[hsI] - hs.x, T.pz[hsI] - hs.z);
     K.mesh(K.box(), K.std('#1a1430'), hs.x, gy + 30, hs.z, 4, 60, 4, yaw, { force: true });
-    var board = add(new THREE.Mesh(K.plane(), basic('#ffffff', { map: hTex, side: THREE.DoubleSide }))); board.position.set(hs.x, gy + 62, hs.z); board.rotation.y = yaw; board.scale.set(64, 32, 1);
+    var board = add(new THREE.Mesh(K.plane(), K.readBoth(basic('#ffffff', { map: hTex })))); board.position.set(hs.x, gy + 62, hs.z); board.rotation.y = yaw; board.scale.set(64, 32, 1);
     var score = 0, lastT = 0;
     K.anim(function (t) { if (t - lastT > 0.12) { lastT = t; score = (score + 1250 + Math.floor(Math.random() * 900)) % 9999999; draw(score); } });
     K.mark('HI-SCORE board');

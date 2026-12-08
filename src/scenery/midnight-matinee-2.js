@@ -25,7 +25,7 @@ APEX_SCENERY['midnight-matinee-2'] = function (K) {
   // the screen: the road runs through a portal cut in it
   var si = K.zone('screen')[0] + Math.round((K.zone('screen')[1] - K.zone('screen')[0]) * 0.6), scr = document.createElement('canvas'); scr.width = 512; scr.height = 212;
   var sx = scr.getContext('2d'), scrTex = new THREE.CanvasTexture(scr); scrTex.encoding = THREE.sRGBEncoding;
-  var smat = new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false, side: THREE.DoubleSide }), ry = K.heading(si), top = K.maxRoadY(si, 10) + 9.5, half = hw + 6.5, SW = 70, SH = 40;
+  var smat = K.readBoth(new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false })), ry = K.heading(si), top = K.maxRoadY(si, 10) + 9.5, half = hw + 6.5, SW = 70, SH = 40;
   [-1, 1].forEach(function (s) { var p = K.at(si, s * (half + SW / 2)); K.mesh(K.plane(), smat, p.x, gy + SH / 2 + 2, p.z, SW, SH, 1, ry); });
   var tp = K.at(si, 0); K.mesh(K.plane(), smat, tp.x, top + (gy + SH + 2 - top) / 2, tp.z, 2 * half, gy + SH + 2 - top, 1, ry);
   K.arch(si, gold, { depth: 3, thick: 2, pw: 2, pad: 1.5 });

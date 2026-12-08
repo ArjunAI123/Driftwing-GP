@@ -2,7 +2,7 @@
 """Assembles the single-file game: src/game.html plus the injected course and scenery scripts.
 
 Outputs
-  dist/driftwinggp.html   the game (one self-contained page)
+  dist/driftwing-gp.html   the game (one self-contained page)
   dist/core-bundle.js   CORE + course core scripts only (no THREE, no DOM) for the tests
   dist/core-orig.js     the untouched original CORE, renamed CORE_ORIG, for snapshot tests
 """
@@ -25,8 +25,8 @@ PRACTICE = ['practice-straight', 'practice-circle']   # unranked practice maps (
 HISTORY = ['quarry-hollow', 'prism-ribbon', 'lava-gorge', 'meridian-boulevard']
 CORE_FILES = ['_kit.js', '_league.js', '_ai.js'] + [c + '.js' for c in HISTORY + COURSES + PRACTICE] + ['_retire.js']
 SCENERY_FILES = ['_kit.js'] + [c + '.js' for c in COURSES]
-MODEL_FILES = ['apexf1.js']
-MODELS_TAG = '<script src="apex-models.js" async onload="window.apexModelsLoaded && window.apexModelsLoaded()"></script>'   # car models converted from STL by tools/stl2js.py
+MODEL_FILES = ['driftwing-f1.js']
+MODELS_TAG = '<script src="driftwing-models.js" async onload="window.apexModelsLoaded && window.apexModelsLoaded()"></script>'   # car models converted from STL by tools/stl2js.py
 
 
 def read(*p):
@@ -74,9 +74,9 @@ def main():
     models_js = '\n'.join('/* models/%s */\n%s' % (n, js) for n, js in models)
     out = out.replace('<!--@SCENERY-->', MODELS_TAG + '\n' + '\n'.join(tag('scenery/' + n, js) for n, js in scen))
     os.makedirs(DIST, exist_ok=True)
-    with open(os.path.join(DIST, 'driftwinggp.html'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(DIST, 'driftwing-gp.html'), 'w', encoding='utf-8') as f:
         f.write(out)
-    with open(os.path.join(DIST, 'apex-models.js'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(DIST, 'driftwing-models.js'), 'w', encoding='utf-8') as f:
         f.write(models_js)
     with open(os.path.join(DIST, 'core-bundle.js'), 'w', encoding='utf-8') as f:
         f.write(core_block(game) + '\n' + '\n'.join('/* %s */\n%s' % (n, js) for n, js in core))
@@ -88,7 +88,7 @@ def main():
     if os.path.isdir(pub):
         with open(os.path.join(pub, 'index.html'), 'w', encoding='utf-8') as f:
             f.write(out)
-        with open(os.path.join(pub, 'apex-models.js'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(pub, 'driftwing-models.js'), 'w', encoding='utf-8') as f:
             f.write(models_js)
     portal_builds(out, models_js)
     print('build: %d course scripts, %d scenery scripts, %d KB' % (len(core), len(scen), len(out) // 1024))
@@ -133,7 +133,7 @@ def portal_builds(html, models_js):
         shutil.copytree(assets, d)
         with open(os.path.join(d, 'index.html'), 'w', encoding='utf-8') as f:
             f.write(h)
-        with open(os.path.join(d, 'apex-models.js'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(d, 'driftwing-models.js'), 'w', encoding='utf-8') as f:
             f.write(models_js)
         if kind == 'crazygames':
             cfg = os.path.join(ROOT, 'firebase', 'public', 'firebase-config.js')
@@ -141,7 +141,7 @@ def portal_builds(html, models_js):
                 c = open(cfg, encoding='utf-8').read()
                 c = re.sub(r',\s*measurementId: "[^"]*"', '', c)   # no Google Analytics inside the portal
                 open(os.path.join(d, 'firebase-config.js'), 'w', encoding='utf-8').write(c)
-        z = os.path.join(DIST, 'driftwinggp-%s.zip' % kind)
+        z = os.path.join(DIST, 'driftwing-gp-%s.zip' % kind)
         with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:
             for root, _, files in os.walk(d):
                 for fn in files:

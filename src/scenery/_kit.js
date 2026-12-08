@@ -45,6 +45,12 @@ var APEX_SCENERY_KIT = function (o) {
   };
 
   /* ---- materials & geometry (cached) ---- */
+  /* a two-sided screen with writing on it: flips the picture on the back so it never reads mirrored */
+  K.readBoth = function (m) {
+    m.side = THREE.DoubleSide; m.customProgramCacheKey = function () { return 'readboth'; };
+    m.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'vec4 texelColor = mapTexelToLinear( texture2D( map, gl_FrontFacing ? vUv : vec2( 1.0 - vUv.x, vUv.y ) ) );\n diffuseColor *= texelColor;'); };
+    return m;
+  };
   K.std = function (c, o2) {
     var k = 's' + c + JSON.stringify(o2 || {}); if (matCache[k]) return matCache[k];
     var p = { color: col(c), roughness: 0.8, metalness: 0 }; o2 = o2 || {};

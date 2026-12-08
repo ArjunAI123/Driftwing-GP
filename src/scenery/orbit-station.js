@@ -7,7 +7,7 @@ APEX_THEMES.space = {
   top: '#000006', hor: '#04060f', bot: '#000003', sun: [0.55, 0.32, -0.45], sunCol: '#ffffff', sunI: 3.1,
   hemiSky: '#9fb4ff', hemiGround: '#2a4a8a', hemiI: 0.55, ground: '#000000', groundB: '#000000', fog: [4000, 12000], fogCol: '#000006', exp: 1.08,
   road: '#262a34', line: '#9fe0ff', curbA: '#2f7bff', curbB: '#e8eef8', wall: '#dfe4ec', stripe: '#2f7bff', concrete: '#596273',
-  scenery: 'none', noMountains: true, noGround: true, night: true, skySun: 0.12
+  scenery: 'none', noMountains: true, noGround: true, night: true, skySun: 0.12, bloom: 0.55, bloomTh: 0.8
 };
 APEX_SCENERY['orbit-station'] = function (K) {
   var THREE = K.THREE, T = K.T, R = K.R, N = K.N, hw = K.hw, C = K.center;
@@ -42,20 +42,29 @@ APEX_SCENERY['orbit-station'] = function (K) {
 
   /* ---- Earth below, with clouds, city lights on the night side and a glowing atmosphere ---- */
   var nE = vnoise(3), nC = vnoise(9);
-  var earthMap = planetTex(1024, 512, function (u, v) {
-    var lat = Math.abs(v - 0.5) * 2, land = nE(u * 7, v * 4) * 0.75 + nE(u * 28, v * 14) * 0.25;
-    if (lat > 0.9) return [236, 242, 250];
-    var g = nE(u * 60, v * 30);
-    if (land > 0.53) { var dry = lat < 0.45 && nE(u * 11 + 5, v * 6) > 0.5; return land > 0.62 && dry ? [196 + g * 30, 160 + g * 30, 100] : dry ? [150 + g * 40, 140 + g * 30, 80] : [40 + g * 50, 110 + g * 50, 45]; }
-    var shallow = Math.max(0, land - 0.47) * 8, d = 0.75 + g * 0.25; return [(14 + shallow * 30) * d, (60 + shallow * 60) * d, (140 + shallow * 40) * d + 30];
+  // hires=1 is only for store art; the game keeps the small texture so the course loads fast
+  var hi = /[?&]hires=1/.test(location.search) ? 4 : 1;
+  function mix(p, q, t) { return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]; }
+  function step(a, b, v) { var t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+  // every boundary is blended over a texel or two, so the coasts don't look like blocks up close
+  var earthMap = planetTex(1024 * hi, 512 * hi, function (u, v) {
+    var lat = Math.abs(v - 0.5) * 2, land = nE(u * 7, v * 4) * 0.75 + nE(u * 28, v * 14) * 0.25, g = nE(u * 60, v * 30);
+    var shallow = Math.max(0, Math.min(0.06, land - 0.47)) * 8, d = 0.75 + g * 0.25, col = [(14 + shallow * 30) * d, (60 + shallow * 60) * d, (140 + shallow * 40) * d + 30];
+    if (land > 0.515) {
+      var dry = lat < 0.52 ? step(0.48, 0.54, nE(u * 11 + 5, v * 6)) * (1 - step(0.4, 0.52, lat)) : 0;
+      var ground = mix([40 + g * 50, 110 + g * 50, 45], mix([150 + g * 40, 140 + g * 40, 80], [196 + g * 30, 160 + g * 30, 100], step(0.59, 0.65, land)), dry);
+      col = mix(col, ground, step(0.515, 0.54, land));
+    }
+    return mix(col, [236, 242, 250], step(0.86, 0.93, lat));
   });
   // out to the side and low, so the planet's curve rises over the horizon from most of the lap
   var eR = 2600, eAz = 1.75, eD = 4300, eX = C.x + Math.cos(eAz) * eD, eY = midY - 1350, eZ = C.z + Math.sin(eAz) * eD;   // ahead of the solar-truss straight, sun behind the driver
   var earth = planet(earthMap, eR, eX, eY, eZ, { rough: 0.7 });
-  var cloudMap = planetTex(1024, 512, function (u, v) { var c = nC(u * 12, v * 6); var a = Math.max(0, c - 0.5) * 3; return [255 * Math.min(1, a), 255 * Math.min(1, a), 255 * Math.min(1, a)]; });
-  var clouds = add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshStandardMaterial({ alphaMap: cloudMap, color: K.col('#ffffff'), transparent: true, depthWrite: false, fog: false, roughness: 1 })), true);
+  if (hi > 1) { earth.geometry.dispose(); earth.geometry = new THREE.SphereGeometry(1, 192, 96); }
+  var cloudMap = planetTex(1024 * hi, 512 * hi, function (u, v) { var c = nC(u * 12, v * 6); var a = Math.max(0, c - 0.5) * 3; return [255 * Math.min(1, a), 255 * Math.min(1, a), 255 * Math.min(1, a)]; });
+  var clouds = add(new THREE.Mesh(new THREE.SphereGeometry(1, 64 * (hi > 1 ? 3 : 1), 32 * (hi > 1 ? 3 : 1)), new THREE.MeshStandardMaterial({ alphaMap: cloudMap, color: K.col('#ffffff'), transparent: true, depthWrite: false, fog: false, roughness: 1 })), true);
   clouds.scale.setScalar(eR * 1.012); clouds.position.copy(earth.position);
-  var atm = add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.ShaderMaterial({
+  var atm = add(new THREE.Mesh(new THREE.SphereGeometry(1, 64 * (hi > 1 ? 3 : 1), 32 * (hi > 1 ? 3 : 1)), new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     uniforms: { c: { value: K.col('#4aa8ff') } },
     vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',

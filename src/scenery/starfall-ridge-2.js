@@ -4,7 +4,7 @@ APEX_THEMES.starpeak = {
   top: '#050818', hor: '#24325e', bot: '#0a0d1a', sun: [0.3, 0.35, -0.55], sunCol: '#9fb4ff', sunI: 1.0,
   hemiSky: '#5a6aa8', hemiGround: '#151a2c', hemiI: 0.6, ground: '#d8e0f0', groundB: '#c0cbe0', fog: [320, 2700], fogCol: '#1a2140', exp: 1.15,
   road: '#2a2d36', line: '#cfe0ff', curbA: '#3a6dff', curbB: '#e8eeff', wall: '#d8e2f4', stripe: '#3a6dff', concrete: '#5a6478',
-  scenery: 'pines', mountain: '#1c2236', leaf: '#16261e', trunk: '#2a2018', stars: 1, aurora: 0.8, night: true
+  scenery: 'pines', mountain: '#1c2236', leaf: '#16261e', trunk: '#2a2018', stars: 1, aurora: 0.8, night: true, bloom: 0.55, bloomTh: 0.8
 };
 APEX_SCENERY['starfall-ridge-2'] = function (K) {
   var THREE = K.THREE, T = K.T, R = K.R, gy = K.groundY, N = K.N, hw = K.hw;
