@@ -3,5 +3,6 @@
 
 import type { ArtModule } from '../contract';
 import { buildFabric } from './fabric';
+import { buildSecondary } from './secondary';
 
-export const module: ArtModule = { id: 'cityscape', build: (ctx) => [...buildFabric(ctx)] };
+export const module: ArtModule = { id: 'cityscape', build: (ctx) => [...buildSecondary(ctx), ...buildFabric(ctx)] };

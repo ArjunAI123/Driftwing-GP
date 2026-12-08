@@ -255,6 +255,63 @@ describe('Venice P4: cityscape', () => {
   beforeAll(async () => {
     await import('../../src/cities/venice/fabricLayout');
   });
+  describe('P4a secondary', () => {
+    let sec: typeof import('../../src/cities/venice/art/cityscape/secondary');
+    let cab: typeof import('../../src/cities/venice/art/cityscape/cable');
+    let pl: typeof import('../../src/cities/venice/places');
+    let expect: typeof import('vitest').expect;
+    beforeAll(async () => {
+      ({ expect } = await import('vitest'));
+      sec = await import('../../src/cities/venice/art/cityscape/secondary');
+      cab = await import('../../src/cities/venice/art/cityscape/cable');
+      pl = await import('../../src/cities/venice/places');
+    });
+    const world = (p: import('../../src/cities/venice/art/contract').ArchPiece) => {
+      const g = p.lods[0].clone().applyMatrix4(p.instances[0].matrix);
+      g.computeBoundingBox();
+      return g;
+    };
+    it('every building fits its LM boxes (+ 0.5 m) and height, with 3 LODs and a cheap LOD0', () => {
+      for (const s of sec.SECONDARY) {
+        const p = sec.secondaryPiece(s);
+        const b = world(p).boundingBox!;
+        const bx = s.boxes.map((t) => pl.LM[t]);
+        const x0 = Math.min(...bx.map((q) => q.x - q.w / 2)), x1 = Math.max(...bx.map((q) => q.x + q.w / 2));
+        const z0 = Math.min(...bx.map((q) => q.z - q.d / 2)), z1 = Math.max(...bx.map((q) => q.z + q.d / 2));
+        const h = Math.max(...bx.map((q) => q.h));
+        expect([s.tag, b.min.x >= x0 - 0.5, b.max.x <= x1 + 0.5, b.min.z >= z0 - 0.5, b.max.z <= z1 + 0.5, b.max.y - s.y <= h + 0.5]).toEqual([s.tag, true, true, true, true, true]);
+        expect(p.lods.filter(Boolean).length).toBe(3);
+        expect(p.lods[0].index!.count / 3).toBeLessThan(800);
+      }
+    });
+    it("MW's 16 m part ends at z 88; MK stays at most 9.5 m", () => {
+      const mw = sec.SECONDARY.find((s) => s.tag === 'MW')!;
+      const pos = world(sec.secondaryPiece(mw)).getAttribute('position');
+      for (let i = 0; i < pos.count; i++) if (pos.getY(i) > mw.y + 9.5 + 1e-3) expect(pos.getZ(i)).toBeLessThanOrEqual(88 + 1e-3);
+      const mk = sec.SECONDARY.find((s) => s.tag === 'MK')!;
+      expect(world(sec.secondaryPiece(mk)).boundingBox!.max.y - mk.y).toBeLessThanOrEqual(9.5);
+    });
+    it("the Porta di Terra cable's lowest point (and its lanterns') is at least 12.5 m over the road", () => {
+      // a synthetic road under the cable, along x, rising to 4 m (the real sprint is checked once routes land)
+      const n = 61, road = { n, x: [] as number[], y: [] as number[], z: [] as number[], halfW: [] as number[] };
+      for (let i = 0; i < n; i++) { road.x.push(-1535 + i); road.y.push(2.3 + (i === 30 ? 1.7 : 0)); road.z.push(-727); road.halfW.push(7); }
+      const sp = cab.cableSpan(road as never);
+      expect(sp.road).toBeCloseTo(4, 5);
+      const minY = Math.min(...sp.pts.map((p) => p[1]));
+      expect(minY - sp.road).toBeGreaterThanOrEqual(pl.PT_CABLE.low);
+      for (const l of sp.lanterns) expect(l[1] - 0.35 - sp.road).toBeGreaterThanOrEqual(pl.PT_CABLE.low - 1e-6);
+      expect(sp.lanterns.length).toBe(pl.PT_CABLE.lanterns);
+      // the ends stay on the towers, under their 24 m tops
+      expect(sp.pts[0][1]).toBeLessThan(pl.QUAY_Y + pl.LM.PT1.h);
+    });
+    it('buildSecondary adds one piece per tag, the cable, and the towers\' TV bands', () => {
+      const pieces: string[] = []; const bands: unknown[] = [];
+      const track = { n: 0, x: [], y: [], z: [], halfW: [] };
+      sec.buildSecondary({ track, addPiece: (p: { name: string }) => pieces.push(p.name), addBands: (b: unknown[]) => bands.push(...b) } as never);
+      expect(pieces.sort()).toEqual([...sec.SECONDARY.map((s) => s.tag), 'PT-cable'].sort());
+      expect(bands.length).toBe(2);
+    });
+  });
   it.todo('fabricLayout is deterministic, and no two lots overlap');
   it.todo('the exclusions: LM + 6 m, OPEN_ZONES, water, gardens and parks, the corridor + 4 m, GATE_DRESS + 3 m');
   it.todo('the height rules near the Volo lines and the flight zones');
