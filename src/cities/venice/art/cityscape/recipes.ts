@@ -283,16 +283,16 @@ export function pescheria(lod: number) {
 }
 
 /** GE, the east-bank palazzi: four Gothic and Renaissance palazzi facing the Grand Canal (world -x)
- *  and two lower blocks behind. Origin (-246.5, -12), x −23.5…23.5. */
+ *  and two lower blocks behind. Origin (-246.5, -7): x −23.5…23.5, z −33…33 (P1 trimmed the box to z -40). */
 export function eastBank(lod: number) {
   const k = new Kit('GE');
   const hs = [17, 18.6, 16, 18], st = ['T_GOTHIC_POLI', 'T_RENAIS', 'T_GOTHIC', 'T_GOTHIC_POLI'], tn = ['#e7b59c', '#efe0c4', '#d9a47a', '#e9cf9e'];
   for (let i = 0; i < 4; i++) {
-    const z = -27.75 + i * 18.5;
-    palazzo(k, lod, -11, z, 24, 18.5, hs[i], st[i], tn[i]);
+    const z = -24.6 + i * 16.4;
+    palazzo(k, lod, -11, z, 24, 16.2, hs[i], st[i], tn[i]);
     if (lod === 0) k.add(sbox(0.9, 0.2, 6, -23.45, 8, z), 'SW_ISTRIAN');
   }
-  for (const s of [-1, 1]) palazzo(k, lod, 12, s * 18.5, 22, 36, 14, 'T_HOUSE', s > 0 ? '#d98f6a' : '#e0b77e', { rise: 2 });
+  for (const s of [-1, 1]) palazzo(k, lod, 12, s * 16.5, 22, 32, 14, 'T_HOUSE', s > 0 ? '#d98f6a' : '#e0b77e', { rise: 2 });
   return k;
 }
 

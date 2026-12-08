@@ -557,6 +557,16 @@ describe('Venice P4: cityscape', () => {
       // the ends stay on the towers, under their 24 m tops
       expect(sp.pts[0][1]).toBeLessThan(pl.QUAY_Y + pl.LM.PT1.h);
     });
+    it('on the real sprint the cable passes over the road at S 1062, 12.5 m clear with its lanterns', async () => {
+      const { Track } = await import('../../src/world/track');
+      const { ROUTES } = await import('../../src/cities/venice/routes');
+      const t = new Track(ROUTES['venice-ponte']());
+      const sp = cab.cableSpan(t);
+      const i = Math.round(pl.PT_CABLE.s / t.ds);
+      expect(Math.abs(sp.road - t.y[i])).toBeLessThan(0.5);
+      expect(Math.min(...sp.pts.map((p) => p[1])) - sp.road).toBeGreaterThanOrEqual(pl.PT_CABLE.low);
+      for (const l of sp.lanterns) expect(l[1] - 0.35 - sp.road).toBeGreaterThanOrEqual(pl.PT_CABLE.low - 1e-6);
+    });
     it('buildSecondary adds one piece per tag, the cable, and the towers\' TV bands', () => {
       const pieces: string[] = []; const bands: unknown[] = [];
       const track = { n: 0, x: [], y: [], z: [], halfW: [] };
