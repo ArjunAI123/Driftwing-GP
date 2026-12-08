@@ -105,7 +105,7 @@ export function buildDeck(kit: Kit, track: Track, d: DeckDef, lod: Lod) {
     if (prev >= 0) {
       const pr = top.rows[top.rows.length - 1];
       // a row's quads run from the previous row (v 0) to this one (v 1)
-      for (let c = 0; c < lats.length - 1; c++) top.quad(pr[c], pr[c + 1], row[c + 1], row[c], 0, 1, 0);
+      for (let c = 0; c < lats.length - 1; c++) top.quad(pr[c], pr[c + 1], row[c + 1], row[c], 0, 1, 0, true);
       if (track.bridge[i] && track.bridge[prev]) {
         // the fascia down each edge, and the underside, 3 cm outside the engine's skirt
         const ePrev = track.halfW[prev] + track.shoulder;
@@ -119,7 +119,7 @@ export function buildDeck(kit: Kit, track: Track, d: DeckDef, lod: Lod) {
         const l0 = track.pointAt(prev, -(ePrev + 0.03)), r0 = track.pointAt(prev, ePrev + 0.03);
         const l1 = track.pointAt(i, -(e + 0.03)), r1 = track.pointAt(i, e + 0.03);
         const y0 = track.y[prev] - 1.3 + 0.02 - 0.03, y1 = track.y[i] - 1.3 + 0.02 - 0.03;
-        under.quad([l0.x, y0 + 0.03 * 0, l0.z, -ePrev, s - track.ds * step], [r0.x, y0, r0.z, ePrev, s - track.ds * step], [r1.x, y1, r1.z, e, s], [l1.x, y1, l1.z, -e, s], 0, -1, 0);
+        under.quad([l0.x, y0 + 0.03 * 0, l0.z, -ePrev, s - track.ds * step], [r0.x, y0, r0.z, ePrev, s - track.ds * step], [r1.x, y1, r1.z, e, s], [l1.x, y1, l1.z, -e, s], 0, -1, 0, true);
       }
     }
     top.rows.push(row);
@@ -146,12 +146,13 @@ class Geo {
     this.uv.push(u, w);
     return this.pos.length / 3 - 1;
   }
-  /** a quad a b c d (u from a to b, v from a to d), wound so its face points along (nx, ny, nz) */
-  quad(a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[], nx: number, ny: number, nz: number) {
+  /** a quad a b c d (u from a to b and v from a to d, or swapped), wound so its face points along (nx, ny, nz) */
+  quad(a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[], nx: number, ny: number, nz: number, swap = false) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2];
     const cx = uy * wz - uz * wy, cy = uz * wx - ux * wz, cz = ux * wy - uy * wx;
-    const ia = this.v(a, 0, 0), ib = this.v(b, 1, 0), ic = this.v(c, 1, 1), id = this.v(d, 0, 1);
+    // swap: u runs a to d instead (the cell's boards run along u, so the deck's run across the road)
+    const ia = this.v(a, 0, 0), ib = swap ? this.v(b, 0, 1) : this.v(b, 1, 0), ic = this.v(c, 1, 1), id = swap ? this.v(d, 1, 0) : this.v(d, 0, 1);
     if (cx * nx + cy * ny + cz * nz >= 0) this.idx.push(ia, ib, ic, ia, ic, id);
     else this.idx.push(ia, ic, ib, ia, id, ic);
   }
