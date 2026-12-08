@@ -60,7 +60,34 @@ another package or the integrator.
 
 ## P5
 
-(No decisions recorded yet.)
+P5a (camp: `kits/camp.ts`, `art/camp.ts`).
+- **One layout, two readers.** `campLayout()` in `kits/camp.ts` (pure, made once) places every tent, barrel stack,
+  yak, the puja mast, its stakes, the rails and the stands; `campFixed` (check-only kinds) and `campExtras` both read
+  it. Positions don't depend on the route; only heights come from `track.terrainHeight`.
+- **Tents:** 60 domes and 20 A-frames in 11 terraces of 4-10 along the contour (the camp rises to the north, so rows
+  run east-west), doors downhill (south), yaw ±25°, all inside `CAMP_RECT`. Each stands on a levelled dry-stone
+  platform (3.0 x 2.6 m, top 0.2 m over the highest ground under it) merged into the camp zone. The instanced tents
+  are white and take their colour per instance (orange and yellow, 1 in 8 red, green or blue), so one mesh holds every
+  colour; they glow in their own colour × lights at night, the skirt at half (8.6). Dome tents have no LOD1 (60 x 60
+  triangles) so a camp view never draws both levels.
+- **Barrels:** 8 stacks of 5 (four standing, one on top) at terrace ends: 40.
+- **Yaks:** 36 in the pasture: 24, a caravan of 6 in a line (High), 6 more (Ultra); caps 12 / 24 / 30 / 36. They keep
+  21.8 m from a fixed outline of the Yak Bends (both routes) instead of the built track. Coats are three tints of a
+  brown body; the saddle rug, the head bob and the herder are left out (one instanced shape, no custom shader).
+- **Puja mast:** (232, -1075), 14 m on a stone plinth and cairn, a gold finial, eight flag strings to stakes 22-26 m
+  out, every stake east of x 218. Kind `puja-mast` is sacred and sits on the driver's right of both routes (tested).
+  The altar and juniper burner, mess domes, black tent, corral and helipad are Tier 2.
+- **Crowd stands:** base camp's rails are 2 x 30 m in 3 m bays at x 213.8 and 181.2 (16.3 m from the centreline, 4.9 m
+  past the corridor) instead of LANDMARKS' x 218 / 177, so the camp-rails group (197.5, -1112) has them within 15 m
+  (centre minus footprint radius). Banners are the `railBanner` cell (five colour panels; no lettering). Stands
+  8 x 4 m two-tier: the circuit's two at (222, -958) and (173, -962), the Serac stand 4.6 m from its group, the Snout
+  stand (10 x 4 m) 7 m from its group, facing the Snout Kicker's lip; each has a flag string on its back posts.
+- **Budget:** shadows only on the camp zone, the dome tents and the yaks; A-frames and barrels cast none. A camp view
+  on Medium: zone + shadow, domes + shadow, A-frames, barrels = 6 draws.
+- **For P5b:** windhorse lamp posts at s 1016-1316 (x 211.7) fall within 4 m of the east rail's bays near z -1097 to
+  -1127; with 8.5's skip rule about two posts there drop. The rails are the crowd's stand, so I kept them.
+- **For P4:** the camp zone and instanced kits are built by `buildAll`; hiding them in the cave (`CAVE_VIEW`) is the
+  core's job, as `campExtras` returns no extras of its own.
 
 ## P5b
 
