@@ -14,7 +14,10 @@ export function canopyRun(): RouteDef {
   return {
     id: 'amazon-canopy', city: 'amazon', land, name: 'Sumaúma Canopy Run', area: 'Sumaúma Falls', theme: 'canopy',
     closed: false, points: CANOPY_POINTS, width: 12.5, barrier: 'wood', bridgeAbove: 3.5, minY: 1.5,
-    wingGates: [{ launch: [56, -425], land: [254, -425], look: PLANNED['amazon-canopy'].look ?? undefined }], // the Leap (E8: the camera turns toward the falls)
+    // the Leap. E8: the camera turns toward the falls. minSpeed 22 (79 km/h): the lip sits just before
+    // an r 25 bend, so a pilot who brakes early for it lost the gate in 7 % of charged runs at the
+    // default 24; at 22 it lost 1.3 % (DECISIONS.md ## P8)
+    wingGates: [{ launch: [56, -425], land: [254, -425], minSpeed: 22, look: PLANNED['amazon-canopy'].look ?? undefined }],
     barrierZones: [
       { from: 765, to: 840, kind: 'none' }, // Caiman Crossing
       { from: 1150, to: 1585, kind: 'none' }, // the Canopy Stair

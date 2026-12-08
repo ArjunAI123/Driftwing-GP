@@ -243,8 +243,8 @@ describe('P1 ground, routes and events', () => {
 
   it('keeps every check entry on legal ground, clear of both roads, and placed', ({ expect }) => {
     // The placer keeps its own 0.5 m margin over check-world's 4 m and leaves out fixed props inside
-    // it: these stand 4.0-4.5 m out (legal, but not placed). The Brink anchors stand at the bridge's
-    // ends, 2.9 m beyond its corridor, behind its rail (an open problem in DECISIONS.md).
+    // it: these stand 4.0-4.5 m out (legal, but not placed). The Brink anchors now stand 4.7 m out
+    // (P8 moved them; P8's block holds them to 4.5 m).
     const unplaced = new Set(['platform-trunk', 'jaguar', 'leap-pole', 'lily-pole', 'brink-anchor']);
     for (const t of tracks) {
       const fixed = p1Checks.checkProps(t);
@@ -373,7 +373,7 @@ describe('P1 ground, routes and events', () => {
       ['mags', 'nyx', 'dario', 'celeste', 'rook'], [], ['nyx', 'dario', 'celeste', 'rook', 'pia'], [], ['nyx', 'mags', 'celeste', 'dario', 'pia'],
     ]);
     expect(E.map((e) => e.targets)).toEqual([
-      [0, 0, 0, 104500], [2000, 4000, 6000, 10000], [0, 0, 0, 112500], [140000, 126500, 116500, 108500], [0, 0, 0, 266000],
+      [0, 0, 0, 110000], [2000, 4000, 6000, 10000], [0, 0, 0, 120500], [140000, 130000, 119500, 112000], [0, 0, 0, 274000], // re-timed by P8
     ]);
     for (const e of E) {
       expect(e.classes).toEqual(['A', 'B', 'C', 'D']);
@@ -1680,6 +1680,93 @@ describe('P7 sky, water and life', () => {
 
 // ---------------------------------------------------------------- P8
 
+import * as p8Track from '../../src/world/track';
+import * as p8Cities from '../../src/cities';
+import * as p8Places from '../../src/cities/amazon/places';
+import * as p8Routes from '../../src/cities/amazon/routes';
+import * as p8Events from '../../src/cities/amazon/events';
+import * as p8Radio from '../../src/cities/amazon/radio';
+import * as p8Checks from '../../src/cities/amazon/checks';
+import * as p8Props from '../../src/world/propsLayout';
+
 describe('P8 assembly', () => {
-  it.todo('P8\'s checks');
+  const sprint = new p8Track.Track(p8Routes.ROUTES['amazon-canopy']());
+  const circuit = new p8Track.Track(p8Routes.ROUTES['amazon-varzea']());
+  const city = p8Cities.CITY_BY_ID['amazon'];
+
+  it('registers the finished city once, with its credits', ({ expect }) => {
+    expect(city).toBeDefined();
+    expect(p8Cities.CITIES.filter((c) => c.id === 'amazon').length).toBe(1);
+    expect(city.credits).toEqual([['Sumaúma Falls', 'Rainforest, river, falls, ruins and creatures generated from the route data']]);
+    expect(city.routeOrder).toEqual(['amazon-canopy', 'amazon-varzea']);
+  });
+
+  it('runs the cup\'s five events with the re-timed targets (CITY.md 12.1)', ({ expect }) => {
+    const T = Object.fromEntries(p8Events.EVENTS.map((e) => [e.id, e.targets]));
+    expect(T).toEqual({
+      'amazon-golden-canopy': [0, 0, 0, 110000], // pilot 112.4 s
+      'amazon-buttress-ballet': [2000, 4000, 6000, 10000], // pilot (drifting 0.6) scores 7,800-9,900
+      'amazon-cloudburst': [0, 0, 0, 120500], // pilot 122.9 s
+      'amazon-sun-in-the-crown': [140000, 130000, 119500, 112000], // the sunset; 1.165, 1.071, 1.0 x 111.8 s
+      'amazon-firefly-night': [0, 0, 0, 274000], // pilot 279.5 s
+    });
+    const crown = p8Events.EVENTS.find((e) => e.id === 'amazon-sun-in-the-crown')!;
+    // the medals stay in order, and the sunset is still the bronze line
+    for (let k = 1; k < 4; k++) expect(crown.targets[k]).toBeLessThan(crown.targets[k - 1]);
+    expect(p8Events.CHAMPIONSHIPS.map((c) => c.events)).toEqual([p8Events.EVENTS.map((e) => e.id)]);
+    for (const e of p8Events.EVENTS) expect(e.rivals.length).toBe(e.type === 'drift' || e.type === 'sunset' ? 0 : 5);
+  });
+
+  it('holds RADIO_B11 back while the base fires none of its groups (CITY.md 12.3)', ({ expect }) => {
+    expect(city.radio).toBe(p8Radio.RADIO);
+    for (const k of Object.keys(p8Radio.RADIO_B11)) expect(city.radio[k], k).toBeUndefined();
+  });
+
+  it('stands Brink Bridge\'s anchors at least 4 m beyond the corridor, from BRINK_ANCHORS alone', ({ expect }) => {
+    const gap = (t: p8Track.Track, x: number, z: number, r: number) => {
+      let best = Infinity;
+      const n = t.closed ? t.n : t.n - 1;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % t.n;
+        const ax = t.x[i], az = t.z[i], dx = t.x[j] - ax, dz = t.z[j] - az;
+        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+        const edge = t.halfW[i] * (1 - u) + t.halfW[j] * u + t.shoulder;
+        best = Math.min(best, Math.hypot(x - ax - dx * u, z - az - dz * u) - edge - r);
+      }
+      return best;
+    };
+    const fixed = p8Checks.checkProps(sprint).filter((f) => f.kind === 'brink-anchor');
+    expect(fixed.map((f) => [f.x, f.z])).toEqual(p8Places.BRINK_ANCHORS.map((a) => [a.x, a.z]));
+    const placed = p8Props.placeProps(sprint).filter((p) => p.kind === 'brink-anchor');
+    for (const a of p8Places.BRINK_ANCHORS) {
+      expect(gap(sprint, a.x, a.z, a.r), `(${a.x}, ${a.z})`).toBeGreaterThanOrEqual(4.5); // past the placer's margin too
+      expect(Math.abs(sprint.def.land.height(a.x, a.z) - a.y)).toBeLessThan(0.1);
+      // with the placer's margin cleared, the engine places them, so check-world checks them
+      expect(placed.some((p) => p.x === a.x && p.z === a.z), `(${a.x}, ${a.z}) placed`).toBe(true);
+    }
+  });
+
+  it('gives the Leap its speed margin and keeps Lily Lagoon at the defaults', ({ expect }) => {
+    const leap = sprint.def.wingGates![0], lily = circuit.def.wingGates![0];
+    expect(leap.minSpeed).toBe(22);
+    expect(leap.minApex).toBeUndefined();
+    expect(sprint.gates[0].minSpeed).toBe(22);
+    expect(sprint.gates[0].apex).toBeCloseTo(7.8, 1);
+    expect(leap.look).toEqual({ yaw: -0.45, from: 0.05, to: 0.6 });
+    expect(lily.minSpeed).toBeUndefined();
+    expect(circuit.gates[0].minSpeed).toBe(p8Track.GLIDE.minSpeed);
+  });
+
+  it('moves into the RouteDefs only the planned fields the base has (CITY.md 5.3)', ({ expect }) => {
+    // the base has dressedSpans (the free-hanging spans); setPieces, arches, lampZones and title wait in PLANNED
+    expect(sprint.def.dressedSpans).toEqual(p8Places.ROUTE_EXTRAS.canopy.dressedSpans);
+    expect(circuit.def.dressedSpans).toBeUndefined();
+    for (const t of [sprint, circuit]) {
+      const keys = Object.keys(t.def);
+      for (const k of ['setPieces', 'arches', 'lampZones', 'title', 'pillarGaps']) expect(keys, k).not.toContain(k);
+      expect(t.def.humps).toBeUndefined();
+    }
+    expect(p8Places.OPEN_EDGES).toBe(false);
+    expect(p8Places.BRINK_OPEN).toBe(false);
+  });
 });

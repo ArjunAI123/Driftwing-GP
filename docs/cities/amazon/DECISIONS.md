@@ -338,4 +338,41 @@ between them); a denser look needs more triangles, which `grid` has room for but
 
 ## P8
 
-(nothing yet)
+Assembly (gameplay, data and docs; the visual review and budget shots are the parallel M2 package's).
+- **Brink Bridge's anchors moved 1.8 m out**, away from the road: (123.3, 52.5, −506.8) and (170.5, 52.1, −471.9),
+  4.70 m beyond the corridor (were 2.9 m). `BRINK_ANCHORS` stays the one source: `checks.ts` and `art/spans.ts` read
+  it, and past the placer's 0.5 m margin the engine now places them, so `check:world` checks them too. P8's test
+  holds them to ≥ 4.5 m. (P1's open problem is closed.)
+- **Planned fields.** The base has `dressedSpans` (already in the sprint for the rope span and Brink Bridge),
+  `humps` (not needed: no humped bridge) and the gate fields `minSpeed`, `minApex`, `look` (the Leap uses `look` and
+  now `minSpeed`). `setPieces`, `arches`, `lampZones` and `title` have no base field and stay in `PLANNED`.
+- **The Leap asks 22 m/s (79 km/h)**, not the default 24. Scratch harness (fresh `Track` and `Race` per run, the
+  pilot drifting 0.6/0.8/1.0, all eight cars, Golden Canopy and Cloudburst, 12 runs per car and event; the race is
+  random, so a run is a sample). Charged runs that still missed the gate: default 11 of 154 (7 %), `minSpeed: 22`
+  2 of 152 (1.3 %), `minApex: 12` 6 of 146, both 8 of 154. The misses are the pilot braking to 60–77 km/h for the
+  r 25 bend past the lip; the raised apex didn't help. Runs whose wing wasn't full at the lip (slow drifters such as
+  the Puffin) are not a speed-margin problem and aren't counted. Lily Lagoon keeps the defaults.
+- **`time-events.ts` reuses one Track per route across events**, so a second event on the same route inherits the
+  first one's gate state: Cloudburst run after Golden Canopy showed "glides 0" though it glides when run alone.
+  Time each event on its own (one id per command). Tooling note for the lead; the script is not the city's.
+- **Targets** (`GATES=1 npx tsx scripts/time-events.ts <id>`, one event a run, three runs each; drift 0 as Japan's
+  were timed): Golden Canopy pilot 112.2–112.4 s → par 110,000 (one run glided by itself: 107.2 s); Cloudburst
+  122.9–123.1 s → 120,500; Firefly Night 279.5–279.7 s → 274,000; Sun in the Crown 111.8 s (3.1 s over 108.7, so
+  re-scaled) → [140000, 130000, 119500, 112000], the 140 s sunset kept. Buttress Ballet keeps [2000, 4000, 6000,
+  10000]: `PILOT_DRIFT=0.6` scores 7,764–9,903, over Gold. With the Leap's 22 m/s the drift-0 pilot still mostly
+  doesn't glide (its wing never fills), so these pars are for a clean, unglided line; a gliding pilot runs 106–108 s.
+- **Time trials** (12.2): `ttEvent` and `tt-targets.ts` are still not on the base. For the lead: GAMEPLAY 1.5's
+  expected values ([131500, 118500, 109500, 102000] and [136000, 122500, 113000, 105500]) stand; the re-timed pilot
+  is about 3 s slower on the sprint than GAMEPLAY assumed, so scale them by about 1.03 if the script isn't run.
+- **Radio:** `RADIO_B11` stays out. The base's `tests/radio.test.ts` lists no `gateAhead`, `rampAhead` or `flight_`
+  group and `main.ts` fires none of them; P8's test holds `city.radio` to `RADIO`.
+- **Credits:** one row, "Rainforest, river, falls, ruins and creatures generated from the route data".
+- **Browser runs** (built `dist`, `?test&quality=medium&maxdt=0.5&autopilot=1&event=<id>`, 1280 × 720 to racing,
+  then 400 × 225 to finish faster; no errors in any run). Drive → racing (s): Golden Canopy 16.0 / 15.9 / 15.1,
+  Buttress Ballet 15.4, Cloudburst 17.7 / 15.4, Sun in the Crown 15.7, Firefly Night 15.6. Japan's Golden Gates,
+  measured the same way in the same session: 15.8 / 14.8. About 3.3–4.3 s of each is the countdown, which at
+  software rendering's ~1–2 frames a second takes 6–8 frames; Drive → countdown is 11.6–12.2 s (Japan 11.7–13.5).
+  The Amazon loads as fast as Japan; both sit at the 15 s line only because of software rendering and load from
+  other agents. Autopilot (the albatross, drifting 0.6, gates on): Golden Canopy 106.9 s P1, 1 glide; Buttress
+  Ballet 114.3 s, score 10,075; Cloudburst 114.7 s P1, 1 glide; Sun in the Crown 111.7 s (before the sunset), 1
+  glide; Firefly Night 270.8 s P1, 5 glides. The Leap opened in every browser run.

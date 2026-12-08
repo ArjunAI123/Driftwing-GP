@@ -113,10 +113,10 @@ export const JAGUARS = [
   { x: 471.2, y: 45.3, z: -168.2, yaw: -2.18 },
 ] as const;
 
-/** Brink Bridge's two anchor trees. */
+/** Brink Bridge's two anchor trees: 4.7 m beyond the corridor (P8 moved them 1.8 m out for the 4 m rule). */
 export const BRINK_ANCHORS = [
-  { x: 123.4, y: 52.5, z: -505.0, r: 2.8, height: 30 },
-  { x: 171.1, y: 52.3, z: -473.6, r: 2.8, height: 30 },
+  { x: 123.3, y: 52.5, z: -506.8, r: 2.8, height: 30 },
+  { x: 170.5, y: 52.1, z: -471.9, r: 2.8, height: 30 },
 ] as const;
 
 /** The Canopy Stair's platform trunks, 16 m off the centre line. */
