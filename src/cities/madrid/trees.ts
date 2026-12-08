@@ -26,6 +26,9 @@ function pick(biome: string, x: number, z: number, _h: number, slope: number, r:
     case 'garden': return r < 0.1 * d ? (r < 0.065 * d ? 'cypress' : 'pine') : null;
     case 'terrace': return r < 0.05 * d ? 'pine' : null;
     case 'dehesa': return r < 0.06 * (0.4 + d) ? 'grove' : null;
+    // street trees between the blocks until P4's rows and zones
+    case 'avenue': return r < 0.08 ? 'plane' : null;
+    case 'plaza': return r < 0.04 * (0.5 + d) ? 'plane' : null;
     default: return null;
   }
 }
