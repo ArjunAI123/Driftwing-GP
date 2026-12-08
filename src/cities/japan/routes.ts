@@ -68,8 +68,9 @@ export function mirrorLake(): RouteDef {
     // the Mirror Causeway south (the pagoda ahead on the shrine hill)
     ...rev(CAUSEWAY_PTS),
     // the back road west along the shrine hill's foot, under the Koi Garden
-    { x: -62, z: -200 }, { x: -130, z: -165 }, { x: -225, z: -140 }, { x: -320, z: -105 }, { x: -410, z: -55 }, { x: -475, z: 0 },
-    { x: -508, z: 45 }, street[0],
+    { x: -62, z: -200 }, { x: -130, z: -165 }, { x: -225, z: -140 }, { x: -320, z: -105 }, { x: -365, z: -40 }, { x: -403, z: -8 },
+    // a long right-hander (a 35 m arc) round the street's south end into the finish straight
+    { x: -441, z: 25 }, { x: -471, z: 51 }, { x: -489, z: 60 }, { x: -509, z: 57 }, { x: -523, z: 44 }, { x: -529, z: 25 },
   ];
   return {
     id: 'japan-lake', name: 'Mirror Lake', area: 'Hanamura', city: 'japan', land, theme: 'lake', closed: true,

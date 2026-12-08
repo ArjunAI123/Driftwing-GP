@@ -7,13 +7,19 @@ import {
 import { CHAMPIONSHIPS, EVENTS, EVENT_BY_ID, isRace } from '../src/game/events';
 import { POINTS } from '../src/game/roster';
 import { CAR_BY_ID } from '../src/car/carDefs';
+import { CITY_BY_ID } from '../src/cities';
 import { defaultProgress, defaultSave, defaultCarSetup, mergeSaves, SaveStore, LAYOUT, type Progress, type SaveData } from '../src/core/save';
 
-// Cities after Japan (their ids start with the city's key), and the cups that open with a golden-hour showcase.
-const TOUR_CITIES_LATER = ['madrid'];
-const OPENS_WITH_SHOWCASE = new Set(['japan-cup', 'madrid-cup']);
-
 const champ = (id: string) => CHAMPIONSHIPS.find((c) => c.id === id)!;
+
+// The lead's cities. Every later city pins its own events, cup and labels in tests/cities/<key>.test.ts,
+// so registering one (at the end of CITIES) changes nothing here.
+const LEAD = ['japan', 'solmara'].map((id) => CITY_BY_ID[id]);
+const LEAD_EVENTS = LEAD.flatMap((c) => c.events);
+const LEAD_EVENT_IDS = new Set(LEAD_EVENTS.map((e) => e.id));
+const LEAD_CHAMPS = LEAD.flatMap((c) => c.championships);
+/** The event after `id` in tour order, or null at the end of the tour. */
+const after = (id: string) => EVENTS[EVENTS.findIndex((e) => e.id === id) + 1]?.id ?? null;
 
 function withMedals(ids: string[], medal = 1): Progress {
   const p = defaultProgress();
@@ -23,17 +29,15 @@ function withMedals(ids: string[], medal = 1): Progress {
 
 describe('season', () => {
   it('has 23 events in 5 championships, each event in exactly one', () => {
-    // the coast and Japan; every later city adds its own events and cup
-    const base = (id: string) => !TOUR_CITIES_LATER.some((c) => id.startsWith(`${c}-`));
-    expect(EVENTS.filter((e) => base(e.id)).length).toBe(23);
-    expect(CHAMPIONSHIPS.filter((c) => base(c.id)).length).toBe(5);
+    expect(LEAD_EVENTS.length).toBe(23);
+    expect(LEAD_CHAMPS.length).toBe(5);
     const all = CHAMPIONSHIPS.flatMap((c) => c.events);
     expect(new Set(all).size).toBe(all.length);
     expect(all.sort()).toEqual(EVENTS.map((e) => e.id).sort());
   });
 
   it('every championship after the prologue has at least two races to score', () => {
-    for (const c of CHAMPIONSHIPS.slice(1)) expect(raceEvents(c).length).toBeGreaterThanOrEqual(2);
+    for (const c of CHAMPIONSHIPS.filter((c) => c.id !== 'prologue')) expect(raceEvents(c).length).toBeGreaterThanOrEqual(2);
   });
 
   it('scores 25-18-15-12-10-8-6-4-2-1', () => {
@@ -41,9 +45,9 @@ describe('season', () => {
   });
 
   it('runs each championship through the day after its opener: no event ends before the one before it', () => {
-    for (const c of CHAMPIONSHIPS) {
+    for (const c of LEAD_CHAMPS) {
       // the Kagami Cup opens with its golden-hour showcase, then starts the day again at dawn
-      const ends = c.events.slice(OPENS_WITH_SHOWCASE.has(c.id) ? 1 : 0).map((id) => EVENT_BY_ID[id].sweep.to);
+      const ends = c.events.slice(c.id === 'japan-cup' ? 1 : 0).map((id) => EVENT_BY_ID[id].sweep.to);
       expect(ends, c.id).toEqual([...ends].sort((a, b) => a - b));
     }
   });
@@ -89,17 +93,19 @@ describe('unlocks and the next event', () => {
   });
 
   it('Drive starts the first open event without a medal', () => {
-    expect(driveEvent(defaultProgress())).toBe('golden-corniche');
-    expect(driveEvent(withMedals(['golden-corniche']))).toBe('dawn-patrol');
-    expect(driveEvent(withMedals(['golden-corniche', 'dawn-patrol', 'lemon-grove-drift']))).toBe('halvard-hillclimb');
+    expect(driveEvent(defaultProgress())).toBe('japan-golden-gates');
+    expect(driveEvent(withMedals(['japan-golden-gates']))).toBe('japan-mirror-dawn');
+    expect(driveEvent(withMedals(['japan-golden-gates', 'japan-mirror-dawn', 'japan-plum-rain']))).toBe('japan-diamond');
   });
 
   it('Next event skips locked championships and ends at the last open event', () => {
-    const p = withMedals(['golden-corniche']);
-    expect(nextEvent('golden-corniche', p)).toBe('dawn-patrol');
-    expect(nextEvent('coast-cup-final', p)).toBe('japan-golden-gates'); // series still locked: on to Japan
+    const p = withMedals(['japan-golden-gates']);
+    expect(nextEvent('japan-golden-gates', p)).toBe('japan-mirror-dawn');
+    expect(nextEvent('japan-lanterns', p)).toBe('golden-corniche');
+    const locked = nextEvent('coast-cup-final', p); // the rest of the coast still locked
+    expect(locked === null || !LEAD_EVENT_IDS.has(locked), String(locked)).toBe(true);
     expect(nextEvent('coast-cup-final', p, true)).toBe('quayside-hot-lap');
-    expect(nextEvent('driftwing-gp', p, true)).toBe('japan-golden-gates');
+    expect(nextEvent('driftwing-gp', p, true)).toBe(after('driftwing-gp'));
     expect(nextEvent(EVENTS[EVENTS.length - 1].id, p, true)).toBeNull();
   });
 });
@@ -215,7 +221,7 @@ describe('labels', () => {
   });
 
   it('says "Low cloud" for the Hillclimb, and every other label stays as it was', () => {
-    expect(Object.fromEntries(EVENTS.filter((e) => !TOUR_CITIES_LATER.some((c) => e.id.startsWith(`${c}-`))).map((e) => [e.id, weatherLabel(e)]))).toEqual({
+    expect(Object.fromEntries(LEAD_EVENTS.map((e) => [e.id, weatherLabel(e)]))).toEqual({
       'golden-corniche': 'Clear', 'dawn-patrol': 'Mist', 'lemon-grove-drift': 'Clear', 'halvard-hillclimb': 'Low cloud',
       'harbour-wall': 'Clear', 'greywater-storm': 'Storm', 'coast-cup-final': 'Clear', 'quayside-hot-lap': 'Clear',
       'harbour-squall': 'Showers', 'tarnside-drift': 'Clear', 'race-the-sunset': 'Clear', 'moonlit-corniche': 'Clear',
