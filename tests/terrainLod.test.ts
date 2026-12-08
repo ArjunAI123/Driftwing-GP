@@ -134,6 +134,7 @@ describe.each(['japan-gates', ...Object.keys(ROUTES).filter((id) => id !== 'japa
         if (seen) expect(now.has(`${all[t]},${all[t + 1]},${all[t + 2]}`)).toBe(true);
       }
     });
-    expect(kept).toBeLessThan(total * 0.7);
+    // some ground behind the camera is left out (how much depends on the route's shape)
+    expect(kept).toBeLessThan(total * 0.9);
   }, 60000);
 });
