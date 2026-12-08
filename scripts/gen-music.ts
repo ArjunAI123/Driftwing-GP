@@ -3,7 +3,8 @@
 //
 // "Chasing the Sun" applies to the music too: the three race tracks share a tempo and key, and
 // the game crossfades from the day track to the dusk track to the night track as the sun sets
-// during a race. Without the files the game races to its engines alone.
+// during a race. The tracks play in every city of the world tour, so they name no place (and no
+// artist). Without the files the game races to its engines alone.
 //
 //   npm run gen:music -- --dry-run            what would be made; needs no key
 //   ELEVENLABS_API_KEY=… npm run gen:music    make the missing or changed tracks
@@ -22,23 +23,23 @@ const SHARED = 'Instrumental only, no vocals. 124 BPM, in A minor. Steady energy
 export const TRACKS: Track[] = [
   {
     id: 'music_title', seconds: 80, use: 'title screen and menus',
-    prompt: 'Sun-drenched theme for a coastal racing game menu: warm analog synth pads, nylon-string Mediterranean guitar and mandolin melody, punchy live drums, a hopeful lift in the second half. Instrumental only, no vocals. 112 BPM, in D major. Ends on a sustained chord so it can loop.',
+    prompt: 'Sun-drenched theme for a world-touring racing game menu: warm analog synth pads, a bright plucked-string melody over soft bells, punchy live drums, a hopeful lift in the second half. Instrumental only, no vocals. 112 BPM, in D major. Ends on a sustained chord so it can loop.',
   },
   {
     id: 'music_race_day', seconds: 150, use: 'racing in daylight and golden hour',
-    prompt: `Bright driving music for racing along sunlit Mediterranean cliff roads: funky slap bass, shimmering synth arpeggios, crisp live drums and bright guitar licks, optimistic and fast. ${SHARED}`,
+    prompt: `Bright driving music for racing along sunlit mountain and lakeside roads: funky slap bass, shimmering synth arpeggios, crisp live drums and bright guitar licks, optimistic and fast. ${SHARED}`,
   },
   {
     id: 'music_race_dusk', seconds: 150, use: 'racing at sunset',
-    prompt: `Sunset synthwave for racing along the coast as the sun goes down: warm analog bass, soaring lead synth, gated reverb drums, a little melancholy but still driving forward. ${SHARED}`,
+    prompt: `Sunset synthwave for racing on open roads as the sun goes down: warm analog bass, soaring lead synth, gated reverb drums, a little melancholy but still driving forward. ${SHARED}`,
   },
   {
     id: 'music_race_night', seconds: 150, use: 'racing after dark',
-    prompt: `Night drive music for racing through a coastal town after dark: deep pulsing bass, dark glassy synths, tight electronic drums, focused and hypnotic, with small bright highlights like passing street lights. ${SHARED}`,
+    prompt: `Night drive music for racing through a lantern-lit town after dark: deep pulsing bass, dark glassy synths, tight electronic drums, focused and hypnotic, with small bright highlights like passing street lights. ${SHARED}`,
   },
   {
     id: 'music_results', seconds: 20, use: 'the results screen after a race',
-    prompt: 'Short triumphant finish fanfare for a racing game podium: bright brass-like synths over nylon guitar strums and a big drum fill, ending on a warm sustained major chord. Instrumental only.',
+    prompt: 'Short triumphant finish fanfare for a racing game podium: bright brass-like synths over plucked-string strums and a big drum fill, ending on a warm sustained major chord. Instrumental only.',
   },
 ];
 
