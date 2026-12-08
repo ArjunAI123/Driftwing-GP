@@ -12,7 +12,7 @@
 - **East wall railing** stops at z 350, 25 m north of the open edge: the road leaving the River Bend closes on the
   wall and its corridor edge would come within 4 m of a railing by z 365.
 - **Pasarela abutments** 2.8 × 4.4 m (inside the r 3 check) so the east one stops short of the wall's 1.5 m slope cell.
-- **Massing (Tier 1):** Jardines (walls, 12 flights where the road allows (9 built), 3 basins, 2 pergolas), Palacio del Ocaso,
+- **Massing (Tier 1):** Jardines (walls, 12 flights where the road allows, 3 basins, 2 pergolas), Palacio del Ocaso,
   Pasarela, teleférico. Full recipe: Basílica, beach, canal walls, Puente. Loungers are folded sheets (8 tris).
 - **Glow pieces are dark by day** (globes, lanterns, kiosk sun): the look core's glow material has no day colour.
 - **Basílica faces north** (to the palace); the rose window has no night glow (atlas C has no rose cell).
