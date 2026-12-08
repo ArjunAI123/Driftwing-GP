@@ -58,7 +58,7 @@ export function curtainGeometry() {
         const u = c / cols;
         const x = cx + (u - 0.5) * wide;
         // the free-fall bow, or clear of the face where the land leans out further
-        const out = r === 0 ? bow : Math.max(bow, faceOut(CURTAIN_AT.x + x, y, back ? 0.8 : 1.6));
+        const out = r === 0 ? bow : Math.max(bow, faceOut(CURTAIN_AT.x + x, y, back ? 1.1 : 1.8));
         pos.push(CURTAIN_AT.x + x, y, CURTAIN_AT.z + out);
         uv.push(x / 9, tf);
         info.push(t, back ? 0.72 : 1, u);
