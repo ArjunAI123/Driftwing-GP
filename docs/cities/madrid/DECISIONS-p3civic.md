@@ -10,8 +10,8 @@
   balustrades on the north ramp start at z -700 so they keep clear of the Anillo's turn at z -725.
 - The x -280 bridge's pylons stand at 14.7 m from the road and 15.9 m from the cutting's centre line (on the plateau,
   just off the cutting's slope), 3 m tall; the fascias hang 0.55 m and more under the Anillo's deck.
-- The Glorieta's basin water is a flat disc of our own (it is not one of `WATERS`); the Diosa's water is P4's pond.
-  Jets (Glorieta 12, Diosa 8 plus the bulls' spouts) are effects for P4's `fx` / Tier 2; the Diosa has static spouts.
+- The Glorieta's basin water and the Columna's four small basins (round fx's jets at x ±10, z −550 ± 30) are flat discs of our own; the Diosa's water is P4's pond.
+  The jets are fx's; the Diosa's eight bronze spouts sit where its arcs start (r 17.2), the plume at x −57 is clear of the rock (r 5.2).
 - Clock faces use atlas A's CLOCK_FACE (ticks only) by day; at night the stage below shows warm glow windows (no
   separate clock glow, since the glow material shows dark by day).
 - The Edificio del Ave's wedge spans x -140..-90; D5's frontage begins at x -130, so D5 should leave x > -140 on the

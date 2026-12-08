@@ -103,7 +103,7 @@ function glorieta(kit: Kit, lod: Lod) {
   const G = LM.globo, cx = G.x, cz = G.z, g = G.y;
   const ax = G.w / 2, az = G.d / 2;
   if (lod === 0) {
-    const n = 64;
+    const n = 48;
     const ell = (f: number, i: number): [number, number] => {
       const t = (i / n) * Math.PI * 2;
       return [cx + Math.cos(t) * ax * f, cz + Math.sin(t) * az * f];
@@ -114,7 +114,7 @@ function glorieta(kit: Kit, lod: Lod) {
     strip(kit, out, (i) => H(...out[i]) - 0.3, (i) => H(...out[i]) + 0.25, GRANITE);
     band(kit, out, inn, (i) => H(...out[i]) + 0.25, (i) => H(...inn[i]) + 0.25, GRANITE);
     // the lawn from the kerb in to the basin (rows outer -> inner face up)
-    const m = 48, rows: THREE.Vector3[][] = [];
+    const m = 32, rows: THREE.Vector3[][] = [];
     for (const f of [1, 0.66, 0.33, 0]) {
       rows.push(Array.from({ length: m + 1 }, (_, i) => {
         const t = (i / m) * Math.PI * 2;
@@ -153,7 +153,7 @@ function glorieta(kit: Kit, lod: Lod) {
     ring(kit, C, col2, R, 0.2, 6, 48, BRONZE);
     for (const s of [1, -1]) {
       ring(kit, C.clone().addScaledVector(A, s * R * Math.sin(obl)), A, R * Math.cos(obl), 0.12, 4, 48, BRONZE); // tropics
-      ring(kit, C.clone().addScaledVector(A, s * R * Math.cos(obl)), A, R * Math.sin(obl), 0.12, 4, 32, BRONZE); // polar circles
+      ring(kit, C.clone().addScaledVector(A, s * R * Math.cos(obl)), A, R * Math.sin(obl), 0.12, 4, 24, BRONZE); // polar circles
     }
     // the axis rod, out 2 m beyond the sphere, and the gilded sun ball at the centre
     rod(kit, C.clone().addScaledVector(A, -(R + 2)), C.clone().addScaledVector(A, R + 2), 0.22, 0.22, 8, BRONZE);
@@ -197,7 +197,17 @@ function columna(kit: Kit, lod: Lod) {
   for (let i = 0; i < sp.count; i++) sp.setY(i, sp.getY(i) > 0 ? top : underAt(zc + sp.getZ(i)));
   slab.computeVertexNormals();
   put(kit, slab, GRANITE, trs(U.x, 0, zc));
-  if (lod === 0) kit.cylinder(14, 14, 0.04, 32, { ...SETTS, tint: '#efe6d6' }, [U.x, top, zc]);
+  if (lod === 0) {
+    kit.cylinder(14, 14, 0.04, 32, { ...SETTS, tint: '#efe6d6' }, [U.x, top, zc]);
+    // four small fountain basins round the column (their jets are fx's, at x +-10, z +-30)
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const fx = U.x + sx * 10, fz = zc + sz * 30;
+      kit.lathe([[2.4, 0], [2.4, 0.5], [2.1, 0.6], [1.9, 0.5], [1.9, 0.1]], 16, WARM_GRANITE, [fx, top, fz]);
+      const disc: THREE.Vector3[] = [V(fx, top + 0.35, fz)];
+      for (let i = 0; i <= 16; i++) { const t = (i / 16) * Math.PI * 2; disc.push(V(fx + Math.cos(t) * 1.95, top + 0.35, fz - Math.sin(t) * 1.95)); }
+      kit.fan(disc, POOL);
+    }
+  }
   // the underpass's side walls under the lid
   for (const s of [-1, 1]) kit.box(0.8, K.underN - U.floorY + 0.2, len, GRANITE, [U.x + s * (inner + 0.4), U.floorY - 0.2, zc]);
   // the two mouths: rusticated piers, a flat head 6.9 m clear, a keystone, two bronze lanterns
@@ -343,7 +353,7 @@ function diosa(kit: Kit, lod: Lod) {
     for (let k = 0; k < 8; k++) {
       const a = ((k + 0.5) / 8) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
       ellipsoid(kit, [0.45, 0.4, 0.4], 8, 6, BRONZE, V(cx + ca * 17.9, rim + 0.35, cz + sa * 17.9), yaw(-a));
-      kit.tube([V(cx + ca * 17.8, rim + 0.45, cz + sa * 17.8), V(cx + ca * 17.3, rim + 0.55, cz + sa * 17.3), V(cx + ca * 16.9, rim + 0.4, cz + sa * 16.9)], 0.12, 6, 4, BRONZE);
+      kit.tube([V(cx + ca * 17.8, rim + 0.45, cz + sa * 17.8), V(cx + ca * 17.3, rim + 0.55, cz + sa * 17.3), V(cx + ca * 17.2, rim + 0.3, cz + sa * 17.2)], 0.12, 6, 4, BRONZE);
     }
   } else kit.lathe([[18.6, w - 0.6], [18.6, rim], [17.4, rim], [17.4, w - 1.0]], 16, WARM_GRANITE, [cx, 0, cz]);
   // the rocky mound r 5, 2.4 m over the water, a little rough
