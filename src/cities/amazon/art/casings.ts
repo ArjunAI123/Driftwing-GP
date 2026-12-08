@@ -51,7 +51,7 @@ export function casingDistrict(route: string, s: number): DistrictId {
   return 'stair';
 }
 
-/** One casing: a 7-sided log (r 1.0) with lashing bands, or a 2.0 m battered stone pier. */
+/** One casing: a 7-sided log (r 1.29) with lashing bands, or a 2.0 m battered stone pier. */
 function casing(kit: Kit, p: EnginePillar, stone: boolean, lod: Lod) {
   const h = p.top - p.foot + 0.3;
   if (stone) {
@@ -61,13 +61,15 @@ function casing(kit: Kit, p: EnginePillar, stone: boolean, lod: Lod) {
     put(kit, 'solid', g, COL.sandstone, CELL.sandstone, undefined, undefined, undefined, 0.7);
     return;
   }
-  put(kit, 'solid', cylG(1.0, 1.0, h, lod === 0 ? 7 : 5, p.x, p.foot - 0.3, p.z), COL.log, CELL.log);
+  // the engine's 1.6 m box reaches 1.13 m at its corners: the log's flats must clear that
+  const sides = lod === 0 ? 7 : 5, r = 1.16 / Math.cos(Math.PI / sides);
+  put(kit, 'solid', cylG(r, r, h, sides, p.x, p.foot - 0.3, p.z), COL.log, CELL.log);
   if (lod === 0) {
     // rope lashings: a band near the top and one every 4 m below it, at most three
     for (let k = 0; k < 3; k++) {
       const y = p.top - 0.6 - k * 4;
       if (y < p.foot + 0.5) break;
-      put(kit, 'solid', cylG(1.06, 1.06, 0.35, 7, p.x, y, p.z), COL.rope, CELL.rope);
+      put(kit, 'solid', cylG(r + 0.06, r + 0.06, 0.35, 7, p.x, y, p.z), COL.rope, CELL.rope);
     }
   }
 }
