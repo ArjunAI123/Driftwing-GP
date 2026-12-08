@@ -101,7 +101,8 @@ void main() {
   vec2 dir = (s1 - s0) * uRes;
   dir = length(dir) > 1e-3 ? normalize(dir) : vec2(0.0, 1.0);
   vec2 perp = vec2(-dir.y, dir.x);
-  float px = mix(2.0, 4.0, fract(aSeed.w * 7.31));
+  // 3-6 cm discs: at least 2-4 px far off, their true size near the camera (up to 9 px)
+  float px = max(mix(2.0, 4.0, fract(aSeed.w * 7.31)), min(9.0, mix(0.03, 0.06, fract(aSeed.w * 3.7)) * uRes.y * projectionMatrix[1][1] * 0.5 / max(c0.w, 0.1)));
   vec2 off = (dir * aCorner.x * px * uStretch + perp * aCorner.y * px) / uRes;
   vC = aCorner;
   gl_Position = c0 + vec4(off * c0.w, 0.0, 0.0);

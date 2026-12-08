@@ -123,9 +123,10 @@ const spireColour: Colour = (x, y, z, ny) => {
   const bear = Math.atan2(x - WEST_SPIRE.x, -(z - WEST_SPIRE.z));
   const flute = Math.sin(bear * 46 + 2.5 * w + y * 0.004);
   if (y > WEST_SPIRE.y - 25) return 'snow';
-  if (g > 1.2) return flute > 0.25 ? (y > 700 ? 'dark' : 'rock') : 'firn';
+  // thin rock ribs between firn runnels (the prototype's wider ribs read as a mosaic at 2.3 km)
+  if (g > 1.2) return flute > 0.6 ? (y > 700 ? 'rock' : 'grey') : 'firn';
   const v = nC.noise(x * 0.006, z * 0.006 + 3.1);
-  if (g > 0.75) return flute > 0.35 && v > -0.25 ? 'rock' : ((y + 20 * w) % 80) < 9 ? 'ice' : 'firn';
+  if (g > 0.75) return flute > 0.7 && v > -0.25 ? 'grey' : ((y + 20 * w) % 80) < 9 ? 'ice' : 'firn';
   return w > 0.45 || ((y + 20 * w) % 80) < 9 ? 'ice' : 'snow';
 };
 const lanternColour: Colour = (x, y, z, ny) => {
@@ -256,9 +257,28 @@ export function massifGeometry(lod: MassifLod): MassifBuild {
   const c = new THREE.Color();
   const lin = {} as Record<ColKey, [number, number, number]>;
   for (const k of Object.keys(MASSIF_COLOURS) as ColKey[]) { c.set(MASSIF_COLOURS[k]); lin[k] = [c.r, c.g, c.b]; }
+  // each corner blends its triangle's colour with the mean of every triangle meeting there, so the
+  // flutes, bands and rock ribs read as soft streaks at 2-6 km rather than a mosaic of facets
+  const P = parts.pos;
+  const key = (j: number) => Math.round(P[j] * 4) * 1e5 + Math.round(P[j + 2] * 4); // |z| x 4 < 5e4
+  const sum = new Map<number, number[]>();
   for (let i = 0; i < n; i++) {
     const v = lin[parts.col[i]];
-    for (let k = 0; k < 3; k++) { col[i * 9 + k * 3] = v[0]; col[i * 9 + k * 3 + 1] = v[1]; col[i * 9 + k * 3 + 2] = v[2]; }
+    for (let k = 0; k < 3; k++) {
+      const kk = key(i * 9 + k * 3);
+      const a = sum.get(kk) ?? [0, 0, 0, 0];
+      a[0] += v[0]; a[1] += v[1]; a[2] += v[2]; a[3]++;
+      sum.set(kk, a);
+    }
+  }
+  const ends = [counts[0], counts[0] + counts[1], counts[0] + counts[1] + counts[2], n];
+  for (let i = 0, h = 0; i < n; i++) {
+    while (i >= ends[h]) h++;
+    const own = OWN[h], v = lin[parts.col[i]];
+    for (let k = 0; k < 3; k++) {
+      const a = sum.get(key(i * 9 + k * 3))!;
+      for (let ch = 0; ch < 3; ch++) col[i * 9 + k * 3 + ch] = own * v[ch] + (1 - own) * (a[ch] / a[3]);
+    }
   }
   g.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(n * 3), 1));
@@ -269,6 +289,10 @@ export function massifGeometry(lod: MassifLod): MassifBuild {
   built.set(lod, out);
   return out;
 }
+
+/** how much of a corner's colour is its own triangle's (the rest is its neighbours' mean), per hero:
+ *  the summit stays a crisp dark pyramid with its bands; the spire's flutes blend most */
+const OWN = [0.85, 0.5, 0.3, 0.5];
 
 // scratch for the painter's sort, grown once to the largest LOD
 let sortKey = new Float32Array(0);

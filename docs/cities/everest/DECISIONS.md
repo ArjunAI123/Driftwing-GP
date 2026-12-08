@@ -71,6 +71,10 @@ another package or the integrator.
 - **Massif colours** are LANDMARKS 4.7's production hexes, not the preview stand-ins; the Wall's rock (`WROCK` in the
   prototype) is `#4a4846`. The mist skirt is done in the shader (fading to the deck's colour at this hour below 140 m),
   not baked into the vertex colours, so it follows the deck at dawn and night.
+- **Colour smoothing** (seen in the shots): flat per-triangle colours read as a black-and-white mosaic on the West
+  Spire at 2.3 km. Each corner now blends its triangle's colour with the mean of every triangle meeting there (own
+  share: summit 0.85, Wall 0.5, spire 0.3, Lantern 0.5), and the spire's rock ribs are thinner (flute > 0.6) and
+  lighter (granite above 700 m, the grey band's tone below) than the prototype's.
 - **Shared haze** (`HAZE_GLSL`, `setHaze` in `art/massif.ts`): the shared fog formula by true distance and height, with
   the fog colour, density and sun intensity taken from `CAVE_VIEW.outside` while it is `valid`, else from `atm`. The
   massif, plume, deck, mist, banners and snakes all use it.
@@ -87,7 +91,8 @@ another package or the integrator.
 - **Wind**: `EV.uWind = (speed − 4) / 8`, i.e. `WIND_BASE + 0.75·smoothstep(240, 300, camera y)`, so M_CLOTH and
   others can recover m/s as `4 + 8·uWind`. Direction turns the short way between the valley's bearing and 070. The snow
   extra's update writes the wind and `EV.uSnowCover` first each frame (weatherExtras wraps it).
-- **Snow**: one draw of screen-space quads (4 vertices a flake, `drawRange` = count × snow), 2-4 px soft discs,
+- **Snow**: one draw of screen-space quads (4 vertices a flake, `drawRange` = count × snow), 2-4 px soft discs far
+  off and their true 3-6 cm size near the camera (up to 9 px; at 2-4 px everywhere the fall read as sparse dust),
   stretched along the camera's own motion up to 8× from 33 to 70 m/s. The camera's velocity comes from position
   deltas (a jump reads as still). Inside the cave (in the footprint and more than 2 m under the natural ground) the
   count fades to 0 over 20 m.
@@ -100,7 +105,7 @@ another package or the integrator.
   ±28 m × 30 m box over the cathedral's road. **Exception to "visible = !hideOutside"**: the points draw holds the
   cave's crystals, so it stays visible while the cave hides the outside; its headlamps go dark instead (`uLamp` 0).
   Crystals show only within 300-450 m of the cathedral (they are inside the mountain; this also keeps them out of the
-  open trench before P2's lid is merged). Headlamps are ropes of two along a line up the icefall, each lamp wrapping
+  open trench before P2's lid is merged). Headlamps are ropes of two along a line up the icefall, 3.5-6 px, each lamp wrapping
   every 24 m of climb with a fade.
 - **Postcard**: the cloud sea is painted over the shared postcard's sea (from the scene's `water` and `haze`).
 - **Tests** import beside their block with `P3`-suffixed names (`expectP3`, `T3`, `TrackP3`...) so the test file's

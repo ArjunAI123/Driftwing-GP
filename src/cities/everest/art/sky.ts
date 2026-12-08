@@ -97,7 +97,7 @@ void main() {
   vec2 q = vUv * vec2(6.0, 1.6) - vec2(uTime * 0.09, 0.0);
   float f = texture2D(uNoise, q * 0.25).r * 0.6 + texture2D(uNoise, q * 0.61 + 0.3).g * 0.4;
   float u = vUv.x;
-  float a = smoothstep(0.32, 0.72, f) * sin(3.14159 * vUv.y) * pow(1.0 - u, 0.7) * smoothstep(0.0, 0.03, u);
+  float a = smoothstep(0.28, 0.62, f) * sin(3.14159 * vUv.y) * pow(1.0 - u, 0.7) * smoothstep(0.0, 0.03, u);
   vec3 V = normalize(vWP - cameraPosition);
   vec3 n = normalize(vN);
   float lit = 0.5 + 0.5 * abs(dot(uSunDir, n));
@@ -106,7 +106,7 @@ void main() {
   col += uFogSun * pow(max(dot(V, uSunDir), 0.0), 6.0) * 0.5;
   col += uAlpen * uAlpK * 0.5;
   col = evHaze(col, vWP);
-  gl_FragColor = vec4(col, clamp(a * 0.85, 0.0, 1.0) * uVis);
+  gl_FragColor = vec4(col, clamp(a * 1.1, 0.0, 0.9) * uVis);
 }`;
 
 function plumeExtra(preset: string): CityExtra {
