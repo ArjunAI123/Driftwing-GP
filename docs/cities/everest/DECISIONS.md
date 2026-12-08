@@ -54,7 +54,46 @@ another package or the integrator.
 
 ## P5b
 
-(No decisions recorded yet.)
+- **Spots are pure and route-independent.** `kits/ice.ts` and `kits/furniture.ts` compute every spot from the route
+  plan (`PLAN`), the land and `places.ts`, never from a built `Track`, so the zones draw the same glacier and
+  furniture whichever route is raced. Zone-drawn kinds are check-only and must survive the placer on **both** routes:
+  the P5b test block proves it on the built tracks (the placer silently drops a fixed prop under 4.5 m, so
+  check:world alone would not catch a zone piece on the road). `clearOfRoads` measures conservatively on the plan
+  (edge 12.6 m everywhere, 1 m slack). `lampPosts(track)` is the only per-route function.
+- **Kicker dress at ±14 m is not placeable as written.** With the corridor's edge at 9.9 m (Serac) and 10.3 m (Snout)
+  and the placer's 4.5 m, a pole at 14 m from the centre is dropped. The poles stand at the edge + 4.6 m + the pole:
+  Serac Kicker 15.0 m left and **20.0 m right** (the circuit's Snout Hairpin opens there, 3 m right of the sprint and
+  1 m wider, so the right side must clear both roads), Snout Kicker ±16.2 m (`KICKER_LAT`). Frames come from `RAMPS`'
+  lips and headings. The Serac Kicker's timber lip board is the contract's `earth` kicker's (engine-drawn). The Snout
+  group's 20 m crowd rail is a crowd stand: left to P5a with the other stands.
+- **The snout follows the terrain's step**, which the land has only from x ≈ −150 to 40 (22 m in the middle): the
+  cliff's height is the step + 2 m buried, fading where the step is under 3 m and over the last 30 m before x 140. Its
+  check props are 24 m segments (`snout-cliff`, radius 14). The portal stands at the column nearest x −55.
+- **The balcony's LM point lies inside the Sky Ledge's rock wall** (the ground is 37 m above the road there). The check
+  footprint stays at LM with radius 3 (5.1 m from the corridor, as LANDMARKS); the drawn 6 × 3.5 m deck has its road-side
+  edge on the footprint's nearest point, so it hangs out of the cliff, its back half on a rock lip; steps of ice go down
+  past its west end. Deck at road + 6 m from `sprintY`.
+- **Rift Bridge:** towers 2.2 m behind the rims found on the land (ground above 250 m) at x 217; span and sag (1/14)
+  follow. Flag-line poles 2 m behind the rims at x 205 and 230 (the north rim at x 230 is near z −3010, not −3005).
+- **Finish floods** on two 9.5 m steel poles beside the gantry (CITY.md 8.6 wins over LANDMARKS' "on its posts"), 3 m
+  past the line at the edge + 4.6 m, four lamp faces glowing `#fff1d6` × `lights`, turned toward the cars coming in.
+- **Tarn cairns** at (−217, −814), (−193, −814.5), (−205, −826): the dry shore (the water reaches z −830 there), each
+  with a 6 m pole and three strings between the poles (about 100 flags).
+- **Cairns** (the Stairs' 12 and the tarn's 3) are the engine's `cairn` props, drawn by `buildFurnitureProps`.
+  `furnitureExtras` also defines the core's instanced `cairn` kind (same kit) for any package that adds cairns through
+  `addInstances`; P5b adds none there, so nothing is drawn twice.
+- **`buildFurnitureProps` batches by place:** one `InstancedMesh` per kind *and per 300 m batch*, not one per kind. A
+  single mesh spanning the start, base camp and the col is never frustum-culled and always sits in the shadow pass;
+  batches cost 1 draw where they are seen and none elsewhere.
+- **Pinnacles and icefall seracs use the core's instanced kits** (`defineInstanced('pinnacle' | 'serac')`), capped by
+  preset (`PINNACLE_CAP`, `SERAC_CAP`); the spot lists are ordered so any prefix spreads over the field.
+- **Ladders and the Rift Bridge's deck are cloth** (atlas F cells 6 and 7): two small meshes of their own (`aCell` per
+  vertex, `aPhase` 0), the glacier's ladders hidden past 400 m, the deck past 600 m.
+- **Lamp posts** skip a spot whose centre is within 4 m of another fixed prop's footprint, using every group's
+  `*Fixed`. Today 52 on the sprint and 16 on the circuit (68). P4's and P5a's props may remove a few (the colonnade at
+  the start, the camp rails); the test holds 55–75 and will say so.
+- **Asks:** P1: `art.ts` must call `buildAll(track, ctx)` after the extras, or no zone, flag or instanced kit shows
+  (P5b previewed with a local, uncommitted call).
 
 ## P6
 

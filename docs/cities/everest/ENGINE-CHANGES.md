@@ -40,7 +40,7 @@ for every other city (BUILD-BRIEF section 3; CITY.md 2.3).
 
 ## P5b
 
-(No engine changes yet.)
+None: the glacier and the furniture use only the built API and P4's look core.
 
 ## P6
 
