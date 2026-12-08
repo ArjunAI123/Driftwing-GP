@@ -11,7 +11,7 @@ import {
   APPARATO, AQUEDUCT_ARCH, FABRICIO_UNDERPASS, FLIGHTS, LANDMARKS_AT, TUNNEL, VEXILLA_S, VEXILLUM,
   type ArchAt, type Footprint, type Landmark, inside, landmarkAt, outline,
 } from './places';
-import { inVittorianoCut } from './terrain';
+import { BASINS, HILLS, ellR, inVittorianoCut } from './terrain';
 import { biomeAt } from './land';
 
 /** Clearance kept beyond the engine's 4 m (placeProps drops anything under 4.5). */
@@ -188,6 +188,7 @@ export function palazzi(t: Track): FixedProp[] {
         const o = edge + r + extra;
         const x = t.x[i] + t.rx[i] * o * side, z = t.z[i] + t.rz[i] * o * side;
         if (biomeAt(x, z) !== 'quarter') continue;
+        if (openGround(x, z)) continue;
         if (inVittorianoCut(x, z, r + 6)) continue;
         if (landmarkAt(x, z, r + 6)) continue;
         if (!legal(t, x, z, r, PALAZZO.height)) continue;
@@ -208,6 +209,15 @@ export function palazzi(t: Track): FixedProp[] {
     }
   }
   return out;
+}
+
+/** Ground kept free of palazzi so the ancient city reads: the hills' slopes, the Circus's banks and
+ *  San Gregorio between the Palatine and the Celian (pines and ruins there, not blocks). */
+function openGround(x: number, z: number) {
+  for (const h of HILLS) if (ellR(x, z, h.x, h.z, h.rx, h.rz, h.rot) < 1.0) return true;
+  const c = BASINS[0];
+  if (ellR(x, z, c.x, c.z, c.rx, c.rz, c.rot) < 1.5) return true;
+  return x > 380 && x < 520 && z > 540 && z < 860;
 }
 
 /** Plan distance to the nearest ramp or gate flight segment (the world-space FLIGHTS). */

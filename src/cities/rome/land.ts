@@ -140,7 +140,7 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
   // marble chips strewn in the fora
   if (biome === 'fora' && hash2(Math.floor(x / 1.3), Math.floor(z / 1.3)) > 0.96) mixInto(o, CHIPS, 0.8);
   // tuff on steep faces
-  const rock = smoothstep(1 - ny, 0.25, 0.5);
+  const rock = smoothstep(0.25, 0.5, 1 - ny);
   if (rock > 0) {
     mixInto(o, st.rock, rock * 0.9);
     o.rock = rock;
