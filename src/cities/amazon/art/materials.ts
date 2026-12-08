@@ -67,7 +67,9 @@ ${lookup(8, 1024)}`)
   solid.customProgramCacheKey = () => 'amz-solid';
 
   // the scenery material's leaf light (world/scenery.ts, copied: importing it would loop through every
-  // city's art), with the sway law changed for world-space merges: a fixed reach, phased per vertex
+  // city's art), with the sway law changed for world-space merges: a fixed reach, phased per vertex.
+  // A negative sway is rigid and less back-lit by the low sun (-0.5: not at all; the Mother Tree's far
+  // crown, so it reads as a dark silhouette in the sunset rather than a glare-washed blur)
   const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
   leaf.name = 'amz-leaf';
   leaf.onBeforeCompile = (sh) => {
@@ -98,7 +100,7 @@ ${lookup(4, 512)}`)
     float back = pow(max(dot(dwV, dwSunView.xyz), 0.0), 3.0);
     vec3 sunV = normalize((viewMatrix * vec4(dwSunView.xyz, 0.0)).xyz);
     float shaded = 1.0 - max(dot(normal, sunV), 0.0);
-    totalEmissiveRadiance += diffuseColor.rgb * dwSunGlow * back * (0.4 + 0.6 * shaded) * 4.0 * min(vSway + 0.5, 1.0);
+    totalEmissiveRadiance += diffuseColor.rgb * dwSunGlow * back * (0.4 + 0.6 * shaded) * 4.0 * clamp(vSway + 0.5, 0.0, 1.0);
   }
   #endif`);
   };

@@ -86,41 +86,53 @@ export function shellGeometry(grid: number): THREE.BufferGeometry {
 }
 
 let atlas: HTMLCanvasElement | null = null;
-/** The crown atlas: a 512 px tile of crowns seen from above (70 discs, dark gaps, sunlit tops, two or
- *  three flowering crowns), wrapping at its edges. */
+/** Crown greens (inner, rim): old dark terra firme, olive, blue-green, a young yellow-green. */
+const GREENS: [string, string][] = [
+  ['#4a7531', '#1e3a19'], ['#3f6a2c', '#1a3216'], ['#557d36', '#23401c'], ['#3d6844', '#18321c'],
+  ['#62843a', '#2a441c'], ['#35582a', '#142812'], ['#4d6f30', '#203517'],
+];
+/** The crown atlas: a 512 px tile of crowns seen from above, wrapping at its edges. Many small
+ *  crowns (about 1-3 m across on a 60 m tile), each a cluster of leafy clumps in one of seven greens
+ *  with its own sunlit side, over dark gaps; one small flowering crown, muted. Big flat discs read as
+ *  polka dots on the near skirt (M3). */
 function crownAtlas(): HTMLCanvasElement {
   if (atlas) return atlas;
   const S = 512;
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const g = cv.getContext('2d')!;
-  g.fillStyle = '#16260f';
+  g.fillStyle = '#0e1a0b';
   g.fillRect(0, 0, S, S);
   const rng = mulberry32(5150);
-  const crowns: [number, number, number, string, string][] = [];
-  for (let k = 0; k < 70; k++) crowns.push([rng() * S, rng() * S, 34 + rng() * 30, '#4f7a34', '#24421f']);
-  const flowers = 2 + Math.floor(rng() * 2);
-  for (let k = 0; k < flowers; k++) crowns[k * 23 + 5] = [crowns[k * 23 + 5][0], crowns[k * 23 + 5][1], 30, k % 2 ? '#c0508a' : '#f2c12e', k % 2 ? '#7a3a5a' : '#9a7a24'];
+  const crowns: [number, number, number, number][] = [];
+  for (let k = 0; k < 300; k++) crowns.push([rng() * S, rng() * S, 9 + rng() * rng() * 22, Math.floor(rng() * GREENS.length)]);
   // big crowns first, so the small ones sit on top
   crowns.sort((a, b) => b[2] - a[2]);
-  for (const [cx, cy, r, inner, rim] of crowns) {
+  const blob = (x: number, y: number, r: number, inner: string, rim: string) => {
     for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
-      const x = cx + ox, y = cy + oy;
-      if (x + r < 0 || x - r > S || y + r < 0 || y - r > S) continue;
-      const grad = g.createRadialGradient(x, y, r * 0.1, x, y, r);
+      const px = x + ox, py = y + oy;
+      if (px + r < 0 || px - r > S || py + r < 0 || py - r > S) continue;
+      const grad = g.createRadialGradient(px - r * 0.25, py - r * 0.3, r * 0.1, px, py, r);
       grad.addColorStop(0, inner);
       grad.addColorStop(1, rim);
       g.fillStyle = grad;
       g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-      // the sunlit side of the crown
-      g.fillStyle = 'rgba(106, 143, 58, 0.45)';
-      g.beginPath();
-      g.ellipse(x - r * 0.18, y - r * 0.22, r * 0.55, r * 0.4, -0.5, 0, Math.PI * 2);
+      g.arc(px, py, r, 0, Math.PI * 2);
       g.fill();
     }
-  }
+  };
+  crowns.forEach(([cx, cy, r, gi], n) => {
+    let [inner, rim] = GREENS[gi];
+    // one small flowering crown (a muted ipê yellow) on the whole tile
+    if (n === 200) { inner = '#a89a3a'; rim = '#4f4a1c'; r = Math.min(r, 12); }
+    // a shadowed base, then four to six leafy clumps over it
+    blob(cx, cy, r, rim, '#0e1a0b');
+    const clumps = 4 + Math.floor(rng() * 3);
+    for (let c = 0; c < clumps; c++) {
+      const a = rng() * Math.PI * 2, d = r * (0.2 + rng() * 0.4), cr = r * (0.38 + rng() * 0.22);
+      blob(cx + Math.cos(a) * d, cy + Math.sin(a) * d, cr, inner, rim);
+    }
+  });
   atlas = cv;
   return cv;
 }

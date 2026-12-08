@@ -676,9 +676,17 @@ describe('P3 ruins, falls and flight dress', async () => {
       const bowls = partById('fire-bowls');
       within(kitOf(bowls, 0, 'amazon-canopy').tris() / 32, 160);
       within(kitOf(bowls, 1, 'amazon-canopy').tris() / 32, 96);
-      // the root fins, about 70 each
+      // Buttress Alley's giants (M3): every root fin about 113 (35 on LOD 1), and each trunk with its back
+      // buttresses, limbs and crown about 476 (155, 40); in all at most 13 k on LOD 0 and 4.5 k on LOD 1
       const fins = ROOT_FINS.filter((f) => !f.flange).length;
-      within(kitOf(partById('root-fins'), 0, 'amazon-canopy').tris() / fins, 70);
+      const trunks = ruinsM.alleyGiants().filter((g) => g.trunk).length;
+      expect(trunks >= 12 && trunks <= 22, `${trunks} trunks`).toBe(true);
+      const giantTris = (L: 0 | 1 | 2) => kitOf(partById('root-fins'), L, 'amazon-canopy').tris();
+      within(giantTris(0), fins * 113 + trunks * 476);
+      within(giantTris(1), fins * 35 + trunks * 155);
+      within(giantTris(2), trunks * 40);
+      expect(giantTris(0)).toBeLessThanOrEqual(13000);
+      expect(giantTris(1)).toBeLessThanOrEqual(4500);
       // the falls' frame: five lip boulders (the +21 one dropped) 400, the log 60, ledges 200, fern cards
       // 120 (single-sided), pool boulders 640
       within(kitOf(partById('falls-frame'), 0, 'amazon-canopy').tris(), 400 + 60 + 200 + 120 + 640);
@@ -704,8 +712,9 @@ describe('P3 ruins, falls and flight dress', async () => {
             }
           }
         }
-        // about 12 k planned; the parts' own counts add to more (DECISIONS.md, P3)
-        expect(total, id).toBeLessThan(18000);
+        // about 12 k planned; the parts' own counts add to more (DECISIONS.md, P3), and M3's alley
+        // giants add about 9.7 k (DECISIONS.md, M3 roots and giants)
+        expect(total, id).toBeLessThan(28000);
         expect(t.def.id).toBe(id);
       }
     });
@@ -760,8 +769,8 @@ describe('P3 ruins, falls and flight dress', async () => {
     });
 
     it('the root fins keep 4 m beyond the corridor of both routes', () => {
-      const k = kitOf(partById('root-fins'), 0, 'amazon-canopy');
-      for (const t of Object.values(p3Tracks)) for (const [x, , z] of verts(k)) {
+      // every LOD, the giants' trunks and crowns too (M3)
+      for (const L of [0, 1, 2] as const) for (const t of Object.values(p3Tracks)) for (const [x, , z] of verts(kitOf(partById('root-fins'), L, 'amazon-canopy'))) {
         const i = t.nearestGlobal(x, z);
         const pr = t.project(x, z, i);
         expect(Math.abs(pr.lat) - (t.halfW[pr.a] + t.shoulder)).toBeGreaterThanOrEqual(4);

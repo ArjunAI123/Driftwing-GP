@@ -23,6 +23,10 @@ const kapokBark: ColFn = (x, y, z, _nx, ny) => {
   return hash(Math.round(x * 0.4), Math.round(y * 0.25), Math.round(z * 0.4)) > 0.82 ? LICHEN : y < 14 ? BARK_DARK : BARK_KAPOK;
 };
 const leafCol = (cy: number, top: number): ColFn => (_x, y, _z, _nx, ny) => (ny < -0.35 ? LEAF_UNDER : y > cy + top * 0.35 && ny > 0.3 ? LEAF_TOP : LEAF);
+/** The Mother Tree's crown: deeper greens than the plain kapok's, so its umbrella reads as a dark
+ *  silhouette from the grid and against the low sun (M3). */
+const MOTHER_TOP = '#557f2e', MOTHER_LEAF = '#3a6224', MOTHER_UNDER = '#1c3316';
+const motherLeaf = (cy: number, top: number): ColFn => (_x, y, _z, _nx, ny) => (ny < -0.35 ? MOTHER_UNDER : y > cy + top * 0.35 && ny > 0.3 ? MOTHER_TOP : MOTHER_LEAF);
 const figBark: ColFn = (x, y, z, _nx, ny) => (ny > 0.6 ? MOSS : y < 2.5 ? '#6a5f4a' : hash(Math.round(x), Math.round(y * 0.5), Math.round(z)) > 0.85 ? '#7a7a62' : '#8c826c');
 const figLeaf: ColFn = (_x, _y, _z, _nx, ny) => (ny < -0.35 ? FIG_UNDER : ny > 0.5 ? FIG_TOP : FIG_DARK);
 
@@ -83,7 +87,8 @@ export function motherTree(k: Kit, lod: Lod, crownLod: Lod = lod, seed = 11) {
   // the crown: flat-bottomed cumulus pads at the tips; fewer, bigger pads further off. Pads are
   // pulled in so the crown's edge stays inside r 44 (CITY.md 7.1).
   const crownMin = 64, crownTop = 100, reach = MOTHER.crown.maxR - 1;
-  const leaf = (cy: number, ry: number) => ({ mat: 'leaf' as const, cell: CELL.leafFill, tint: leafCol(cy, ry), sway: 0.25 });
+  // the far crowns (LOD 1 and 2) are rigid and little back-lit by the sun behind them (materials.ts)
+  const leaf = (cy: number, ry: number) => ({ mat: 'leaf' as const, cell: CELL.leafFill, tint: motherLeaf(cy, ry), sway: crownLod === 0 ? 0.25 : -0.3 });
   if (crownLod === 2) {
     k.blob(leaf(84, 13), 2, [38, 13, 37], [0, 84, 0], 0.22, 0.3);
   } else {
@@ -91,7 +96,8 @@ export function motherTree(k: Kit, lod: Lod, crownLod: Lod = lod, seed = 11) {
     for (const t of pads) {
       const d = Math.hypot(t.x, t.z);
       let rx = (crownLod === 0 ? 10.5 : 14) + R() * 3;
-      const ry = 3.6 + (1 - d / 40) * 2.4 + R() * 0.8;
+      // the far crown's pads are a third deeper, for a bolder silhouette at a kilometre
+      const ry = (3.6 + (1 - d / 40) * 2.4 + R() * 0.8) * (crownLod === 0 ? 1 : 1.35);
       const sz = 0.85 + R() * 0.3;
       // the pad's outer edge, lumps included (1.17 x), inside the reach
       const lumpy = 1.17 * Math.max(1, sz);
@@ -104,7 +110,7 @@ export function motherTree(k: Kit, lod: Lod, crownLod: Lod = lod, seed = 11) {
       const cy = Math.max(crownMin + ry * 0.4, t.y + 2.2);
       const y = Math.min(cy, crownTop - ry);
       k.blob(leaf(cy, ry), crownLod === 0 ? 2 : 1, [rx, ry, rx * sz], [cx, y, cz], 0.34, 0.4);
-      if (crownLod === 0) k.cards({ tint: LEAF, cell: CELL.leafKapok, sway: 0.5 }, [cx, y, cz], [rx, ry, rx], 7, 7.5, R);
+      if (crownLod === 0) k.cards({ tint: MOTHER_LEAF, cell: CELL.leafKapok, sway: 0.5 }, [cx, y, cz], [rx, ry, rx], 7, 7.5, R);
     }
     // inner fill so the dome has no holes from below
     k.blob(leaf(82, 7), crownLod === 0 ? 2 : 1, [26, 7, 26], [0, 82, 0], 0.25, 0.5);
