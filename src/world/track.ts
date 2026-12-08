@@ -72,6 +72,9 @@ export interface RouteDef {
   runoff?: RunoffDef;
   /** how the run-off's far end is closed (default: by the theme, else trestles and blocks) */
   closure?: { style: 'trestle' | 'gate'; extras: ('blocks' | 'logs' | 'heap')[] };
+  /** bridge stretches (metres along the road) whose supports the city draws itself: the road mesh
+   *  puts no box pillars under them. `dress` names the city's dressing; the engine ignores it. */
+  dressedSpans?: { from: number; to: number; dress: string }[];
 }
 
 /**
