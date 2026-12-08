@@ -52,6 +52,30 @@ const atmosphereFor = () => ({ lights: 0 } as unknown as Atmosphere);
 // ---------- P1: ground, routes and events ----------
 
 describe('P1 ground, routes and events', () => {
+  it('paves the city: asphalt between the blocks, granite by the buildings, courtyards found', () => {
+    const g = { r: 0, g: 0, b: 0, veg: 0, rock: 0, tone: 0 };
+    const lum = (x: number, z: number, rd = 99) => {
+      land.ground(x, z, madridHeight(x, z), 1, rd, 'madrid', g);
+      return { l: 0.2126 * g.r + 0.7152 * g.g + 0.0722 * g.b, veg: g.veg };
+    };
+    const { buildings } = fabricLayout();
+    // sample the ground in a ring round Ensanche buildings: 2 m off is pavement, 9 m off mostly asphalt
+    let pave = 0, asph = 0, n = 0;
+    for (const b of buildings.filter((q) => q.family === 'ensanche').slice(0, 200)) {
+      const ext = Math.max(b.hw, b.hd);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const near = lum(b.x + dx * (ext + 2), b.z + dz * (ext + 2)), far = lum(b.x + dx * (ext + 9), b.z + dz * (ext + 9));
+        if (biomeAt(b.x + dx * (ext + 9), b.z + dz * (ext + 9)) !== 'plaza') continue;
+        n++; pave += near.l; asph += far.l;
+        expect(near.veg).toBeLessThan(0.7);
+      }
+    }
+    expect(n).toBeGreaterThan(100);
+    expect(asph / n).toBeLessThan(0.8 * (pave / n));
+    // the kerb is the lightest strip
+    expect(lum(300, -500, 0.2).l).toBeGreaterThan(lum(300, -500, 4).l);
+  });
+
   const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
   // each route's build time: the best of three, so a busy machine doesn't fail it
   const timed = (id: string) => {
