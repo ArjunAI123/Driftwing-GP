@@ -23,27 +23,31 @@ const UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const INWARD = (c: THREE.Vector3) => V(CX - c.x, 0, CZ - c.z);
 const OUTWARD = (c: THREE.Vector3) => V(c.x - CX, 0, c.z - CZ);
 
-// ---- paints (CITY.md 3.1 palette) ----
-const COPPER: Paint = { cls: MAT.COPPER, cell: CELL_A.COPPER, tint: '#e0a070' };
-const COPPER_LIT: Paint = { cls: MAT.COPPER, cell: CELL_A.COPPER, tint: '#f4b484', seed: 40 };
-const BRONZE: Paint = { cls: MAT.BRONZE, cell: CELL_A.PATINA, tint: '#c9a080' };
-const BRONZE_DARK: Paint = { cls: MAT.BRONZE, cell: CELL_A.PATINA, tint: '#9a7458', ao: 0 };
-const SKIN: Paint = { cls: MAT.COPPER, cell: CELL_A.COPPER_FIN_SKIN, tint: '#f0c0a0', tile: [19.2, 60] };
-const BRICK: Paint = { cls: MAT.BRICK, cell: CELL_A.BRICK, tint: '#e09a80' };
-const GLASS: Paint = { cls: MAT.GLASS_BRONZE, cell: CELL_A.GLASS_ROOF, tint: '#d0a888', tile: [4.8, 4.6], ao: 0 };
-// the concourse's back wall seen from the stands: warm board-marked concrete
-const GLASS_IN: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#b09a84', ao: 0 };
-const CONCRETE: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#d8cbb6' };
-const SLOT: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#6a625a', ao: 0 };
-const UNDERSIDE: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#b8a48c', ao: 0 };
-const PAVING: Paint = { cls: MAT.PAVING, cell: CELL_A.PAVING_RADIAL, tint: '#e8dcc6', ao: 0 };
-// the seats are stone-class so the floods' night glow lifts the bowl (flat stone glows 0.22 x lights)
-const SEATS: Paint = { cls: MAT.STONE, cell: CELL_A.SEATS, tile: [5, 5], ao: 0 };
-const SEATS_MID: Paint = { ...SEATS, tint: '#ecdccc' };
-const SEATS_UP: Paint = { ...SEATS, tint: '#dccabc' };
-const ZINC: Paint = { cls: MAT.ZINC, cell: CELL_A.ZINC_SEAM, tint: '#f0f2f4' };
-const SOFFIT: Paint = { cls: MAT.BRONZE, cell: CELL_A.COFFERS, tint: '#a8805c', tile: [4.4, 4.4], ao: 0 };
-const ALBERO: Paint = { cls: MAT.STONE, cell: CELL_A.ALBERO, tint: '#f0d0a0', ao: 0, tile: [6, 6] };
+// ---- paints: a modern bowl of brushed steel, glass, a pale membrane and LED (no stone, ochre or
+// terracotta on the stadium itself, so it never reads as an arena of arcades); copper only as a thin accent ----
+const STEEL: Paint = { cls: MAT.ZINC, cell: CELL_A.FLAT_SPECKLE, tint: '#e4e8ec', tile: [2, 6] };
+const COPPER_ACCENT: Paint = { cls: MAT.COPPER, cell: CELL_A.COPPER, tint: '#e0a070' };
+const STEEL_TUBE: Paint = { cls: MAT.ZINC, cell: CELL_A.FLAT_SPECKLE, tint: '#f2f4f6', seed: 40 };
+const GRAPHITE: Paint = { cls: MAT.IRON, cell: CELL_A.FLAT_SPECKLE, tint: '#5a6068', ao: 0 };
+const SKIN: Paint = { cls: MAT.ZINC, cell: CELL_A.ZINC_SEAM, tint: '#f4f6f8', tile: [19.2, 60] };
+const BASE: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#eeebe4' };
+const GLASS: Paint = { cls: MAT.GLASS_BRONZE, cell: CELL_A.GLASS_ROOF, tint: '#b4c4cc', tile: [4.8, 4.6], ao: 0 };
+// the concourse's back wall seen from the stands: pale board-marked concrete
+const GLASS_IN: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#d2d0ca', ao: 0 };
+const CONCRETE: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#dcdad4' };
+const SLOT: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#5e5e60', ao: 0 };
+const UNDERSIDE: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#d8d6d0', ao: 0 };
+const PAVING: Paint = { cls: MAT.PAVING, cell: CELL_A.PAVING_RADIAL, tint: '#d6d8d8', ao: 0 };
+// one-colour slate-teal seats; stone-class so the floods' night glow lifts the bowl (flat stone glows 0.22 x lights)
+const SEATS: Paint = { cls: MAT.STONE, cell: CELL_A.FLAT_SPECKLE, tint: '#3e5a66', tile: [2, 2], ao: 0 };
+const SEATS_MID: Paint = { ...SEATS, tint: '#46646f' };
+const SEATS_UP: Paint = { ...SEATS, tint: '#4e6c78' };
+/** the roofs: an off-white membrane over white steel ribs */
+const MEMBRANE: Paint = { cls: MAT.STUCCO, cell: CELL_A.FLAT_SPECKLE, tint: '#f4f1ea', tile: [6, 6], ao: 0 };
+const MEMBRANE_UNDER: Paint = { cls: MAT.STUCCO, cell: CELL_A.FLAT_SPECKLE, tint: '#e6e2da', tile: [6, 6], ao: 0 };
+const RIB: Paint = { cls: MAT.ZINC, cell: CELL_A.FLAT_SPECKLE, tint: '#f6f6f4', ao: 0 };
+const SOFFIT: Paint = { cls: MAT.ZINC, cell: CELL_A.ZINC_SEAM, tint: '#c8ccd0', tile: [4.4, 4.4], ao: 0 };
+const SURROUND: Paint = { cls: MAT.STONE, cell: CELL_A.FLAT_SPECKLE, tint: '#3c6e34', ao: 0, tile: [3, 3] };
 const GRASS_A: Paint = { cls: MAT.STONE, cell: CELL_A.FLAT_SPECKLE, tint: '#4a8a3a', ao: 0, tile: [3, 3] };
 const GRASS_B: Paint = { cls: MAT.STONE, cell: CELL_A.FLAT_SPECKLE, tint: '#5c9c46', ao: 0, tile: [3, 3] };
 const CREAM: Paint = { cls: MAT.STONE, cell: CELL_A.FLAT, tint: '#f4f1ea', ao: 0 };
@@ -118,7 +122,7 @@ function facade(lod: Lod, kit: Kit, phis: number[]) {
         rows.push([[1.2, 0.2], [1.2, -0.2], [-1.2, -0.2], [-1.2, 0.2], [1.2, 0.2]].map(([a, b]) => V(e.x + dx * a + px * b, y, e.z + dz * a + pz * b)));
       }
       const mid = ellIn(phi, belly(0.5));
-      grid(kit, rows, f % 7 === 3 ? BRONZE : { ...COPPER, seed: Math.floor(hash(f, 3) * 255) }, (c) => V(c.x - mid.x, 0, c.z - mid.z));
+      grid(kit, rows, f % 7 === 3 ? COPPER_ACCENT : { ...STEEL, seed: Math.floor(hash(f, 3) * 255) }, (c) => V(c.x - mid.x, 0, c.z - mid.z));
     }
   } else {
     // a ribbed skin following the belly (the texture carries the fins)
@@ -141,8 +145,8 @@ function facade(lod: Lod, kit: Kit, phis: number[]) {
 function shell(lod: Lod, kit: Kit, phis: number[]) {
   let outer: THREE.Vector3[] = [], top: THREE.Vector3[] = [], inner: THREE.Vector3[] = [];
   const flush = () => {
-    grid(kit, [outer, top], BRICK, OUTWARD);
-    grid(kit, [top, inner], BRICK, UP);
+    grid(kit, [outer, top], BASE, OUTWARD);
+    grid(kit, [top, inner], BASE, UP);
     outer = []; top = []; inner = [];
   };
   const wallB: THREE.Vector3[] = [], wallT: THREE.Vector3[] = [];
@@ -180,7 +184,7 @@ function shell(lod: Lod, kit: Kit, phis: number[]) {
     for (const s of [-1, 1]) {
       const x = p.x + s * p.half, zf = zAt(x, -0.25), zi = zAt(x, -p.soffit), py = plazaAt(x, zf);
       const top = py + p.clear - CORNER;
-      fan(kit, [V(x, py, zf), V(x, py, zi), V(x, top, zi), V(x, top, zf)], BRONZE_DARK, V(-s, 0, 0));
+      fan(kit, [V(x, py, zf), V(x, py, zi), V(x, top, zi), V(x, top, zf)], GRAPHITE, V(-s, 0, 0));
       const xo = x + s * 0.7, zo = zAt(x, -0.1);
       fan(kit, [V(x, py + 0.1, zo), V(xo, py + 0.1, zo), V(xo, top + 0.8, zo), V(x, top + 0.8, zo)], { ...OUTLINE, tile: [0.8, 3] }, V(0, 0, end));
     }
@@ -202,7 +206,7 @@ function rim(lod: Lod, kit: Kit) {
       const eo = ell(phi, belly(1) + 0.5);
       o1.push(V(eo.x, py + H - 1.3, eo.z)); o2.push(V(eo.x, py + H - 0.6, eo.z));
     }
-    kit.tube(pts, 0.9, lod === 0 ? 96 : 40, lod === 0 ? 6 : 4, COPPER_LIT);
+    kit.tube(pts, 0.9, lod === 0 ? 96 : 40, lod === 0 ? 6 : 4, STEEL_TUBE);
     grid(kit, [l1, l2], LED, INWARD);
     grid(kit, [o1, o2], { ...LED, power: 2.4 }, OUTWARD);
   }
@@ -299,9 +303,9 @@ function roofs(lod: Lod, kit: Kit) {
       led.push(P(th, rin - 0.05, py + H - 4.4)); fl1.push(P(th, rin - 0.05, py + H - 5.0)); fl2.push(P(th, rin - 0.05, py + H - 5.9));
     }
     if (outer.length < 3) continue;
-    grid(kit, [outer, inner], ZINC, UP);
-    grid(kit, [innerLow, under], UNDERSIDE, DOWN);
-    grid(kit, [inner, innerLow], { ...BRONZE, tint: '#a07858' }, INWARD);
+    grid(kit, [outer, inner], MEMBRANE, UP);
+    grid(kit, [innerLow, under], MEMBRANE_UNDER, DOWN);
+    grid(kit, [inner, innerLow], GRAPHITE, INWARD);
     grid(kit, [fl1, led], { ...LED, power: 2.2 }, INWARD);
     grid(kit, [fl2, fl1], FLOOD, INWARD);
     if (lod === 0) {
@@ -310,9 +314,29 @@ function roofs(lod: Lod, kit: Kit) {
       for (let i = 0; i < outer.length; i += 2) {
         const a = outer[i], b = inner[i], mid = a.clone().add(b).multiplyScalar(0.5);
         m.lookAt(a, b, UP).setPosition(mid.x, mid.y + 0.15, mid.z);
-        kit.box(0.7, 1.3, a.distanceTo(b), { ...BRONZE, tint: '#a07858' }, m);
+        kit.box(0.7, 1.3, a.distanceTo(b), RIB, m);
       }
     }
+  }
+}
+
+/** four floodlight masts rising from the roofs' ends, leaning in over the pitch, each with a lamp bank */
+function masts(lod: Lod, kit: Kit) {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = V(1, 1, 1);
+  for (const th of [0.92, Math.PI - 0.92, Math.PI + 0.92, Math.PI * 2 - 0.92]) {
+    const rf = rFace(th), d = dirOf(th), xf = CX + d.x * rf, zf = CZ + d.z * rf;
+    const py = plazaAt(xf, zf), H = rimH(xf - CX);
+    const base = P(th, rf - 3, py + H - 1), top = P(th, rf - 8, py + H + 20);
+    const dir = top.clone().sub(base), len = dir.length();
+    q.setFromUnitVectors(UP, dir.normalize());
+    m.compose(base, q, one);
+    kit.cylinder(0.45, 0.8, len, lod === 0 ? 10 : 5, STEEL_TUBE, m);
+    // the lamp bank: a graphite frame and its glowing face turned down to the centre spot
+    const aim = V(CX - top.x, PITCH_Y - top.y, CZ - top.z).normalize();
+    q.setFromUnitVectors(V(0, 0, 1), aim);
+    m.compose(top, q, one);
+    kit.box(8, 4, 0.8, GRAPHITE, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -2, -0.5)));
+    kit.quad(7.4, 3.4, { ...FLOOD, cell: CELL_C.FLOOD, tile: [1.85, 1.7] }, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -1.7, 0.05)));
   }
 }
 
@@ -323,7 +347,7 @@ function pitch(lod: Lod, kit: Kit) {
   const flat = (x: number, z: number, w: number, d: number, yy: number, p: Paint) =>
     kit.quad(w, d, p, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(CX + x, yy, CZ + z + d / 2));
   const [aw, ad] = CALDERA.albero, [gw, gd] = CALDERA.grass;
-  flat(0, 0, aw, ad, y - 0.04, ALBERO);
+  flat(0, 0, aw, ad, y - 0.04, SURROUND);
   const n = 10, sd = gd / n;
   for (let s = 0; s < n; s++) flat(0, -gd / 2 + sd * (s + 0.5), gw, sd, y, s % 2 ? GRASS_A : GRASS_B);
   // GP-cream lines: touchlines, goal lines, halfway, centre circle, both boxes
@@ -390,7 +414,8 @@ function crowd(kit: Kit) {
           if (tifo.covers(x, z)) continue;
         }
         const cell = STRIPS[Math.floor(hash(i, k + which * 40) * 3)];
-        kit.quad(w, h, { mat: 'crowd', cls: CROWD.FIGURES, cell, seed: Math.round((th / (Math.PI * 2)) * 255) & 255 }, [x, y, z, -th]);
+        // ten figures to 5.2 m of strip: about half a metre a person, whatever the card's width
+        kit.quad(w, h, { mat: 'crowd', cls: CROWD.FIGURES, cell, tile: [5.2, h], seed: Math.round((th / (Math.PI * 2)) * 255) & 255 }, [x, y, z, -th]);
       }
     }
   }
@@ -445,6 +470,7 @@ export function buildCaldera(lod: Lod, kit: Kit, log?: (part: string, tris: numb
   step('rim', () => rim(lod, kit));
   step('bowl', () => bowl(lod, kit));
   step('roofs', () => roofs(lod, kit));
+  step('masts', () => masts(lod, kit));
   step('pitch', () => pitch(lod, kit));
   if (lod === 0) step('crowd', () => crowd(kit));
 }
