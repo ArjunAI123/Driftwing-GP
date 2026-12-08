@@ -23,7 +23,7 @@ the sprint; it was dropped for the base's own `RouteDef.dressedSpans`, see P4.)
   `-look.yaw * w` (the rig's yaw grows to the left; `look.yaw` is + to the car's right). `w` comes from the new
   exported `gateLookWeight(gate, from, to, x, z)`: the car's progress `u` along start → target (a dot product over
   span², no allocation), a smoothstep in over the first 30 % of `from…to` and out over the last 30 %.
-- Used by the sprint's `wingGates[0]` (the Leap: `{ yaw: -0.45, from: 0.05, to: 0.6 }`, read from `PLANNED` in
+- Used by the sprint's `wingGates[0]` (the Leap: `{ yaw: -0.7, from: 0, to: 0.62 }`, tuned at M3 from `{ yaw: -0.45, from: 0.05, to: 0.6 }`, read from `PLANNED` in
   `routes.ts`). Japan's gates and Lily Lagoon have none. Tests in `tests/cities/amazon.test.ts` (P3's block) fly a fake
   car along the Leap: the offset is 0 before glide 0.05, −0.45 over 0.3–0.43 (full weight from 0.215 to 0.435), back
   to 0 after; with no look the camera is identical frame by frame; `follow()` holds no `new` or spread.

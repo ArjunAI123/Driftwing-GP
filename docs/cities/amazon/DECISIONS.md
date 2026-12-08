@@ -479,3 +479,49 @@ Amazon's share by the M2 review's per-object hook. Shots in `/home/user/shots-m3
   tree or gantry; not done.
 - The Turnstile Tree reads well at sprint s 870 (dead ahead over the road, root lattice clear); the Sentinel's dark
   dome shows over the Leap's landing in the glide view.
+
+
+## M3 falls
+
+**The falls' water** (`art/fallsWater.ts`; still 2 draws, the curtain about 1,100 triangles, was 1,116):
+- The curtain read as a beige slab of short smudges: the streak map repeated about six times down the drop (streaks
+  1–5 m long, 0.3–1 m wide). One repeat now spans about the whole drop and the map is squeezed 1.8–6× across, so
+  the streaks are long and thin, short at the lip (slow water) and stretched towards the foot. They scroll at 1.6×
+  the water's free-fall pace (`tf − 1.6·time`; at the water's own pace the far view read as still), plus slow
+  surges of thicker water and a third fine scale.
+- Colour: white-blue (`#d2e4ea` at the lip into foam 1.12× white), bright ropes and shaded gaps; the light is
+  70 % desaturated (was 55 %) and 1.3× (was 1.25×), so golden hour warms it without turning it to sandstone.
+  Opacity 0.34–0.94 over the ropes, so the rock behind shows only a little through the gaps.
+- The chutes spread 35 % as they fall (was 15 %), so they merge into one white foot; the back copy only stands behind
+  the three chutes (none behind the four threads), the same width as the front and a 0.75× veil, not a darker
+  1.1× strip (its dark rims were the vertical bands).
+- The lip is tea-amber glass combed into white as it tips over, not a flat beige band.
+- **The plunge pool**: a foam half disc (3 rings × 14, 84 triangles) in the curtain's own mesh (kind 3), 2–15 m from
+  the foot in front of the face at y 0.25, streaks scrolling outward and turning: solid at the curtain, lace at the rim.
+- Spray: the foot cloud is 0.42 (was 0.35).
+
+**The rainbow** read as a vertical stripe because it was drawn only inside the foot cloud's column. The spray draw
+gets one more quad (`SPRAY.bow`, kind 2): a near-clear mist sheet 120 m across over the gorge (26 m above the foot,
+white alpha 0.035) that carries the bow at weight 0.3, so it shows as an arc through the gorge; the column and veil
+keep a third of their old bow. The bow now fades harder in cloud and rain (`1 − 0.9 cloud`, `1 − 0.8 rain`), so the
+Cloudburst shows almost none. A billboard sheet cuts against the rock where it meets it (no soft particles: no depth
+target); at 0.035 that edge is only visible where the bow crosses it.
+
+**The Leap's camera**: `PLANNED['amazon-canopy'].look` is `{ yaw: -0.7, from: 0, to: 0.62 }` (was -0.45 / 0.05 / 0.6;
+P3's and P8's tests follow). A real glide (autopilot, Golden Canopy, 17.2 h, the car placed 60 m before the kicker at
+30 m/s with a full wing) at glide 0.1, 0.25 and 0.4: with the old look the falls were out of frame at 0.1 (only the
+lip's edge) and cut by the left edge at 0.4; now they turn in from the lip and stay in the left third through 0.4,
+with the bow over the gorge. At 0.1 the car is still low over the rim, which hides most of the drop: no look value
+fixes that.
+
+**The pink-striped plane** at the Leap's lip is the engine's wing-gate barrier (`roadMesh.ts`, the holographic
+barrier along the wall gap: red while the gate is closed, green when open). Left alone, as the lead asked.
+
+**Measured** (Medium, whole frame, before → after): `leap` 140 / 492,871 → 141 / 492,643 (the falls stay 2 draws; the
+extra draw is the base's frame-to-frame swing); camera in the gorge: golden 141 / 445,847 → 141 / 445,983, storm
+140 / 442,407 → 140 / 442,195, dusk 139 / 442,525 → 139 / 442,421. Glide 0.1 / 0.25 / 0.4: 146 / 133 / 132 draws →
+143 / 129 / 125. No page errors.
+Shots in `/home/user/shots-m3a/` (`before/`, `after/`; not in git).
+
+**Open:** the "falls foot" mist bank (`fx.ts`, P7) cuts against the gorge's bowl as a hard pale half circle when seen
+from inside the gorge (a flat billboard meeting the terrain); not seen from the road or the glide.

@@ -310,7 +310,7 @@ export const PLANNED = {
       { from: 3640, to: 3870, spacing: 25, side: -1, colour: '#ff9a48' }, // 10 beach torches
     ] as { from: number; to: number; spacing: number; side: 1 | -1 | 0; colour: string }[],
     /** the Leap's gate camera hint (E8; P3 moves it into wingGates[0]): yaw + to the right */
-    look: { yaw: -0.45, from: 0.05, to: 0.6 } as { yaw: number; from: number; to: number } | null,
+    look: { yaw: -0.7, from: 0, to: 0.62 } as { yaw: number; from: number; to: number } | null,
     title: { hour: 17.0, side: 1, lookUp: 0.08 } as { hour: number; side: 1 | -1; lookUp: number } | null,
   },
   'amazon-varzea': {
