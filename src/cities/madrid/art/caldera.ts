@@ -31,7 +31,8 @@ const STEEL_TUBE: Paint = { cls: MAT.ZINC, cell: CELL_A.FLAT_SPECKLE, tint: '#f2
 const GRAPHITE: Paint = { cls: MAT.IRON, cell: CELL_A.FLAT_SPECKLE, tint: '#5a6068', ao: 0 };
 const SKIN: Paint = { cls: MAT.ZINC, cell: CELL_A.ZINC_SEAM, tint: '#f4f6f8', tile: [19.2, 60] };
 const BASE: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#eeebe4' };
-const GLASS: Paint = { cls: MAT.GLASS_BRONZE, cell: CELL_A.GLASS_ROOF, tint: '#b4c4cc', tile: [4.8, 4.6], ao: 0 };
+// dark graphite glass: a bronze glass mirrored the sunset as red bands between the white fins (club colours)
+const GLASS: Paint = { cls: MAT.GLASS_OFFICE, cell: CELL_A.GLASS_ROOF, tint: '#4a525c', tile: [4.8, 4.6], ao: 0 };
 // the concourse's back wall seen from the stands: pale board-marked concrete
 const GLASS_IN: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#d2d0ca', ao: 0 };
 const CONCRETE: Paint = { cls: MAT.STONE, cell: CELL_A.CONCRETE_BOARD, tint: '#dcdad4' };

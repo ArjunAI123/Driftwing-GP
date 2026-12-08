@@ -330,7 +330,11 @@ function plazas(k: Kit) {
     const px = sx * 15.6, pz = -1848 + i * 24, y = land.height(px, pz) - 0.2;
     k.cylinder(0.08, 0.13, 8.2, 6, IRON, [px, y, pz]);
     k.box(0.06, 0.06, 1.4, IRON, [px, y + 7.9, pz + 0.7]);
-    k.box(0.05, 3.2, 1.2, pennants[(i + (sx > 0 ? 1 : 0)) % 4], [px + sx * 0.05, y + 4.7, pz + 0.75]);
+    // three bands of the GP colours, in an order that changes along the row, with the chevron band
+    // somewhere in each: graphics only, never a plain colour board
+    const v = (i * 2 + (sx > 0 ? 1 : 0)) % 6;
+    const order = [[0, 3, 1], [2, 1, 3], [3, 0, 2], [1, 3, 0], [0, 1, 3], [3, 2, 1]][v];
+    order.forEach((c, b) => k.box(0.05, 1.04, 1.2, pennants[c], [px + sx * 0.05, y + 4.7 + 2.16 - b * 1.08, pz + 0.75]));
   }
 }
 
