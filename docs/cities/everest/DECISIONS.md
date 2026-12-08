@@ -80,7 +80,56 @@ another package or the integrator.
 
 ## P3
 
-(No decisions recorded yet.)
+- **Massif mesh**: `lm/massifMesh.ts` ported as is (same grids, trim, cloud cull, 20-viewpoint cull), giving exactly
+  2,283 / 4,845 / 9,517 triangles. Each grid vertex caches the whole massif's height (its own hero's plus the other
+  three's max), which brings the Medium build from ~125 ms to ~60-75 ms in Node. It is built synchronously when the
+  route's extras are made (the loading screen), not in idle time after the first frame, and cached per LOD for the
+  page's life (the extra disposes only its material). One mesh, one draw: the four heroes share one painter-sorted
+  index buffer (from (150, 200, -1500); High and Ultra re-sort from the camera after 300 m of travel).
+- **Massif colours** are LANDMARKS 4.7's production hexes, not the preview stand-ins; the Wall's rock (`WROCK` in the
+  prototype) is `#4a4846`. The mist skirt is done in the shader (fading to the deck's colour at this hour below 140 m),
+  not baked into the vertex colours, so it follows the deck at dawn and night.
+- **Colour smoothing** (seen in the shots): flat per-triangle colours read as a black-and-white mosaic on the West
+  Spire at 2.3 km. Each corner now blends its triangle's colour with the mean of every triangle meeting there (own
+  share: summit 0.85, Wall 0.5, spire 0.3, Lantern 0.5), and the spire's rock ribs are thinner (flute > 0.6) and
+  lighter (granite above 700 m, the grey band's tone below) than the prototype's.
+- **Shared haze** (`HAZE_GLSL`, `setHaze` in `art/massif.ts`): the shared fog formula by true distance and height, with
+  the fog colour, density and sun intensity taken from `CAVE_VIEW.outside` while it is `valid`, else from `atm`. The
+  massif, plume, deck, mist, banners and snakes all use it.
+- **Visibility** uses `atm.cloudCover` (which tod.ts makes `baseCloud + cloud·(1 − baseCloud)`), so Yak Bends Drift
+  (0.84-0.9) leaves only a faint ghost, fainter than ATMOSPHERE's "50 %", which assumed the key's raw cloud. The plume
+  fades out between cloud 0.5 and 0.68.
+- **Plume**: Ultra's 32 × 8 segments make 1,024 triangles ("under 1 k" read as about 1 k; the test caps it at 1,024).
+- **Deck**: one quad, opaque, writing depth, `renderOrder` 1; the far fade blends into the sky dome's own below-horizon
+  colour for that view direction (sky.ts's formula, copied), after the haze, so the seam with the dome disappears.
+  The fbm is stretched ×1.7 about 0.5 so the 0.18 gaps actually occur with the shared noise texture.
+- **Mist** (off on Low): camera-facing (about the vertical) quads. The valley mouth's opacity `min(0.6, 4·fog)` needs the
+  weather key's `fog`, which `Atmosphere` doesn't carry: `weatherFog(atm)` recovers it from `fogDensity` and the city's
+  key density at that hour (tod.ts multiplies by `1 + 2.5·fog`; Everest has no rain). It also shows in Yak Bends Drift.
+- **Wind**: `EV.uWind = (speed − 4) / 8`, i.e. `WIND_BASE + 0.75·smoothstep(240, 300, camera y)`, so M_CLOTH and
+  others can recover m/s as `4 + 8·uWind`. Direction turns the short way between the valley's bearing and 070. The snow
+  extra's update writes the wind and `EV.uSnowCover` first each frame (weatherExtras wraps it).
+- **Snow**: one draw of screen-space quads (4 vertices a flake, `drawRange` = count × snow), 2-4 px soft discs far
+  off and their true 3-6 cm size near the camera (up to 9 px; at 2-4 px everywhere the fall read as sparse dust),
+  stretched along the camera's own motion up to 8× from 33 to 70 m/s. The camera's velocity comes from position
+  deltas (a jump reads as still). Inside the cave (in the footprint and more than 2 m under the natural ground) the
+  count fades to 0 over 20 m.
+- **Spindrift** (off on Low): banner anchors are found at build time from the ground (crest searches on the spur at
+  z −2700, across the Stairs' rib, at the east wall's rim within x 380-1500, and 11 m off both edges of the arete's
+  road), interleaved so every preset gets each crest. Snow snakes are placed on the current track wherever a sprint
+  zone's road lies within 8 m of it (the circuit gets base camp's straight only); they stream across the road the way
+  the wind's cross component blows, ±10 m, fading past 6 m.
+- **Points**: crystals sit inside P2's shell when `shellHalfWidth`/`shellHeight` return sizes (80 % of them), else in a
+  ±28 m × 30 m box over the cathedral's road. **Exception to "visible = !hideOutside"**: the points draw holds the
+  cave's crystals, so it stays visible while the cave hides the outside; its headlamps go dark instead (`uLamp` 0).
+  Crystals show only within 300-450 m of the cathedral (they are inside the mountain; this also keeps them out of the
+  open trench before P2's lid is merged). Headlamps are ropes of two along a line up the icefall, 3.5-6 px, each lamp wrapping
+  every 24 m of climb with a fade.
+- **Postcard**: the cloud sea is painted over the shared postcard's sea (from the scene's `water` and `haze`).
+- **Tests** import beside their block with `P3`-suffixed names (`expectP3`, `T3`, `TrackP3`...) so the test file's
+  top lines and other blocks never conflict; the block stubs `document` (the shared noise texture paints sprites).
+- Unrelated: `tests/finishStop.test.ts` (Golden Gates seed 1234) failed once under load (a browser running) and passes
+  alone and on rerun.
 
 ## P4
 
