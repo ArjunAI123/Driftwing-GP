@@ -145,11 +145,11 @@ ${lattice ? `
 }` : `
 if (wt > 0.5 && abs(vNyN.y) < 0.5) {
   // window grid in metres: bays 2.4-3.0 m, storeys 3.4 m (glass walls finer)
-  vec2 cs = wt > 3.5 ? vec2(1.6, 3.6) : wt > 2.5 ? vec2(4.5, 4.5) : vec2(2.6, 3.4);
+  vec2 cs = wt > 3.5 ? vec2(1.6, 3.6) : wt > 2.5 ? vec2(4.5, 4.5) : vec2(2.2, 3.4);
   vec2 g = vNyUv / cs; vec2 f = fract(g); vec2 id = floor(g);
-  float inset = wt > 3.5 ? 0.06 : 0.22;
-  float win = step(inset, f.x) * step(f.x, 1.0 - inset) * step(0.28, f.y) * step(f.y, 0.86);
-  if (wt > 2.5 && wt < 3.5) win *= step(id.y, 0.5) * step(-0.5, id.y); // shops: ground floor only
+  float inset = wt > 3.5 ? 0.06 : 0.3;
+  float win = step(inset, f.x) * step(f.x, 1.0 - inset) * step(0.32, f.y) * step(f.y, 0.82);
+  // shops: callers put windows: 3 only on ground-floor fronts, so no height test here
   float share = wt < 1.5 ? 0.38 : wt < 2.5 ? 0.55 : wt < 3.5 ? 0.9 : 0.3;
   float h = nyHash(id + floor(vNyW.xz / 40.0) * 7.0);
   nyWin = win;
@@ -170,8 +170,8 @@ metalnessFactor = vSurf.y;`)
   vec3 base = diffuseColor.rgb;
   totalEmissiveRadiance += base * glow * 2.0;
 ${lattice ? '' : `  float tint = nyHash(floor(vNyUv / 3.0) + 3.1);
-  vec3 wc = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.75, tint));
-  totalEmissiveRadiance += wc * nyLit * 1.6;`}
+  vec3 wc = mix(vec3(1.0, 0.62, 0.3), vec3(0.7, 0.78, 0.95), step(0.82, tint)) * (0.55 + 0.45 * fract(tint * 13.7));
+  totalEmissiveRadiance += wc * nyLit * 0.9;`}
 }`);
     // aviation blink: aHide is spare for it? no: blink rides on aSurf.z's fraction is not enough, so
     // blinking glows are drawn by the glow sprites (c.glows, `blink`); the mesh part stays steady.
