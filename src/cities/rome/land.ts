@@ -101,7 +101,8 @@ const STYLE: Record<Biome, Style> = {
   campagna: S('#a49a5e', '#8e8a4e', 0.5, 0.4, '#a88b6a'),
 };
 const BED = lin('#2a4536'), STAIN = lin('#6b6a55'), WALL = lin('#bcae90'), QUAYWALL = lin('#a9a194');
-const BAND = lin('#d9ccb0'), PAVE_DARK = lin('#6e665c');
+const BAND = lin('#cdbf9f'), PAVE_DARK = lin('#8a7f6e'), JOINT = lin('#4e463c');
+const LAWN = lin('#6f7f45');
 const TUFA = lin('#9a7a58'), BRICK = lin('#94583a'), IVY = lin('#3f5a2f'), STREAK = lin('#5e5244');
 const ROOF_A = lin('#c8743c'), ROOF_B = lin('#d9a441'), STREET = lin('#5a4a3e'), CHIPS = lin('#e8e2d4');
 const PAVED = new Set<Biome>(['piazza', 'lungotevere', 'quay', 'quarter']);
@@ -152,15 +153,24 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
       o.veg *= 1 - k;
     }
   }
-  // the arena's piazza: travertine bands ringing the amphitheatre through the darker paving
+  // the arena's piazza: rings of travertine slabs in two tones round the amphitheatre, 7 m wide,
+  // so the paving reads from the glide 15-25 m up
   if (biome === 'piazza' && Math.hypot(x, z) > 60) {
     const r = ellR(x, z, COLOSSEUM.x, COLOSSEUM.z, COLOSSEUM.a, COLOSSEUM.b, -COLOSSEUM.rot);
-    const band = fract((r - 1) * 78 / 14);
-    if (band < 0.16) mixInto(o, BAND, 0.7);
-    else mixInto(o, PAVE_DARK, 0.25 * smoothstep(0.3, 0.7, n1.noise(x * 0.09, z * 0.09) * 0.5 + 0.5));
+    const ring = (r - 1) * 78 / 7;
+    mixInto(o, (Math.floor(ring) & 1) === 0 ? BAND : PAVE_DARK, 0.75);
+    if (fract(ring) < 0.1) mixInto(o, JOINT, 0.6);
   }
   // marble chips strewn in the fora
   if (biome === 'fora' && hash2(Math.floor(x / 1.3), Math.floor(z / 1.3)) > 0.96) mixInto(o, CHIPS, 0.8);
+  // grassy banks on moderate slopes (the cuts and embankments beside the roads), so they don't read
+  // as sand; the steep faces below take masonry
+  const bank = smoothstep(0.05, 0.12, 1 - ny) * (biome === 'piazza' || biome === 'fora' ? 0 : 1);
+  if (bank > 0) {
+    mixInto(o, LAWN, bank * 0.8);
+    wallDress(x, z, h, o, bank * 0.6);
+    o.veg = Math.max(o.veg, bank * 0.7);
+  }
   // steep faces: tuff and brick masonry with ivy and streaks (the engine's pale rock layer
   // stays faint and dark, so cuts and walls never read as snow)
   const rock = smoothstep(0.25, 0.5, 1 - ny);

@@ -123,8 +123,22 @@ varying float vPzCell; varying vec4 vPzInst;`)
     vec3 pzMean = ${lin('#C9A070')};
     float pzK = 1.0 - smoothstep(0.04, 0.16, distance(pzRgb, pzMean));
     pzRgb *= mix(vec3(1.0), vPzInst.rgb / pzMean, pzK);
+    // the pane, drawn here (not from the atlas) so it stays calm at any distance: dark glass by
+    // day; at night 45 % of the windows (by the instance's seed and the bay) glow warm, brighter
+    // round a soft lamp spot, with a curtain edge on one side. Edges are anti-aliased.
     float pzH = fract(sin(dot(vec3(floor(pzUv), vPzInst.a), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    pzWin = (1.0 - pzT.a) * step(pzH, ${LIT_SHARE.toFixed(2)});
+    float pzH2 = fract(pzH * 7.31 + 0.17);
+    vec2 pzF = fract(pzUv);
+    vec2 pzW = max(fwidth(pzUv) * 1.2, vec2(0.004));
+    float pzPane = smoothstep(0.3125 - pzW.x, 0.3125 + pzW.x, pzF.x) * (1.0 - smoothstep(0.6875 - pzW.x, 0.6875 + pzW.x, pzF.x))
+      * smoothstep(0.195 - pzW.y, 0.195 + pzW.y, pzF.y) * (1.0 - smoothstep(0.805 - pzW.y, 0.805 + pzW.y, pzF.y));
+    float pzBar = max(1.0 - smoothstep(0.008, 0.008 + pzW.x * 2.0, abs(pzF.x - 0.5)), 1.0 - smoothstep(0.008, 0.008 + pzW.y * 2.0, abs(pzF.y - 0.52)));
+    pzPane *= 1.0 - pzBar;
+    pzRgb = mix(pzRgb, vec3(0.035, 0.036, 0.04), pzPane);
+    float pzSide = pzH2 > 0.5 ? pzF.x : 1.0 - pzF.x;
+    float pzCurtain = 1.0 - 0.75 * (1.0 - smoothstep(0.36, 0.42 + pzW.x, pzSide));
+    float pzSpot = 1.0 - smoothstep(0.05, 0.32, distance(pzF, vec2(0.42 + 0.16 * pzH2, 0.42)));
+    pzWin = pzPane * step(pzH, ${LIT_SHARE.toFixed(2)}) * pzCurtain * (0.45 + 0.55 * pzSpot);
   } else if (abs(pzC - 5.0) < 0.5) {
     pzRgb *= vPzInst.rgb / 0.6;
   }

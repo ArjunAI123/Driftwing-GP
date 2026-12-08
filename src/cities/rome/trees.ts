@@ -110,7 +110,8 @@ function weights(biome: string, x: number, z: number, slope: number, rd: number)
     // the palazzi stand here: sparse pines only
     case 'quarter': return { pine: 0.05 + 0.3 * smoothstep(0.45, 0.75, grove(x, z)), none: 7 };
     case 'campagna': return { pine: 0.1 + 0.6 * smoothstep(0.35, 0.7, grove(x, z)), cypress: 0.05 + 0.2 * smoothstep(0.6, 0.85, clump(x, z)), none: 1.6 };
-    case 'lungotevere': return null; // planes only, and they come as rows
+    // planes come as rows; pines break up the banks where the road cuts down to the quay
+    case 'lungotevere': return slope > 0.12 ? { pine: 0.35, none: 1.6 } : null;
     // fallen drums and column stubs on the paving, pines further from the road
     case 'piazza': return rd > 14 ? { pine: rd > 25 ? 0.3 : 0, rock: 1.0, none: 1.5 } : null;
     default: return null; // the quays
