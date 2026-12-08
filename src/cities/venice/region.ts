@@ -90,6 +90,42 @@ export function canalDepth(s: CanalShape, x: number, z: number) {
   return best;
 }
 
+/** Each canal segment with its bounding box grown by its width, for a fast inside test. */
+const SEGS = (() => {
+  const out: number[] = []; // ax, az, aw, bx, bz, bw, minx, maxx, minz, maxz per segment
+  for (const s of SHAPES) {
+    const p = s.c.pts;
+    for (let i = 1; i < p.length; i++) {
+      const [ax, az, aw] = p[i - 1], [bx, bz, bw] = p[i], w = Math.max(aw, bw);
+      out.push(ax, az, aw, bx, bz, bw, Math.min(ax, bx) - w, Math.max(ax, bx) + w, Math.min(az, bz) - w, Math.max(az, bz) + w);
+    }
+  }
+  return Float64Array.from(out);
+})();
+
+/** Is (x, z) inside any canal? The same answer as some `canalDepth(s, x, z) > 0`, faster (load time). */
+function inAnyCanal(x: number, z: number) {
+  for (let o = 0; o < SEGS.length; o += 10) {
+    if (x < SEGS[o + 6] || x > SEGS[o + 7] || z < SEGS[o + 8] || z > SEGS[o + 9]) continue;
+    const ax = SEGS[o], az = SEGS[o + 1], aw = SEGS[o + 2], dx = SEGS[o + 3] - ax, dz = SEGS[o + 4] - az, l2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    if (aw + (SEGS[o + 5] - aw) * t - Math.hypot(x - ax - dx * t, z - az - dz * t) > 0) return true;
+  }
+  return false;
+}
+
+/** A polygon's bounding box, so most points skip the full crossing test. */
+const BOX = new Map<P[], [number, number, number, number]>();
+function inPolyFast(poly: P[], x: number, z: number) {
+  let b = BOX.get(poly);
+  if (!b) {
+    b = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const [px, pz] of poly) { b[0] = Math.min(b[0], px); b[1] = Math.max(b[1], px); b[2] = Math.min(b[2], pz); b[3] = Math.max(b[3], pz); }
+    BOX.set(poly, b);
+  }
+  return x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && inPoly(poly, x, z);
+}
+
 /** Is (x, z) water? (canal or lagoon) */
 export function isWater(x: number, z: number) {
   return naturalHeight(x, z) < 0;
@@ -103,11 +139,10 @@ export function inCanal(x: number, z: number): string | null {
 /** Natural ground: quays at QUAY_Y, the mainland at MAINLAND_Y, and on water the canal bed (in a
  *  canal) or the lagoon floor, with a vertical step at every water edge. */
 export function naturalHeight(x: number, z: number): number {
-  if (inPoly(MAINLAND, x, z)) return MAINLAND_Y;
-  let canal = false;
-  for (const s of SHAPES) if (canalDepth(s, x, z) > 0) { canal = true; break; }
-  let land = !canal && inPoly(CITY, x, z);
-  if (!land) land = inPoly(GIUDECCA, x, z) || inPoly(SAN_GIORGIO, x, z) || inPoly(LIDO, x, z);
+  if (inPolyFast(MAINLAND, x, z)) return MAINLAND_Y;
+  const canal = inAnyCanal(x, z);
+  let land = !canal && inPolyFast(CITY, x, z);
+  if (!land) land = inPolyFast(GIUDECCA, x, z) || inPolyFast(SAN_GIORGIO, x, z) || inPolyFast(LIDO, x, z);
   if (!land) for (const [ix, iz, r] of ISLETS) if (Math.hypot(x - ix, z - iz) < r) { land = true; break; }
   if (land) return QUAY_Y;
   return canal ? CANAL_BED : LAGOON_BED;
@@ -148,8 +183,32 @@ export function quayEdges(near: [number, number][], reach = 720, step = 2): Quay
   const inMask = (i: number, j: number) => mask[Math.floor((j * step) / B) * bx + Math.floor((i * step) / B)] === 1;
   // node values: 1 land, 0 water, 255 outside the mask
   const val = new Uint8Array(nx * nz).fill(255);
-  for (let j = 0; j < nz; j++) {
-    for (let i = 0; i < nx; i++) if (inMask(i, j)) val[j * nx + i] = naturalHeight(x0 + i * step, z0 + j * step) >= 0 ? 1 : 0;
+  const land = (i: number, j: number) => (naturalHeight(x0 + i * step, z0 + j * step) >= 0 ? 1 : 0);
+  // two passes, for load time: every second node first (a 2·step lattice; every rio and canal is wider
+  // than its covering diameter), then the full grid only in blocks round a land-water change; elsewhere
+  // a node takes its block's value
+  const S = 2, cx = Math.ceil((nx - 1) / S) + 1, cz = Math.ceil((nz - 1) / S) + 1;
+  const coarse = new Uint8Array(cx * cz).fill(255);
+  for (let J = 0; J < cz; J++) {
+    for (let I = 0; I < cx; I++) {
+      const i = Math.min(nx - 1, I * S), j = Math.min(nz - 1, J * S);
+      if (inMask(i, j)) coarse[J * cx + I] = land(i, j);
+    }
+  }
+  const C = (I: number, J: number) => coarse[Math.max(0, Math.min(cz - 1, J)) * cx + Math.max(0, Math.min(cx - 1, I))];
+  for (let J = 0; J < cz - 1; J++) {
+    for (let I = 0; I < cx - 1; I++) {
+      const v = C(I, J);
+      let mixed = false;
+      for (let dj = -1; dj <= 2 && !mixed; dj++) for (let di = -1; di <= 2 && !mixed; di++) if (C(I + di, J + dj) !== v) mixed = true;
+      for (let j = J * S; j <= Math.min(nz - 1, J * S + S); j++) {
+        for (let i = I * S; i <= Math.min(nx - 1, I * S + S); i++) {
+          const k = j * nx + i;
+          if (val[k] !== 255 || !inMask(i, j)) continue;
+          val[k] = mixed ? land(i, j) : v;
+        }
+      }
+    }
   }
   const crossing = (ax: number, az: number, bx2: number, bz2: number, aLand: boolean): [number, number] => {
     let lo = 0, hi = 1;

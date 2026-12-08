@@ -99,7 +99,10 @@ export function toGeometry(kit: Kit): THREE.BufferGeometry {
   const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3), uv = new Float32Array(total * 2);
   const col = new Float32Array(total * 3), cell = new Float32Array(total);
   const index: number[] = [];
-  const seen = new Map<string, number>();
+  // welds identical vertices (same position, normal, uv, cell and colour, to 1e-4): a numeric hash
+  // with a full compare, since string keys cost too much at load (thousands of pieces)
+  const seen = new Map<number, number[]>();
+  const q = (v: number, s: number) => Math.round(v * s) | 0;
   let n = 0;
   for (const p of kit.parts) {
     const ci = CELL_INDEX[p.cell];
@@ -110,11 +113,21 @@ export function toGeometry(kit: Kit): THREE.BufferGeometry {
       const x = p.pos[i * 3], y = p.pos[i * 3 + 1], z = p.pos[i * 3 + 2];
       const nx = p.nrm[i * 3], ny = p.nrm[i * 3 + 1], nz = p.nrm[i * 3 + 2];
       const u = p.uv[i * 2], v = p.uv[i * 2 + 1];
-      const key = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)},${nx.toFixed(3)},${ny.toFixed(3)},${nz.toFixed(3)},${u.toFixed(4)},${v.toFixed(4)},${ci},${p.col ?? ''}`;
-      let k = seen.get(key);
+      let h = Math.imul(q(x, 1e4), 73856093) ^ Math.imul(q(y, 1e4), 19349663) ^ Math.imul(q(z, 1e4), 83492791);
+      h = Math.imul(h ^ q(nx, 1e3), 2654435761) ^ Math.imul(q(ny, 1e3) + 7 * q(nz, 1e3), 40503) ^ Math.imul(q(u, 1e4), 2246822519) ^ Math.imul(q(v, 1e4) + ci * 131, 3266489917);
+      h = h ^ Math.imul(q(r, 255) | (q(g, 255) << 8) | (q(b, 255) << 16), 668265263);
+      let k: number | undefined;
+      const bucket = seen.get(h);
+      if (bucket) {
+        for (const c of bucket) {
+          if (cell[c] === ci && Math.abs(pos[c * 3] - x) < 1e-4 && Math.abs(pos[c * 3 + 1] - y) < 1e-4 && Math.abs(pos[c * 3 + 2] - z) < 1e-4 &&
+            Math.abs(nrm[c * 3] - nx) < 1e-3 && Math.abs(nrm[c * 3 + 1] - ny) < 1e-3 && Math.abs(nrm[c * 3 + 2] - nz) < 1e-3 &&
+            Math.abs(uv[c * 2] - u) < 1e-4 && Math.abs(uv[c * 2 + 1] - v) < 1e-4 && Math.abs(col[c * 3] - r) < 1e-5 && Math.abs(col[c * 3 + 1] - g) < 1e-5 && Math.abs(col[c * 3 + 2] - b) < 1e-5) { k = c; break; }
+        }
+      }
       if (k === undefined) {
         k = n++;
-        seen.set(key, k);
+        if (bucket) bucket.push(k); else seen.set(h, [k]);
         pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
         nrm[k * 3] = nx; nrm[k * 3 + 1] = ny; nrm[k * 3 + 2] = nz;
         uv[k * 2] = u; uv[k * 2 + 1] = v;
