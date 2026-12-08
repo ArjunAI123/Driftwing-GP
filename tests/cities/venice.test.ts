@@ -1024,7 +1024,7 @@ describe('Venice P5: waterfront', () => {
     }
   }, 120000);
 
-  it('the quay pieces follow quayEdges(), clear of the glide lines, with no earth in front of a wall', () => {
+  it('the quay pieces follow quayEdges(), under the Volo too, with no earth in front of a wall', () => {
     // every edge as segments (closed lines close)
     const segs: [number, number, number, number][] = [];
     for (const e of routes.routeQuayEdges()) {
@@ -1043,7 +1043,11 @@ describe('Venice P5: waterfront', () => {
         let best = Infinity;
         for (const sg of segs) best = Math.min(best, segDist(p.x, p.z, sg));
         if (best > 11) throw new Error(`${t.def.id}: quay point (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) ${best.toFixed(1)} m off the edges`);
-        if (W.glideDist(p.x, p.z) < places.CLEAR.glide) throw new Error('a quay point within 12.6 m of a Volo line');
+        // walls are ground-level dress and run on under the Volo (the city lead's M2 decision): their
+        // coping never stands above the road beside them
+        let ground = t.y[t.nearestGlobal(p.x, p.z)];
+        for (let o = 1.5; o <= 14; o += 1.25) ground = Math.max(ground, t.def.land.height(p.x - p.nx * o, p.z - p.nz * o));
+        if (p.road && p.top > ground + 0.3) throw new Error(`a coping standing above the road at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
         // beside the road the face stands where the fill has dropped below the water (§3.5)
         if (p.road && t.terrainHeight(p.x + p.nx * 0.05, p.z + p.nz * 0.05) >= 0) throw new Error(`${t.def.id}: earth in front of the wall at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
       }
