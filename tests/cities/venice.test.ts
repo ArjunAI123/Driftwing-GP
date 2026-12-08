@@ -241,14 +241,106 @@ describe('Venice P2: the look core', () => {
 });
 
 describe('Venice P3: landmarks', () => {
+  // P3a: the San Marco group (BT BA DP C1 C2 CT PN PS AR LI PR FL LN). The Punta's tags (DT's globe
+  // included) are P3b's, in its own block.
+  let places: typeof import('../../src/cities/venice/places');
+  let sm: typeof import('../../src/cities/venice/art/landmarks/sanmarco');
+  let rc: typeof import('../../src/cities/venice/art/landmarks/recipes');
+  let pieces: import('../../src/cities/venice/art/contract').ArchPiece[];
+  let bands: import('../../src/game/tvCams').BandLike[];
+  let expect: typeof import('vitest').expect;
   beforeAll(async () => {
-    await import('../../src/cities/venice/places');
+    expect = (await import('vitest')).expect;
+    places = await import('../../src/cities/venice/places');
+    sm = await import('../../src/cities/venice/art/landmarks/sanmarco');
+    rc = await import('../../src/cities/venice/art/landmarks/recipes');
+    pieces = []; bands = [];
+    const ctx = {
+      addPiece: (p: import('../../src/cities/venice/art/contract').ArchPiece) => { pieces.push(p); },
+      addBands: (b: import('../../src/game/tvCams').BandLike[]) => { bands.push(...b); },
+    } as unknown as import('../../src/cities/venice/art/contract').BuildCtx;
+    sm.buildSanMarco(ctx);
   });
-  it.todo('every landmark\'s LOD0 bounding box fits its LM box, + 0.5 m');
-  it.todo('heights within 0.5 m of CITY.md §7');
-  it.todo('triangles within + 15 % of LANDMARKS §13.1, totals within 34k / 8k / 4k');
-  it.todo('the Torre del Globo\'s globe: centre y 20.3, r 2.1');
-  it.todo('addBands received BT, C1, C2, DT, AR\'s piers and the Portici\'s piers');
+  const TAGS = ['BT', 'BA', 'DP', 'C1', 'C2', 'CT', 'PN', 'PS', 'AR', 'LI', 'PR', 'FL', 'LN'];
+  // LANDMARKS §13.1 (LI adds §6's estimate for the Mint: 60 / 20 / 10)
+  const TRIS: Record<string, number[]> = {
+    BT: [3002, 292, 46], BA: [6490, 1976, 390], DP: [5355, 343, 28], C1: [372, 264], C2: [320, 272],
+    CT: [626, 390, 22], PN: [1908, 46, 10], PS: [2315, 46, 10], LI: [3248, 72, 20],
+  };
+
+  it('adds one hero piece per tag, with its LODs, shadow and skyline flags', () => {
+    expect(pieces.map((p) => p.name)).toEqual(TAGS);
+    for (const p of pieces) {
+      expect(p.kind).toBe('hero');
+      expect(p.instances.length).toBe(1);
+      for (const g of p.lods) if (g) { expect(g.getAttribute('aCell')).toBeTruthy(); expect(g.getAttribute('uv')).toBeTruthy(); }
+    }
+    const by = Object.fromEntries(pieces.map((p) => [p.name, p]));
+    expect(by.BT.skyline).toBe(true);
+    expect(by.BT.lods[2]).toBeTruthy();
+    expect(by.BT.shadow).toBe('lod2');
+    for (const t of ['C1', 'C2', 'PN', 'PS', 'AR', 'LI']) expect(by[t].shadow).toBe('lod1');
+    for (const t of ['BT', 'BA', 'DP', 'C1', 'C2']) expect(by[t].instances[0].flood).toBeTruthy();
+    // the instance stands at its LM box on the quay
+    for (const p of pieces) {
+      const e = p.instances[0].matrix.elements;
+      expect(e[12]).toBeCloseTo(places.LM[p.name].x, 6);
+      expect(e[13]).toBeCloseTo(places.QUAY_Y, 6);
+      expect(e[14]).toBeCloseTo(places.LM[p.name].z, 6);
+    }
+  });
+
+  it('every landmark\'s bounding box fits its LM box, + 0.5 m, at every LOD', () => {
+    for (const h of sm.SAN_MARCO) for (const part of h.parts) for (let l = 0; l < h.lods; l++) {
+      const b = places.LM[part.box];
+      const bb = part.build(l).apply(rc.M(h.x, places.QUAY_Y, h.z)).bbox();
+      const tol = 0.5 + 1e-3;
+      const msg = `${h.tag}/${part.box} LOD${l}`;
+      expect(bb.lo[0], msg).toBeGreaterThanOrEqual(b.x - b.w / 2 - tol);
+      expect(bb.hi[0], msg).toBeLessThanOrEqual(b.x + b.w / 2 + tol);
+      expect(bb.lo[2], msg).toBeGreaterThanOrEqual(b.z - b.d / 2 - tol);
+      expect(bb.hi[2], msg).toBeLessThanOrEqual(b.z + b.d / 2 + tol);
+      expect(bb.lo[1], msg).toBeGreaterThanOrEqual(places.QUAY_Y - 1e-3);
+      expect(bb.hi[1] - places.QUAY_Y, msg).toBeLessThanOrEqual(b.h + tol);
+    }
+  });
+
+  it('heights within 0.5 m of CITY.md §7', () => {
+    for (const h of sm.SAN_MARCO) for (const part of h.parts) {
+      const bb = part.build(0).bbox();
+      expect(Math.abs(bb.hi[1] - places.LM[part.box].h), `${h.tag}/${part.box}`).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  it('triangles within + 15 % of LANDMARKS §13.1; the group within 26k / 6k / 3k, all P3 within 34k / 8k / 4k', () => {
+    const tot = [0, 0, 0];
+    for (const p of pieces) p.lods.forEach((g, l) => { if (g) tot[l] += g.index!.count / 3; });
+    for (const h of sm.SAN_MARCO) {
+      const want = TRIS[h.tag];
+      for (let l = 0; l < h.lods; l++) {
+        const n = sm.heroKit(h, l).tris();
+        if (want) expect(n, `${h.tag} LOD${l}`).toBeLessThanOrEqual(want[l] * 1.15);
+      }
+      if (want) expect(h.lods).toBe(want.length);
+    }
+    expect(tot[0]).toBeLessThanOrEqual(26000);
+    expect(tot[1]).toBeLessThanOrEqual(6000);
+    expect(tot[2]).toBeLessThanOrEqual(3000);
+  });
+
+  it('addBands received BT, C1, C2, AR\'s piers and the Portici\'s piers', () => {
+    const covers = (x: number, z: number, y: number) => bands.some((b) => Math.hypot(b.x - x, b.z - z) <= b.r && y >= b.y0 && y <= b.y1);
+    const { LM, QUAY_Y } = places;
+    expect(covers(LM.BT.x, LM.BT.z, QUAY_Y + 90)).toBe(true);
+    expect(covers(LM.C1.x, LM.C1.z, QUAY_Y + 18)).toBe(true);
+    expect(covers(LM.C2.x, LM.C2.z, QUAY_Y + 18)).toBe(true);
+    // AR: both piers covered, the road through the arch (z -70, 9.6 m either side) open
+    for (const dz of [-40, -20, 20, 40]) expect(covers(LM.AR.x, LM.AR.z + dz, QUAY_Y + 10), `AR ${dz}`).toBe(true);
+    for (const b of bands) if (Math.abs(b.x - LM.AR.x) < 12) expect(Math.abs(b.z - LM.AR.z) - b.r).toBeGreaterThan(9.6);
+    // the Portici: a pier at each end of both arcades and along them
+    for (const [x, z] of [[-185, -106], [-45, -106], [-12, -34], [-182.8, -34]]) expect(covers(x, z, QUAY_Y + 3), `pier ${x}`).toBe(true);
+    expect(bands.filter((b) => b.r < 1).length).toBe(51 + 62);
+  });
 });
 
 describe('Venice P4: cityscape', () => {
