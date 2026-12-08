@@ -143,7 +143,7 @@ describe('where the drift zone is', () => {
   });
 
   it('the routes without one have none (Halvard Pass and Thousand Gates have theirs)', () => {
-    const others = ROUTE_ORDER.filter((id) => id !== 'halvard' && id !== 'japan-gates');
+    const others = ROUTE_ORDER.filter((id) => id !== 'halvard' && id !== 'japan-gates' && !id.startsWith('madrid-'));
     expect(others.length).toBe(5);
     for (const id of others) {
       const t = new Track(ROUTES[id]());

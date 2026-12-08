@@ -9,6 +9,10 @@ import { POINTS } from '../src/game/roster';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { defaultProgress, defaultSave, defaultCarSetup, mergeSaves, SaveStore, LAYOUT, type Progress, type SaveData } from '../src/core/save';
 
+// Cities after Japan (their ids start with the city's key), and the cups that open with a golden-hour showcase.
+const TOUR_CITIES_LATER = ['madrid'];
+const OPENS_WITH_SHOWCASE = new Set(['japan-cup', 'madrid-cup']);
+
 const champ = (id: string) => CHAMPIONSHIPS.find((c) => c.id === id)!;
 
 function withMedals(ids: string[], medal = 1): Progress {
@@ -19,8 +23,10 @@ function withMedals(ids: string[], medal = 1): Progress {
 
 describe('season', () => {
   it('has 23 events in 5 championships, each event in exactly one', () => {
-    expect(EVENTS.length).toBe(23);
-    expect(CHAMPIONSHIPS.length).toBe(5);
+    // the coast and Japan; every later city adds its own events and cup
+    const base = (id: string) => !TOUR_CITIES_LATER.some((c) => id.startsWith(`${c}-`));
+    expect(EVENTS.filter((e) => base(e.id)).length).toBe(23);
+    expect(CHAMPIONSHIPS.filter((c) => base(c.id)).length).toBe(5);
     const all = CHAMPIONSHIPS.flatMap((c) => c.events);
     expect(new Set(all).size).toBe(all.length);
     expect(all.sort()).toEqual(EVENTS.map((e) => e.id).sort());
@@ -37,7 +43,7 @@ describe('season', () => {
   it('runs each championship through the day after its opener: no event ends before the one before it', () => {
     for (const c of CHAMPIONSHIPS) {
       // the Kagami Cup opens with its golden-hour showcase, then starts the day again at dawn
-      const ends = c.events.slice(c.id === 'japan-cup' ? 1 : 0).map((id) => EVENT_BY_ID[id].sweep.to);
+      const ends = c.events.slice(OPENS_WITH_SHOWCASE.has(c.id) ? 1 : 0).map((id) => EVENT_BY_ID[id].sweep.to);
       expect(ends, c.id).toEqual([...ends].sort((a, b) => a - b));
     }
   });
@@ -94,7 +100,7 @@ describe('unlocks and the next event', () => {
     expect(nextEvent('coast-cup-final', p)).toBe('japan-golden-gates'); // series still locked: on to Japan
     expect(nextEvent('coast-cup-final', p, true)).toBe('quayside-hot-lap');
     expect(nextEvent('driftwing-gp', p, true)).toBe('japan-golden-gates');
-    expect(nextEvent('japan-lanterns', p, true)).toBeNull();
+    expect(nextEvent(EVENTS[EVENTS.length - 1].id, p, true)).toBeNull();
   });
 });
 
@@ -209,7 +215,7 @@ describe('labels', () => {
   });
 
   it('says "Low cloud" for the Hillclimb, and every other label stays as it was', () => {
-    expect(Object.fromEntries(EVENTS.map((e) => [e.id, weatherLabel(e)]))).toEqual({
+    expect(Object.fromEntries(EVENTS.filter((e) => !TOUR_CITIES_LATER.some((c) => e.id.startsWith(`${c}-`))).map((e) => [e.id, weatherLabel(e)]))).toEqual({
       'golden-corniche': 'Clear', 'dawn-patrol': 'Mist', 'lemon-grove-drift': 'Clear', 'halvard-hillclimb': 'Low cloud',
       'harbour-wall': 'Clear', 'greywater-storm': 'Storm', 'coast-cup-final': 'Clear', 'quayside-hot-lap': 'Clear',
       'harbour-squall': 'Showers', 'tarnside-drift': 'Clear', 'race-the-sunset': 'Clear', 'moonlit-corniche': 'Clear',
