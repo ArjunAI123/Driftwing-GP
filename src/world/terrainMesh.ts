@@ -309,23 +309,29 @@ interface ChunkLod {
 interface LodGroup { geo: THREE.BufferGeometry; index: THREE.BufferAttribute; chunks: ChunkLod[]; level: Uint8Array }
 const CULLED = 255;
 
-/** A chunk's levels. Gorges (sheer walls) and the chunks carved for the road keep level 0 only. */
-function chunkLod(spec: ChunkSpec, ch: Chunk, base: number, hidden: (x: number, z: number) => boolean): ChunkLod {
+/**
+ * A chunk's levels. Gorges (sheer walls) and the chunks carved for the road keep level 0 only, and
+ * so does ground reaching into `shore` (heights where the water line, the surf and the rock line
+ * fall): there the slightest change of height moves a line across the ground.
+ */
+function chunkLod(spec: ChunkSpec, ch: Chunk, base: number, hidden: (x: number, z: number) => boolean, shore: [number, number]): ChunkLod {
   const off = (list: number[]) => Uint32Array.from(list, (v) => v + base);
   const lists = [off(ch.idx)];
   const errs = [0];
   const { pos } = ch;
   const V = spec.segs + 1;
   const box = new Float32Array([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
+  let onShore = false;
   for (let v = 0; v < V * V; v++) {
     const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    if (y >= shore[0] && y <= shore[1]) onShore = true;
     if (hidden(x, z)) continue;
     box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.min(box[2], z);
     box[3] = Math.max(box[3], x); box[4] = Math.max(box[4], y); box[5] = Math.max(box[5], z);
   }
   const bounds = new THREE.Box3().setFromArray(pos);
   if (box[0] > box[3]) box.set([bounds.min.x, bounds.min.y, bounds.min.z, bounds.max.x, bounds.max.y, bounds.max.z]);
-  if (!spec.gorge && !spec.carve) {
+  if (!spec.gorge && !spec.carve && !onShore) {
     const skirts = ch.idx.slice(ch.groundCount);
     for (const f of LOD_FACTORS) {
       if (f > spec.segs / 2) break;
@@ -424,6 +430,8 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
   };
   // build and merge: near chunks into 512 m groups, far ones into 4096 m groups (a far chunk is
   // cheap, so drawing fewer, larger groups costs a few triangles off screen and saves calls)
+  // the surf and the rock line are drawn around 0 m (terrain shader), the water at sea level
+  const shore: [number, number] = [Math.min(0, sea ?? 0) - 2, Math.max(1.5, sea ?? 0) + 2];
   const groups = new Map<string, { pos: number[]; nor: number[]; col: number[]; knd: number[]; idx: number[]; count: number; lods: ChunkLod[] }>();
   for (let k = 0; k < specs.length; k++) {
     const s = specs[k], H = heights[k];
@@ -437,7 +445,7 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     for (let i = 0; i < ch.knd.length; i++) g.knd.push(ch.knd[i]);
     for (const k of ch.idx) g.idx.push(k + base);
     g.count += ch.count;
-    g.lods.push(chunkLod(s, ch, base, s.far ? nearCovered : () => false));
+    g.lods.push(chunkLod(s, ch, base, s.far ? nearCovered : () => false, shore));
   }
   const lodGroups: LodGroup[] = [];
   for (const [key, g] of groups) {
