@@ -20,6 +20,12 @@ import { iceSheetGeometry, onIce, tarnOutline, waterExtras } from '../../src/cit
 import { inTunnelFootprint } from '../../src/cities/everest/routes';
 import { groundHeight, biomeAt } from '../../src/cities/everest/terrain';
 import { noise } from '../../src/cities/everest/land';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { sunDirection } from '../../src/render/tod';
+import { viewHeight } from '../../src/cities/everest/massif';
+import { CLOUD_Y } from '../../src/cities/everest/places';
+import { CHECK_KINDS, INSTANCED_PROP_KINDS } from '../../src/cities/everest/kit';
 
 // Everest's tests (docs/cities/everest/CITY.md 2.1): one describe block per build package. Each
 // package edits only its own block, so the worktrees merge without conflicts.
@@ -711,5 +717,64 @@ describe('P6 nature and water', () => {
 
 // ---------- P7: assembly ----------
 describe('P7 assembly', () => {
-  it.todo('pins the targets, the sun test and the kit\'s kinds (CITY.md 11.3, 15 P7)');
+  it('sets the sun into the cloud sea at Last Light\'s deadline, seen from the finish (CITY.md 11.3)', () => {
+    const last = everest.events.find((e) => e.id === 'everest-last-light')!;
+    expect(last.deadline).toBe(last.sweep.to);
+    const d = sunDirection(last.sweep.to, last.sweep.sunYaw);
+    const sunDeg = (Math.asin(d.y) * 180) / Math.PI;
+    // the horizon at the sun's bearing from the finish line: the land (viewHeight) beyond the col's own lip,
+    // where the cloud deck at CLOUD_Y hides whatever lies lower, out to 80 km
+    const [x0, y0, z0] = [127.7, 300.0, -3281.4];
+    const h = Math.hypot(d.x, d.z), ux = d.x / h, uz = d.z / h;
+    let horizon = -90;
+    for (let r = 50; r <= 80000; r += r < 2000 ? 5 : 50) {
+      const y = Math.max(viewHeight(x0 + ux * r, z0 + uz * r), CLOUD_Y);
+      horizon = Math.max(horizon, (Math.atan2(y - y0, r) * 180) / Math.PI);
+    }
+    expect(Math.abs(sunDeg - horizon)).toBeLessThan(0.3);
+  });
+
+  it('gives the races a Zenith time only, Last Light four falling times and the drift four rising scores', () => {
+    for (const e of everest.events) {
+      const t = e.targets;
+      expect(t.length, e.id).toBe(4);
+      if (e.type === 'sprint' || e.type === 'circuit') {
+        expect(t.slice(0, 3), e.id).toEqual([0, 0, 0]);
+        expect(t[3], e.id).toBeGreaterThan(60000);
+      } else if (e.type === 'sunset') {
+        for (let k = 1; k < 4; k++) expect(t[k], e.id).toBeLessThan(t[k - 1]);
+        expect(t[3], e.id).toBeGreaterThan(60000);
+      } else {
+        expect(e.type).toBe('drift');
+        expect(t[0], e.id).toBeGreaterThan(0);
+        for (let k = 1; k < 4; k++) expect(t[k], e.id).toBeGreaterThan(t[k - 1]);
+      }
+      for (const v of t) expect(v % 500, e.id).toBe(0);
+    }
+  });
+
+  it('draws no lettering anywhere in the city', () => {
+    const root = path.resolve(__dirname, '../../src/cities/everest');
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, f.name);
+        if (f.isDirectory()) walk(p); else files.push(p);
+      }
+    };
+    walk(root);
+    expect(files.length).toBeGreaterThan(20);
+    // code only: art/atlas.ts's comment names the two calls its test mock throws on
+    const code = (f: string) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    for (const f of files) expect(/fillText|strokeText/.test(code(f)), f).toBe(false);
+  });
+
+  it('keeps check-only and instanced kinds apart, and every fixed prop in one of them', () => {
+    for (const k of INSTANCED_PROP_KINDS) expect(CHECK_KINDS.has(k), k).toBe(false);
+    const known = new Set([...CHECK_KINDS, ...INSTANCED_PROP_KINDS]);
+    for (const make of Object.values(EV_ROUTES)) {
+      const track = new Track(make());
+      for (const p of everest.kit.props.fixed!(track)) expect(known.has(p.kind), p.kind).toBe(true);
+    }
+  });
 });

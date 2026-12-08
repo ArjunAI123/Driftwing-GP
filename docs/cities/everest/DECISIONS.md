@@ -218,5 +218,42 @@ P5a (camp: `kits/camp.ts`, `art/camp.ts`).
 
 ## P7
 
-(No decisions recorded yet.)
+- **Dev switch (12.1):** `art.ts` reads `(import.meta as any).env?.VITE_EVEREST_BARE === '1'` once at load; then
+  `extras` returns `[]` (no builder runs, so nothing is registered and `buildAll` is skipped too) and `buildProps` is a
+  stub that returns an empty `everest-props` group. Inert in every normal build and in Node.
+- **Medal targets (11.3), phase A.** Timed with `scripts/time-events.ts` on `claude/city-everest` at e0f74f9 (P1, P4,
+  P5a, P6; no cave, massif or ice yet) with the base's `Race`. Wing gates open only on a full wing meter until the
+  lead's gameplay merge, so the pilot rarely flies: **all five are re-timed after the gameplay merge** (and again once
+  P2/P3/P5b land). The script is not deterministic run to run (rivals' draft and the wing meter), so each event ran
+  six times with `GATES=1`:
+  - Base Camp Dawn 134.0-134.7 s (one outlier 135.7), no glides: median 134.3 s, `[0, 0, 0, 131500]` (0.98 P).
+  - Windhorse Ascent 129.5-129.9 s, never a full meter, no glides: `[0, 0, 0, 127000]`.
+  - Starlight Ascent: two modes. Four runs in six fill the meter behind Mags and fly the Sky Gate (119.4-120.3 s);
+    two don't (129.6, 129.9 s). Targets from the Sky Gate runs (a player can do it): median 119.65 s,
+    `[0, 0, 0, 117500]`. Same route as the ascent, so the two Zeniths differ by 9.5 s for now; the gameplay merge
+    (free launches) will bring them together.
+  - Last Light (no rivals, deterministic): 128.9 s, no glides: `[161000, 145000, 134000, 125000]` = [1.25, 1.125,
+    1.04, 0.97] x P. Today Gold needs no gate; the blurb's "fly both gates for Gold" holds again once P is timed with
+    free launches. `deadline === sweep.to` (19.1) is kept.
+  - Yak Bends Drift (`PILOT_DRIFT=0.6`): `GATES=0` 22048-22431 (one outlier 22936), `GATES=1` 20084-21574 (it flies
+    the tarn once). As GAMEPLAY expects, driving round the bay scores more. S = the `GATES=0` median 22205;
+    `[8000, 13500, 19000, 25500]` = [0.35, 0.6, 0.85, 1.15] x S to 500. Every pilot run (both modes) earns Gold.
+- **Last Light's sun test (11.3).** At 19.1 h with yaw 0 the sun's centre is at 0.00 deg elevation, bearing 270. Due
+  west of the finish line the col drops away at once (the ground is 46 m at 100 m out, -150 to -280 m from 1 km on),
+  so the only land above the eye is the col's own lip within 40 m (-0.39 deg). The test takes the horizon as the land
+  (`viewHeight`) from 50 m out, with the cloud deck at `CLOUD_Y` hiding anything lower, out to 80 km: -0.17 deg, so the
+  sun sits 0.17 deg off it (the disc halves on the cloud sea, as GAMEPLAY 1.2 says). GAMEPLAY's "West Spire's ridge at
+  0.0 deg" isn't true of the built massif: the spire stands at bearing about 255 (9 deg up), not 270.
+- **No lettering test:** comments are stripped before the search, because `art/atlas.ts` (P4) names `fillText` and
+  `strokeText` in a doc comment about its test mock. No code anywhere in `src/cities/everest/` calls either.
+- **Radio (11.5):** the two lines CITY.md allows: `gateRefused_everest-windhorse` ("The gate stayed shut. Carry more
+  speed up the ramp, the thin air won't help you.") and `driftZone_everest-basecamp` ("Drift zone. The snow forgives
+  a wide line, so hang it out."). Neither names the Mani Sweep or anything sacred (13).
+- **`plans/m3.json`:** the eight rows of 12.1 on Medium (grids with `pause: true, frames: 4` and no `s`; the others
+  `s` with 6 frames, the drift at `hour` 15.2), the Base Camp Dawn grid on Low, High and Ultra (the busier grid:
+  tents, crowds and lamp posts), and seven Japan views from `japan-golden-gates` (grid; the torii tunnel s 1242; the
+  precinct s 1650 for "garden"; just past the Koi Garden lip s 1760 for "glide"; the finish s 2950; dusk at s 1200,
+  hour 19.2) and `japan-lanterns` s 1000 for "night". Japan's original `japan/shots/measure.json` isn't in the repo,
+  so these s values are P7's picks; they are measured in the same run as Everest's.
+- **Changelog:** `CHANGELOG-ENTRY.md` drafted in Japan's voice; finished after M3.
 
