@@ -45,12 +45,15 @@ const SHAPES = {
   gorge: shape(GORGE_CHANNEL), falls: shape(FALLS_CREEK), caiman: shape(CAIMAN_CREEK), ravine: shape(CAIMAN_RAVINE), plateau: shape(PLATEAU_RIVER),
 };
 
+/** The most a bank's wander widens a channel (1 + 0.1 x noise, noise within -1..1, with margin). */
+const WANDER_MAX = 1.11;
+
 interface ChannelHit { d: number; along: number; w: number }
 const HIT: ChannelHit = { d: 0, along: 0, w: 0 };
 
 /** Distance from (x, z) to a channel's centre line, how far along (0..1) and its half width there
  *  (into a shared scratch object: read it before the next call), or null far from it. */
-function channelAt(s: Shape, x: number, z: number): ChannelHit | null {
+function channelAt(s: Shape, x: number, z: number, reach = Infinity): ChannelHit | null {
   if (x < s.minx || x > s.maxx || z < s.minz || z > s.maxz) return null;
   const p = s.c.pts;
   let best = Infinity, along = 0, wi = 0;
@@ -64,6 +67,8 @@ function channelAt(s: Shape, x: number, z: number): ChannelHit | null {
       wi = lerp(s.c.w[i - 1], s.c.w[i], t);
     }
   }
+  // past `reach` half widths even at the widest wander: skip the noise (load time)
+  if (best > wi * WANDER_MAX * reach) return null;
   // banks wander a little so the channels never look drawn with a compass
   const wander = 1 + 0.1 * nB.noise(x * 0.013, z * 0.013);
   HIT.d = best; HIT.along = along; HIT.w = wi * wander;
@@ -87,7 +92,7 @@ export function plateauWaterAt(x: number, z: number): number | null {
 
 /** Cut a channel into ground height h. */
 function cut(s: Shape, x: number, z: number, h: number, bedAt?: (along: number) => number) {
-  const q = channelAt(s, x, z);
+  const q = channelAt(s, x, z, s.c.sheer > 0.5 ? 1.05 : 1.5);
   if (!q) return h;
   const edge = q.w * (s.c.sheer > 0.5 ? 1.05 : 1.5);
   if (q.d > edge) return h;
@@ -103,6 +108,9 @@ function cut(s: Shape, x: number, z: number, h: number, bedAt?: (along: number) 
 }
 
 // ---------------------------------------------------------------- the height function
+/** The sandbars with their turn's cosine and sine worked out once. */
+const BARS = SANDBARS.map((b) => ({ ...b, c: Math.cos(b.rot), sn: Math.sin(b.rot) }));
+
 /** Floodplain (várzea) ground between the escarpment's foot and the river. */
 function floodplain(x: number, z: number) {
   const dB = bankZ(x) - z; // metres inland of the north waterline (negative: in the river)
@@ -122,7 +130,8 @@ function floodplain(x: number, z: number) {
 
 function plateau(x: number, z: number) {
   const s = rimZ(x) - z; // metres north of the rim
-  const hills = 75 * smoothstep(500, 2600, s) * (0.55 + 0.45 * nA.ridge(x * 0.0009, z * 0.0009, 3));
+  // (no hills within 500 m of the rim: skip their noise)
+  const hills = s <= 500 ? 0 : 75 * smoothstep(500, 2600, s) * (0.55 + 0.45 * nA.ridge(x * 0.0009, z * 0.0009, 3));
   return AMZ.plateau + 3.5 * nA.fbm(x * 0.003, z * 0.003, 3) + hills;
 }
 
@@ -140,8 +149,10 @@ export function amazonHeight(x: number, z: number): number {
   // the flooded forest, then the lagoon: a bowl open to the river. The trees stand on hummocks
   // just above the water; none under the boardwalk's band (z 470-560 round the omega, a 16 m band
   // elsewhere) or the lagoon's glide, so the deck stays a bridge.
-  {
-    const r = Math.hypot((x - FLOODED.x) / FLOODED.rx, (z - FLOODED.z) / FLOODED.rz) * (1 + 0.08 * nB.noise(x * 0.01, z * 0.01));
+  const r0 = Math.hypot((x - FLOODED.x) / FLOODED.rx, (z - FLOODED.z) / FLOODED.rz);
+  // (the noise grows r by 8 % at most: skip it well outside)
+  if (r0 * 0.9 < 1.15) {
+    const r = r0 * (1 + 0.08 * nB.noise(x * 0.01, z * 0.01));
     if (r < 1.15) {
       h = Math.min(h, lerp(AMZ.floodFloor, h, smoothstep(0.85, 1.12, r)));
       const band = x > -345 && x < -120 ? z > 470 && z < 560 : Math.abs(z - 543) < 16;
@@ -161,13 +172,14 @@ export function amazonHeight(x: number, z: number): number {
   h = cut(SHAPES.falls, x, z, h);
   h = cut(SHAPES.gorge, x, z, h);
   // sandbars just above the water
-  for (const b of SANDBARS) {
-    const dx = x - b.x, dz = z - b.z, c = Math.cos(b.rot), sn = Math.sin(b.rot);
+  for (const b of BARS) {
+    if (h >= 0.7) break;
+    const dx = x - b.x, dz = z - b.z, c = b.c, sn = b.sn;
     const r = Math.hypot((dx * c - dz * sn) / b.rx, (dx * sn + dz * c) / b.rz);
-    if (r < 1.3 && h < 0.7) h = lerp(h, AMZ.sandbar, 1 - smoothstep(0.7, 1.15, r));
+    if (r < 1.3) h = lerp(h, AMZ.sandbar, 1 - smoothstep(0.7, 1.15, r));
   }
-  // fine ground roughness, none in the water
-  h += 0.5 * nB.fbm(x * 0.02, z * 0.02, 2) * smoothstep(-0.5, 2, h);
+  // fine ground roughness, none in the water (nor its noise)
+  if (h > -0.5) h += 0.5 * nB.fbm(x * 0.02, z * 0.02, 2) * smoothstep(-0.5, 2, h);
   return h;
 }
 

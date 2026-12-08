@@ -175,6 +175,14 @@ interface Chunk { pos: Float32Array; nor: Float32Array; col: Float32Array; uv: F
 export interface GlowSpot { kind: GlowKind; x: number; y: number; z: number; size: number }
 
 const tmpC = new THREE.Color(), tmpN = new THREE.Matrix3();
+/** Parsed colours (linear r, g, b) by their sRGB string: the Kit colours every face, often with the
+ *  same few strings (load time). */
+const RGB = new Map<string, [number, number, number]>();
+function rgbOf(s: string): [number, number, number] {
+  let c = RGB.get(s);
+  if (!c) RGB.set(s, (c = [tmpC.set(s).r, tmpC.g, tmpC.b]));
+  return c;
+}
 const eA = new THREE.Vector3(), eB = new THREE.Vector3(), eN = new THREE.Vector3(), eP = new THREE.Vector3();
 
 /** The Kit a Part builds into: one per district per LOD (and one per test). */
@@ -196,19 +204,23 @@ export class MergeKit implements Kit {
     const count = p.count - (p.count % 3);
     const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), uv = new Float32Array(count * 2);
     const tint = o.tint ?? '#ffffff';
-    if (typeof tint === 'string') tmpC.set(tint);
-    // colours, in the part's own frame
+    const fixed = typeof tint === 'string' ? rgbOf(tint) : null;
+    const pa = p.array, ps = p.itemSize === 3 && !(p as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && !p.normalized;
+    // colours, in the part's own frame (only a function tint or moss needs each face's centre and normal)
     for (let t = 0; t < count; t += 3) {
-      eA.fromBufferAttribute(p, t + 1).sub(eP.fromBufferAttribute(p, t));
-      eB.fromBufferAttribute(p, t + 2).sub(eP);
-      eN.crossVectors(eA, eB).normalize();
-      const cx = (p.getX(t) + p.getX(t + 1) + p.getX(t + 2)) / 3;
-      const cy = (p.getY(t) + p.getY(t + 1) + p.getY(t + 2)) / 3;
-      const cz = (p.getZ(t) + p.getZ(t + 1) + p.getZ(t + 2)) / 3;
-      if (o.moss !== undefined && eN.y > o.moss) tmpC.set(hash(cx * 0.7, cy * 0.7, cz * 0.7) > 0.5 ? MOSS : MOSS_DARK);
-      else if (typeof tint === 'function') tmpC.set(tint(cx, cy, cz, eN.x, eN.y, eN.z));
-      else if (o.moss !== undefined) tmpC.set(tint);
-      for (let k = 0; k < 3; k++) col.set([tmpC.r, tmpC.g, tmpC.b], (t + k) * 3);
+      let c = fixed;
+      if (o.moss !== undefined || !fixed) {
+        eA.fromBufferAttribute(p, t + 1).sub(eP.fromBufferAttribute(p, t));
+        eB.fromBufferAttribute(p, t + 2).sub(eP);
+        eN.crossVectors(eA, eB).normalize();
+        const cx = ps ? (pa[t * 3] + pa[t * 3 + 3] + pa[t * 3 + 6]) / 3 : (p.getX(t) + p.getX(t + 1) + p.getX(t + 2)) / 3;
+        const cy = ps ? (pa[t * 3 + 1] + pa[t * 3 + 4] + pa[t * 3 + 7]) / 3 : (p.getY(t) + p.getY(t + 1) + p.getY(t + 2)) / 3;
+        const cz = ps ? (pa[t * 3 + 2] + pa[t * 3 + 5] + pa[t * 3 + 8]) / 3 : (p.getZ(t) + p.getZ(t + 1) + p.getZ(t + 2)) / 3;
+        if (o.moss !== undefined && eN.y > o.moss) c = rgbOf(hash(cx * 0.7, cy * 0.7, cz * 0.7) > 0.5 ? MOSS : MOSS_DARK);
+        else if (typeof tint === 'function') c = rgbOf(tint(cx, cy, cz, eN.x, eN.y, eN.z));
+      }
+      const r = c![0], g = c![1], b = c![2];
+      for (let k = 0, j = t * 3; k < 3; k++, j += 3) { col[j] = r; col[j + 1] = g; col[j + 2] = b; }
     }
     // placement
     let m: THREE.Matrix4 | null = o.m ?? null;
@@ -218,8 +230,9 @@ export class MergeKit implements Kit {
       eP.fromBufferAttribute(p, i);
       eN.fromBufferAttribute(n, i);
       if (m) { eP.applyMatrix4(m); eN.applyMatrix3(tmpN).normalize(); }
-      pos.set([eP.x, eP.y, eP.z], i * 3);
-      nor.set([eN.x, eN.y, eN.z], i * 3);
+      const j = i * 3;
+      pos[j] = eP.x; pos[j + 1] = eP.y; pos[j + 2] = eP.z;
+      nor[j] = eN.x; nor[j + 1] = eN.y; nor[j + 2] = eN.z;
     }
     // uv: metres over the cell's tile from the world position, by the face's main axis; or kept
     const cell = o.cell ?? (mat === 'solid' ? CELL.plain : CELL.leafFill);

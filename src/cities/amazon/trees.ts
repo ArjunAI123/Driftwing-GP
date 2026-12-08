@@ -125,10 +125,11 @@ function stamp(m: Uint8Array, x: number, z: number, r: number, bit: number) {
 /** Road spans (route, from, to in m) whose near forest is thinned: Buttress Alley and the Canopy
  *  Stair on the sprint (the root fins, the Hollow and the light shafts carry them). */
 export const THIN_SPANS: [string, number, number][] = [['amazon-canopy', 250, 624], ['amazon-canopy', 1150, 1585]];
+/** Each route's Track, built once for the mask, the flight check and the road grid (load time). */
+const tracks: Record<string, Track> = {};
+const track = (id: string) => (tracks[id] ??= new Track(ROUTES[id]()));
 function buildMask() {
   const m = new Uint8Array(MNX * MNZ);
-  const tracks: Record<string, Track> = {};
-  const track = (id: string) => (tracks[id] ??= new Track(ROUTES[id]()));
   for (const [id, a, b] of THIN_SPANS) {
     const t = track(id);
     for (let i = Math.round(a / t.ds); i <= Math.round(b / t.ds); i += 4) stamp(m, t.x[i], t.z[i], NEAR, THIN);
@@ -151,11 +152,10 @@ export function inThin(x: number, z: number) {
 }
 
 /** Within a flight span's verge reach (the mask is coarse: this checks the road itself). */
-const flightTracks: Record<string, Track> = {};
 export function nearFlight(x: number, z: number) {
   if (!(maskAt(x, z) & VERGE)) return false;
   for (const id of Object.keys(FLIGHT_SPANS)) {
-    const t = (flightTracks[id] ??= new Track(ROUTES[id]()));
+    const t = track(id);
     for (const [a, b] of FLIGHT_SPANS[id]) {
       for (let i = Math.round(a / t.ds); i <= Math.round(b / t.ds); i++) {
         if ((t.x[i] - x) ** 2 + (t.z[i] - z) ** 2 < FLIGHT_CLEAR * FLIGHT_CLEAR) return true;
@@ -178,7 +178,7 @@ let roads: Float32Array | null = null;
 function buildRoads() {
   const d = new Float32Array(RNX * RNZ).fill(1e9);
   for (const id of Object.keys(ROUTES)) {
-    const t = new Track(ROUTES[id]());
+    const t = track(id);
     for (let i = 0; i < t.n; i++) {
       const ix = Math.round((t.x[i] - RX0) / RC), iz = Math.round((t.z[i] - RZ0) / RC);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
