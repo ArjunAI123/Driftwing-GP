@@ -69,6 +69,9 @@ export interface RouteDef {
   runoff?: RunoffDef;
   /** how the run-off's far end is closed (default: by the theme, else trestles and blocks) */
   closure?: { style: 'trestle' | 'gate'; extras: ('blocks' | 'logs' | 'heap')[] };
+  /** stretches [from, to] (m along the road) where bridges stand no pillars, so a span hangs free
+   *  (default: none) */
+  pillarGaps?: [number, number][];
 }
 
 /**
