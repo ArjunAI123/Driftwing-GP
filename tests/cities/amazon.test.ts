@@ -50,7 +50,7 @@ describe('P1 ground, routes and events', () => {
 
   it('holds the heights and zones of CITY.md 4.2 (±0.15 m)', ({ expect }) => {
     const P: [number, number, number, string][] = [
-      [78, -508, 51.71, 'clearing'], [290, -345, 50.49, 'clearing'], [-565, -42, 5.13, 'varzea'], [476.8, -199.8, 49.46, 'terra'],
+      [430, -415, 52.66, 'clearing'], [290, -345, 50.49, 'clearing'], [-565, -42, 5.13, 'varzea'], [476.8, -199.8, 49.46, 'terra'],
       [471.2, -168.2, 45.33, 'face'], [150, -472, 38.04, 'gorge'], [70, 478, 3.0, 'varzea'], [108, 540, 4.28, 'varzea'],
       [1295, 384, 0.58, 'beach'], [1295, 345, 3.46, 'varzea'], [230, -398, 51.07, 'clearing'], [-235, 518, -0.7, 'river'],
       [-360, 108, 0.4, 'beach'], [123.4, -505, 52.53, 'terra'], [171.1, -473.6, 52.32, 'terra'],
@@ -72,7 +72,7 @@ describe('P1 ground, routes and events', () => {
 
   it('paints the ground in range for every biome', ({ expect }) => {
     const o = { r: 0, g: 0, b: 0, veg: 0, rock: 0, tone: 0 };
-    for (const [x, z] of [[78, -508], [-565, -42], [471.2, -168.2], [150, -472], [1295, 384], [-235, 518], [290, -345], [-300, 540], [600, 900], [140, -800]]) {
+    for (const [x, z] of [[430, -415], [-565, -42], [471.2, -168.2], [150, -472], [1295, 384], [-235, 518], [290, -345], [-300, 540], [600, 900], [140, -800]]) {
       for (const rd of [0, 2, 20, 99]) {
         const h = p1Terrain.amazonHeight(x, z);
         p1Land.ground(x, z, h, 0.8, rd, 'canopy', o);
@@ -417,7 +417,8 @@ describe('P1 ground, routes and events', () => {
   });
 
   it('solves Sun in the Crown\'s sun onto the Mother Tree\'s crown (CITY.md 12.5)', ({ expect }) => {
-    const dx = 78 - 92, dy = 150 - 5.2, dz = -508 - 470;
+    const { top } = p1Places.MOTHER;
+    const dx = top.x - 92, dy = top.y - 5.2, dz = top.z - 470;
     const s = p1Tod.sunToward(dx, dy, dz);
     expect(Math.abs(s.hour - p1Events.CROWN.hour)).toBeLessThan(1e-3);
     expect(Math.abs(s.yaw - p1Events.CROWN.yaw)).toBeLessThan(1e-3);
@@ -1396,7 +1397,7 @@ describe('P6 nature', async () => {
       if (d >= fullAt && shellHeight(x, z) !== null) { expect(y).toBeCloseTo(canopyTop(x, z) - 1.5, 3); full++; }
     }
     expect(full).toBeGreaterThan(1000);
-    expect(shellHeight(78, -508 + 0), 'the Mother Tree\'s glade is open').toBeNull();
+    expect(shellHeight(430, -415), 'the Mother Tree\'s glade is open').toBeNull();
   });
 
   it('the shell extra draws one mesh that casts no shadow and paints no lettering', async () => {

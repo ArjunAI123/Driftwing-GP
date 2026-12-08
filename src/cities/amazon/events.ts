@@ -13,9 +13,9 @@ import { CLOUDBURST, FIREFLY_NIGHT, HUMID_HAZE, MORNING_STEAM, clear } from './s
 const ALL = ['A', 'B', 'C', 'D'];
 
 /** Sun in the Crown: the hour and sun yaw that put the setting sun on the Mother Tree's crown top
- *  (78, 150, −508) seen from the circuit's line (92, 3.0, 470) with the eye 2.2 m up (tod.ts
- *  sunToward(78 − 92, 150 − 5.2, −508 − 470)). A test checks they still agree. */
-export const CROWN = { hour: 18.4622, yaw: 1.7118 };
+ *  (places.ts MOTHER.top: 430, 151, −415) seen from the circuit's line (92, 3.0, 470) with the eye
+ *  2.2 m up (tod.ts sunToward(430 − 92, 151 − 5.2, −415 − 470)). A test checks they still agree. */
+export const CROWN = { hour: 18.4371, yaw: 2.0971 };
 
 export const EVENTS: EventDef[] = [
   {

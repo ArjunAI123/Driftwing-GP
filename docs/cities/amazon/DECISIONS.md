@@ -586,3 +586,19 @@ at 105 km/h, hour 20.4 (`hourOverride`, so the HUD clock still shows the start's
 centre dashes and the posts' reflectors carry it. On the boardwalk (s 1,317, 81 km/h, not kept) the planks read only
 round the lanterns and in the near headlight pool; the deck's far left is black and its edge reads by the lantern
 posts alone. Engine lighting not changed.
+
+## M3 Mother Tree move
+
+**The Mother Tree moved from (78, 51.7, −508) to (430, 52.7, −415), yaw −2.69 (data only).** From Golden Canopy's
+grid camera (95, 6, 551, looking −z) the old crown sat straight ahead at about 1,070 m, behind the gantry's banner and
+signal lights. The grid frame's only open sky beside the gantry is the strip between its right post and the
+grandstand's roof and near trees; a plateau tree at about 21° right of the straight lands there (the left of the frame
+is near forest under the HUD). At (430, −415) its pale trunk and crown tiers stand in that strip (shots/grid.jpg,
+Medium, pause, frames 4); the sun at 17:00 is behind the camera (about 150° off). The spot is terra firme, ground
+51.6–54.3 m within 30 m, about 76 m from the nearest centre line (crown edge ≥ 32 m off it, no flight span near),
+177 m beyond the end of the Leap's glide line, 141 m from the Sentinel and outside the Sun Terrace's clearing. The glade
+(CLEARINGS, r 34) moved with it; `top`/`crown` y follow the new ground (+1.0 m); yaw turned by the change in
+bearing to the grid. The Leap's glide now looks straight at it beyond the landing (east). Sun in the Crown's `CROWN`
+re-solved from `MOTHER.top` (hour 18.4371, yaw 2.0971; the test now reads `MOTHER.top`, same 0.3° check); from the
+circuit's start straight the crown is about 21° right of the road instead of dead ahead. Tests pinning the old
+glade (height/zone row, ground sample, shell hole) follow the new spot; check:world passes unchanged.

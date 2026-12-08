@@ -86,11 +86,12 @@ export const FALLS = {
 /** The gorge's head pit (the falls pool) and the pool's sandbar. */
 export const GORGE = { x: 150, z: -430, r: 40, sandbar: { x: 170, z: -413 } };
 
-/** The Mother Tree: a 100 m emergent kapok behind the falls. */
+/** The Mother Tree: a 100 m emergent kapok on the plateau east of the falls (M3 moved it from
+ *  (78, −508) so the grid sees it beside the start gantry, not behind its banner). */
 export const MOTHER = {
-  x: 78, y: 51.7, z: -508, yaw: -2.35,
-  trunk: 6, buttress: 18, crown: { r: 38, y0: 108, y1: 152, maxR: 44 },
-  top: { x: 78, y: 150, z: -508 },
+  x: 430, y: 52.7, z: -415, yaw: -2.69,
+  trunk: 6, buttress: 18, crown: { r: 38, y0: 109, y1: 153, maxR: 44 },
+  top: { x: 430, y: 151, z: -415 },
   glade: 34,
 };
 
@@ -158,7 +159,7 @@ export const TEPUIS = [
 export const CLEARINGS = [
   { name: 'Sun Terrace', x: 284, z: -345, r: 70 },
   { name: 'Leap east rim', x: 232, z: -400, r: 25 },
-  { name: 'Mother Tree glade', x: 78, z: -508, r: 34 },
+  { name: 'Mother Tree glade', x: 430, z: -415, r: 34 },
 ] as const;
 
 export type DistrictId = 'start' | 'creek' | 'stair' | 'plateau' | 'causeway' | 'finish' | 'lagoon';
