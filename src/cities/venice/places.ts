@@ -66,8 +66,11 @@ export const LM: Record<string, LmBox> = {
   LN: { x: 46, z: -110, w: 14, d: 3, h: 2 },
   // the Punta (P3)
   SA: span(-472.5, -414.0, 86.3, 123.7, 62), // V3
-  DT: { x: -369.2, z: 137.6, w: 9, d: 9, h: 25.6 }, // §5.2: moved 9 m off the Volo line
-  DO: span(-371, -361, 75, 132, 12), // §5.2: shortened to z 75…132
+  // §5.2 moved DT 9 m off the Volo line to (-369.2, 137.6), which left it 2.6 m from the detour's
+  // corridor edge; P1 moved it to stand 5.8 m beyond the corridor and 32 m off the Volo lines, on DO's
+  // south end, and shortened DO to match
+  DT: span(-370.5, -361.5, 129, 138, 25.6),
+  DO: span(-371, -361, 75, 129, 12),
   // across the Bacino (P3, V6)
   SG: span(150 - 73, 150 + 73, 402, 476, 75), // origin (150, 430), facade at z 402, 146 × 74
   GU: span(-600 - 19, -600 + 19, 395, 451, 50), // Il Voto: origin (-600, 420), facade at z 395, 38 × 56
@@ -82,7 +85,7 @@ export const LM: Record<string, LmBox> = {
   AS: { x: 615, z: -20, w: 70, d: 16, h: 26, water: true },
   SL: { x: 232.5, z: -95, w: 145, d: 66, h: 20 }, // the blocks 18 m, the church block 20 m
   MK: { x: -427, z: -111, w: 84, d: 40, h: 9.5 }, // §5.2: capped at 9.5 m
-  GE: span(-270, -223, -50, 26, 22), // §5.2: trimmed to x -270…-223
+  GE: span(-270, -223, -40, 26, 22), // §5.2: trimmed to x -270…-223; P1: and to z -40, 20 m clear of R2's flight span
   GW: { x: -410, z: -10, w: 60, d: 50, h: 22 },
   ZT: { x: -507.5, z: 145, w: 55, d: 30, h: 30 }, // the warehouses 12-18 m, the twin towers 30 m
   CR: { x: -605, z: -105, w: 60, d: 24, h: 9 },
@@ -90,7 +93,7 @@ export const LM: Record<string, LmBox> = {
   CD: { x: -870, z: -818, w: 26, d: 20, h: 22 },
   SP: { x: -612, z: -350, w: 26, d: 60, h: 38 }, // the church 10 m, its detached campanile 38 m
   VI: { x: -2600, z: -560, w: 60, d: 40, h: 18 },
-  GS: { x: -2520, z: -620, w: 80, d: 12, h: 8 },
+  GS: { x: -2520, z: -619, w: 80, d: 12, h: 8 }, // 1 m south of LAYOUT's, to keep 4 m from the corridor
   RS: { x: -1440, z: -655, w: 90, d: 40, h: 14 },
   IF: { x: -2050, z: -770, w: 70, d: 50, h: 22 },
   PT1: { x: -1505, z: -754, w: 12, d: 12, h: 24 },
