@@ -9,6 +9,7 @@ import type { CityExtra, ExtrasContext } from '../../artTypes';
 import type { BandLike } from '../../../game/tvCams';
 import type { QualityName } from '../../../core/save';
 import { amzMaterials } from './materials';
+import { DISTRICTS } from '../places';
 
 export type Lod = 0 | 1 | 2;
 export type MatId = 'solid' | 'leaf';
@@ -463,16 +464,10 @@ export function prismGeo(poly: [number, number][], y0: number, h: number, batter
 // ---------------------------------------------------------------------------------------------
 // Districts: merged meshes per material per LOD, the LOD manager, shadows and the glow draw.
 
-/** Each district's bounds, x0, x1, z0, z1 (CITY.md 3.4). */
-export const DISTRICT_BOUNDS: Record<DistrictId, [number, number, number, number]> = {
-  start: [0, 300, 380, 720],
-  creek: [-650, 0, -150, 450],
-  stair: [-560, -160, -340, -50],
-  plateau: [-20, 560, -620, -150],
-  causeway: [450, 1300, -250, 360],
-  finish: [1000, 1800, 300, 700],
-  lagoon: [-460, 0, 450, 650],
-};
+/** Each district's bounds, x0, x1, z0, z1 (CITY.md 3.4; `DISTRICTS` in places.ts). */
+export const DISTRICT_BOUNDS = Object.fromEntries(
+  Object.entries(DISTRICTS).map(([k, b]) => [k, [b.x0, b.x1, b.z0, b.z1]]),
+) as Record<DistrictId, [number, number, number, number]>;
 export const DISTRICT_IDS = Object.keys(DISTRICT_BOUNDS) as DistrictId[];
 
 /** LOD thresholds as shares of the scenery distance D, and their hysteresis. */
