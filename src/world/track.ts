@@ -64,6 +64,32 @@ export interface DriftZoneDef {
   name: string;
 }
 
+/** A stretch, in metres along the road, with its own barrier (RouteDef.barrierZones). */
+export interface BarrierZoneDef {
+  from: number;
+  to: number;
+  kind: BarrierKind;
+  /** one side only: +1 the road's right (Track.rx), -1 its left (default: both sides).
+   *  Read from Stage 1 (W3). */
+  side?: 1 | -1;
+  /** that side has no collision wall, so a car can leave the road there (default false). Never
+   *  inferred from kind 'none': 'none' without `open` is still walled. Read from Stage 1 (W3). */
+  open?: boolean;
+  /** seconds of fall camera before the fade, for a car that falls off this zone (default 1.0).
+   *  Read from Stage 1 (W4). */
+  fallCamera?: number;
+}
+
+/** When a car that left the road counts as fallen (RouteDef.fall). Read from Stage 1 (W4). */
+export interface FallRule {
+  /** metres below the road at its nearest sample (default 6) */
+  depth?: number;
+  /** seconds the car must stay that low (default 0.5) */
+  hold?: number;
+  /** the fade's colour before the respawn (sRGB hex, default '#000000') */
+  fade?: string;
+}
+
 export interface RouteDef {
   id: string;
   name: string;
@@ -87,7 +113,7 @@ export interface RouteDef {
   /** minimum road height above the sea */
   minY?: number;
   /** zones, in metres along the road, that use a different barrier */
-  barrierZones?: { from: number; to: number; kind: BarrierKind }[];
+  barrierZones?: BarrierZoneDef[];
   /** how high (m) the road may stand above the ground on an earth bank before it becomes a
    *  bridge (default 7) */
   bridgeAbove?: number;
@@ -96,6 +122,9 @@ export interface RouteDef {
   startWing?: number;
   /** stretches where drift points count double */
   driftZones?: DriftZoneDef[];
+  /** when a car that left the road counts as fallen (default: FallRule's defaults).
+   *  Read from Stage 1 (W4). */
+  fall?: FallRule;
   /** open routes: road that carries on past the old end, where finished cars stop (see RunoffDef) */
   runoff?: RunoffDef;
   /** how the run-off's far end is closed (default: by the theme, else trestles and blocks) */
