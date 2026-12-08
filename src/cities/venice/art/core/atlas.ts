@@ -1,8 +1,7 @@
 // The Venice atlases (CITY.md §6.1, LANDMARKS §2.1): painted once per size from cells.ts's patterns
 // into DataTextures (no canvas, so they paint in Node tests too).
 // - Colour atlas, RGBA sRGB, 2048² (1024² on Low): RGB colour, A = tint mask.
-// - Mask atlas, RGBA linear, half the size: R lit windows (each window its own 0.3..1 value, for the
-//   night hash), G glass / gilding (smooth), B floodlight receptivity.
+// - Mask atlas, RGBA linear, half the size: R lit windows, G glass / gilding (smooth), B floodlight receptivity.
 // Layout: tiles and pics take a 256 px slot (tall tiles 256 x 512) with 8 px wrapped gutters, swatches a
 // 64 px slot; sizes scale with the atlas. Both atlases share the layout in normalized coordinates.
 
@@ -75,8 +74,8 @@ function paintCell(cell: Cell, iw: number, ih: number): { col: Uint8Array; mask:
       col[o + 2] = Math.round(Math.min(1, rgb[2]) * 255); col[o + 3] = a * 255;
       const isGlass = c === GLASS;
       const lit = cell.lit && (cell.kind === 'swatch' || isGlass || (c !== base && lum(c) < 0.3));
-      // each window its own value so the night hash picks windows, not whole bays
-      mask[o] = lit ? Math.round((cell.kind === 'swatch' ? 1 : 0.3 + 0.7 * (Math.floor(u * 4) / 3)) * 255) : 0;
+      // lit windows (the shader picks windows by where they sit in the bay)
+      mask[o] = lit ? 255 : 0;
       mask[o + 1] = isGlass || glassy ? 255 : 0;
       mask[o + 2] = cell.flood && !isGlass ? 255 : 0;
       mask[o + 3] = 255;

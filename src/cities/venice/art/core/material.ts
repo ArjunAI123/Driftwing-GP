@@ -98,8 +98,13 @@ const FRAG_MAP = /* glsl */ `
   vec2 vT = vVUv / max(vVTRM.xy, vec2(0.001));
   vec2 vDx = mix(mix(vec2(0.0), dFdx(vVUv), vIsPic), dFdx(vT), vIsTile) * vVRect.zw;
   vec2 vDy = mix(mix(vec2(0.0), dFdy(vVUv), vIsPic), dFdy(vT), vIsTile) * vVRect.zw;
+  // keep the filter footprint inside the cell's gutter (8 px at 2048: at most 6 px here), so far mips
+  // and anisotropic taps never reach a neighbouring cell
+  vDx *= min(1.0, VENICE_MAX_GRAD / max(length(vDx), 1e-7));
+  vDy *= min(1.0, VENICE_MAX_GRAD / max(length(vDy), 1e-7));
   vec2 vF = mix(mix(vec2(0.5), clamp(vVUv, 0.0, 1.0), vIsPic), fract(vT), vIsTile);
-  vec2 vAUv = vVRect.xy + vF * vVRect.zw;
+  // stay half a texel inside the inner rect, so bilinear taps never cross into the gutter's far side
+  vec2 vAUv = vVRect.xy + clamp(vF * vVRect.zw, vec2(VENICE_TEXEL), vVRect.zw - vec2(VENICE_TEXEL));
   vec4 vAt = textureGrad(uAtlas, vAUv, vDx, vDy);
   vec4 vMk = textureGrad(uMask, vAUv, vDx, vDy);
 #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
@@ -110,15 +115,21 @@ const FRAG_MAP = /* glsl */ `
 `;
 
 const FRAG_EMISSIVE = /* glsl */ `
-  {
+  if (uLights > 0.02) {
+    // a window's id from where it sits in the bay (never from filtered mask values, which speckle)
     vec2 vTile = floor(vT) * vIsTile;
-    float vSeed = vHash(vTile + floor(vVWorld.xz / 31.0) * 1.7 + vMk.r * 13.0);
-    float vOn = step(0.05, vMk.r) * step(vSeed, uLitShare);
-    float vPick = vHash(vTile.yx + floor(vVWorld.zx / 31.0) + vMk.r * 7.0 + 3.1);
+    float vWinId = floor(fract(vT.x) * 4.0) * vIsTile;
+    float vSeed = vHash(vTile + floor(vVWorld.xz / 31.0) * 1.7 + vWinId * 13.0);
+    float vOn = step(0.5, vMk.r) * step(vSeed, uLitShare);
+    float vPick = vHash(vTile.yx + floor(vVWorld.zx / 31.0) + vWinId * 7.0 + 3.1);
     vec3 vWin = vPick < 0.6 ? vec3(1.0, 0.624, 0.254) : vPick < 0.82 ? vec3(1.0, 0.761, 0.434) * 1.27 : vPick < 0.94 ? vec3(1.0, 0.434, 0.162) : vec3(0.479, 0.578, 1.0);
     totalEmissiveRadiance += vWin * 1.1 * vOn * uLights;
+    // floodlight: warm and moderate (ATMOSPHERE §9.5), the lit stone kept under ~0.6 luminance so with
+    // the moon it stays under ~0.8 before tone mapping
     float vFt = clamp((vVWorld.y - vVFloodY.x) / max(vVFloodY.y - vVFloodY.x, 0.01), 0.0, 1.0);
-    totalEmissiveRadiance += diffuseColor.rgb * vVFloodC.rgb * vVFloodC.a * vMk.b * uLights * mix(1.0, vVFloodY.z, vFt);
+    vec3 vFl = diffuseColor.rgb * vVFloodC.rgb * (0.45 * vVFloodC.a * vMk.b * uLights * mix(1.0, vVFloodY.z, vFt));
+    float vFlL = dot(vFl, vec3(0.2126, 0.7152, 0.0722));
+    totalEmissiveRadiance += vFl * min(1.0, VENICE_FLOOD_MAX / max(vFlL, 1e-5));
   }
 `;
 
@@ -151,6 +162,11 @@ export function makeAtlasMaterial(o: AtlasMaterialOpts): THREE.MeshStandardMater
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   m.name = `venice-atlas-${o.variant}`;
   m.defines = {
+    // the largest filter footprint (atlas uv): 6 px of a 2048 atlas, inside the 8 px gutter at every size
+    VENICE_MAX_GRAD: (6 / 2048).toFixed(8),
+    // half a texel of the (half-size) mask atlas
+    VENICE_TEXEL: (1 / o.atlas.size).toFixed(8),
+    VENICE_FLOOD_MAX: '0.6',
     ...(o.variant === 'float' ? { VENICE_FLOAT_CELL: '' } : {}),
     ...(o.variant === 'skyline' ? { VENICE_SKYLINE: '' } : {}),
   };
