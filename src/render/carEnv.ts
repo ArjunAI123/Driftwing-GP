@@ -15,22 +15,32 @@ export const NIGHT_ENV = 0.35;
 /** The paint's reflection strength at night, enough for the body to read against the road. */
 export const NIGHT_FLOOR = 1.2;
 
-/** The paint's strength for a scene strength: the scene's own in the day; below DAY_ENV it
- *  rises smoothly as the sky darkens, to NIGHT_FLOOR at night. The night sky in the reflections
- *  is dark blue, so even 1.2 shows the body's shape without making it glow. */
-export function paintEnv(env: number) {
-  if (env >= DAY_ENV) return env;
-  const t = THREE.MathUtils.smoothstep(env, NIGHT_ENV, DAY_ENV);
-  return NIGHT_FLOOR + (DAY_ENV - NIGHT_FLOOR) * t;
+/** The garage's paint strength at night: the car on the turntable stands in the dark with no
+ *  road lights near it, so it needs more than the race to read. */
+export const GARAGE_FLOOR = 1.6;
+
+/** How far into the night the scene is: 0 in the day (env at or above DAY_ENV), 1 at night. */
+function nightness(env: number) {
+  return 1 - THREE.MathUtils.smoothstep(env, NIGHT_ENV, DAY_ENV);
 }
 
-/** A material's strength: its own strength next to the paint's, times the paint's strength. */
-export function carEnvIntensity(own: number, env: number) {
-  return (own / PAINT_OWN) * paintEnv(env);
+/** The paint's strength for a scene strength: the scene's own in the day; below DAY_ENV it
+ *  rises smoothly as the sky darkens, to the floor at night. The night sky in the reflections
+ *  is dark blue, so even 1.2 shows the body's shape without making it glow. */
+export function paintEnv(env: number, floor = NIGHT_FLOOR) {
+  if (env >= DAY_ENV) return env;
+  return DAY_ENV + (floor - DAY_ENV) * nightness(env);
+}
+
+/** A material's strength. In the day every material shows the scene's strength, as it always
+ *  did; towards night each one blends to its own strength next to the paint's (own / 1.35). */
+export function carEnvIntensity(own: number, env: number, floor = NIGHT_FLOOR) {
+  const ratio = 1 + (own / PAINT_OWN - 1) * nightness(env);
+  return ratio * paintEnv(env, floor);
 }
 
 type EnvMaterial = THREE.MeshStandardMaterial & { userData: { ownEnv?: number } };
-interface CarEnvState { materials: EnvMaterial[]; env: number; garage: boolean; map: THREE.Texture | null }
+interface CarEnvState { materials: EnvMaterial[]; env: number; floor: number; map: THREE.Texture | null }
 const states = new WeakMap<THREE.Object3D, CarEnvState>();
 
 function collect(root: THREE.Object3D): CarEnvState {
@@ -47,24 +57,24 @@ function collect(root: THREE.Object3D): CarEnvState {
       materials.push(s);
     }
   });
-  return { materials, env: NaN, garage: false, map: null };
+  return { materials, env: NaN, floor: NaN, map: null };
 }
 
 /** Call each frame for each car in the race scene, after the sky has set the scene's
- *  reflections. In the garage (garage = true) every material keeps the scene's strength,
- *  as it always had. Allocates nothing after the first call for a car. */
+ *  reflections. The garage (garage = true) gets the higher GARAGE_FLOOR at night.
+ *  Allocates nothing after the first call for a car. */
 export function updateCarEnv(root: THREE.Object3D, scene: THREE.Scene, garage = false) {
   const map = scene.environment;
   if (!map) return;
   let st = states.get(root);
   if (!st) states.set(root, (st = collect(root)));
-  const env = scene.environmentIntensity;
-  if (st.env === env && st.garage === garage && st.map === map) return;
+  const env = scene.environmentIntensity, floor = garage ? GARAGE_FLOOR : NIGHT_FLOOR;
+  if (st.env === env && st.floor === floor && st.map === map) return;
   st.env = env;
-  st.garage = garage;
+  st.floor = floor;
   st.map = map;
   for (const m of st.materials) {
     m.envMap = map;
-    m.envMapIntensity = garage ? env : carEnvIntensity(m.userData.ownEnv!, env);
+    m.envMapIntensity = carEnvIntensity(m.userData.ownEnv!, env, floor);
   }
 }
