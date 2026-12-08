@@ -30,3 +30,11 @@
   shader reads `v` down from the canvas top, so every wall cell (crowd strips, storeys, the tifo) draws upside down.
   The fix belongs in `core.ts`/`materials.ts` (e.g. `v = -(y - y0)`, or `1 - fract` in `SAMPLE`); La Caldera follows
   the Kit's convention and turns right side up with it.
+- **Modern look (the lead's steer, so it never reads like Rome's arena):** brushed-steel fins with every 7th copper
+  as the only copper accent, a steel rim tube, pale board-marked concrete for the plinth (no brick), cool glass,
+  an off-white membrane roof (stucco-class flat speckle) on white steel ribs, graphite roof edges and jambs, steel
+  soffits, one-colour slate-teal seats, a dark-green run-off instead of the ochre albero, and four floodlight masts
+  (steel, 20 m over the roof ends at ±53° from the axis, lamp banks aimed at the centre spot, flood-class glow).
+- **Apex 12:** the gate now has `minApex` 12 and `CALDERA_LINE.apex` is 12; the slot follows the line, so the
+  stadium is only valid for apex ≥ 12 lines (8.3 is no longer tested).
+- **Wall textures:** `materials.ts` now samples `1 - fract(mG.y)`, so wall cells are upright; nothing to change here.

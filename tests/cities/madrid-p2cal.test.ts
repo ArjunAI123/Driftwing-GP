@@ -1,5 +1,5 @@
 // La Caldera (D2): CITY.md 6.4's six clearance rules at both built LODs against both routes' real
-// gate lines (from Track) at apex 8.3 and 12, the triangle budget of 6.3, the draws, and the
+// gate lines (from Track) at their apex (the gate's minApex 12) and at CALDERA_LINE's, the triangle budget of 6.3, the draws, and the
 // camera-driven staging of 6.6. (To be folded into madrid.test.ts's P2 block.)
 
 import { describe, it, expect } from 'vitest';
@@ -17,10 +17,10 @@ import { atmosphereFor } from './madrid-p2core.helpers';
 
 const tracks = [new Track(ROUTES['madrid-paseo']()), new Track(ROUTES['madrid-anillo']())];
 const realLines: GateLine[] = tracks.map((t) => ({ start: t.gates[0].start, target: t.gates[0].target, apex: t.gates[0].apex }));
-/** each route's real line at its own apex, at CALDERA_LINE's 8.3 and at 12 (E1) */
+/** each route's real line at its own apex and at CALDERA_LINE's (both 12 now that the gate has minApex 12) */
 const LINES: { name: string; l: GateLine }[] = [];
 realLines.forEach((l, i) => {
-  for (const apex of [l.apex, CALDERA_LINE.apex, 12]) LINES.push({ name: `${tracks[i].def.id} apex ${apex.toFixed(2)}`, l: { ...l, apex } });
+  for (const apex of new Set([l.apex, CALDERA_LINE.apex, 12])) LINES.push({ name: `${tracks[i].def.id} apex ${apex.toFixed(2)}`, l: { ...l, apex } });
 });
 
 interface Built { pos: Float32Array[]; tris: Record<string, number> }
