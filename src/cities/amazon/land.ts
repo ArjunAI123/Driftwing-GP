@@ -58,7 +58,7 @@ const STYLE: Record<string, Style> = {
   // as red laterite between bare trunks)
   varzea: S('#2f2e1c', '#34482a', 0.55, '#3a5226', '#6f6558'),
   flooded: S('#4a3a28', '#2a2218', 0.4, '#3a4a22', '#6f6558'),
-  face: S('#9a4a2c', '#7a3a22', 0.3, '#4a6a2a', '#6f6558'),
+  face: S('#7a4a30', '#5e3c26', 0.3, '#4a6a2a', '#6f6558'), // (#9a4a2c read as a red cliff: vines take most of it now)
   terra: S('#33301d', '#36502a', 0.6, '#3f5a2a', '#6f6558'),
   gorge: S('#2e2b28', '#2f4a2a', 0.3, '#2f4a2a', '#3a3632'),
   clearing: S('#6b8a3a', '#7d9a46', 0.5, '#7d9a46', '#8e4a2b'),
@@ -107,7 +107,7 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
   if (biome === 'face') {
     const band = (((h % 3.2) + 3.2) % 3.2) < 0.6;
     if (band) mixInto(o, STRATA, 0.8);
-    if (landNoise(x * 8, z * 8) > 0.4) { mixInto(o, VINES, 0.75); o.veg = 0.7; }
+    if (landNoise(x * 8, z * 8) > -0.15) { mixInto(o, VINES, 0.8); o.veg = 0.7; }
     const steep = smoothstep(0.92, 0.6, ny);
     mixInto(o, LATERITE, 0.3 * (1 - steep));
     mixInto(o, st.rock, 0.7 * steep);
@@ -141,7 +141,7 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
   }
   // the verge: bare laterite within 3 m of the corridor, worn ground out to 8 m
   if (roadDist < 8) {
-    const k = roadDist < 3 ? 0.75 : 0.75 * (1 - (roadDist - 3) / 5);
+    const k = roadDist < 3 ? 0.5 : 0.5 * (1 - (roadDist - 3) / 5); // (0.75: read as red earth in golden light)
     mixInto(o, LATERITE, k);
     o.veg *= 1 - k * 0.8;
   }

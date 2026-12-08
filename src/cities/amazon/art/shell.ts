@@ -18,18 +18,19 @@ export const SHELL = { x0: -1700, x1: 2100, z0: -3200, z1: 1100, grid: 36, lowGr
 /** The hole's and the skirt's edges at (x, z): in the dry forest (terra firme and várzea) the skirt
  *  comes in to 62-100 m as a green wall behind the near trunks, so the forest never reads as a park
  *  with sky between its trunks (the review's fix); elsewhere 110-140 m. */
-export function shellEdges(x: number, z: number, h = amazonHeight(x, z)): [number, number] {
+export function shellEdges(x: number, z: number, h = amazonHeight(x, z), near = true): [number, number] {
   const zn = zoneAt(x, z, h);
-  return zn === 'terra' || zn === 'varzea' ? [SHELL.nearHole, SHELL.nearFull] : [SHELL.hole, SHELL.full];
+  return near && (zn === 'terra' || zn === 'varzea') ? [SHELL.nearHole, SHELL.nearFull] : [SHELL.hole, SHELL.full];
 }
 
 /** The shell's height at a vertex, or null where it has a hole (near a road, open ground, the
- *  escarpment's face where the canopy is under 10 m). */
-export function shellHeight(x: number, z: number): number | null {
+ *  escarpment's face where the canopy is under 10 m). `near` false keeps the far edges everywhere
+ *  (Low's 72 m grid is too coarse for the near wall: it reads as slabs). */
+export function shellHeight(x: number, z: number, near = true): number | null {
   const d = roadDist(x, z);
   if (d < SHELL.nearHole) return null;
   const h = amazonHeight(x, z);
-  const [hole, full] = shellEdges(x, z, h);
+  const [hole, full] = shellEdges(x, z, h, near);
   if (d < hole) return null;
   const top = canopyTop(x, z);
   if (top <= 0) return null;
@@ -47,7 +48,7 @@ export function shellGeometry(grid: number): THREE.BufferGeometry {
   const c = new THREE.Color(), wet = new THREE.Color('#4a6a30').multiplyScalar(1 / 0.42);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = SHELL.x0 + i * grid, z = SHELL.z0 + j * grid, k = j * nx + i;
-    const y = shellHeight(x, z);
+    const y = shellHeight(x, z, grid <= SHELL.grid);
     const h = amazonHeight(x, z);
     ok[k] = y === null ? 0 : 1;
     ys[k] = y ?? Math.max(h, -1) + 3;
