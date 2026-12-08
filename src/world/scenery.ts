@@ -58,7 +58,7 @@ export function createSceneryMaterial() {
 export interface SceneryBuild {
   group: THREE.Group;
   /** whether the trees are drawn as batches (SceneryOptions.batched, and the city's shapes allow it) */
-  batched: boolean;
+  batched?: boolean;
   /** show cells within `maxDist` of the camera (fog hides the rest), draw far-off near cells with the
    *  simple trees, and give the sun's shadow map only the trees inside its box. `frameHeight` is the
    *  height in pixels the frame is drawn at. */
