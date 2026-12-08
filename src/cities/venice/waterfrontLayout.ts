@@ -1,8 +1,8 @@
 // Venice's waterfront layout (CITY.md §9): the quay walls' lines (from region.ts's quayEdges, moved
 // out to the engine fill's edge where the road runs along the water, §3.5), the mooring groups,
 // paline, bollards and the causeway's bricole, the bridge dress for every dressed span, the
-// footbridges over the rii, the static boats and the movers' paths. Everything keeps 12.6 m from the
-// Volo's lines. The pontoons (kind `pontoon`, `water: true`) are the only props it registers.
+// footbridges over the rii, the static boats and the movers' paths. Everything that stands up keeps
+// 12.6 m from the Volo's lines; the walls are ground-level dress and run on under them. The pontoons (kind `pontoon`, `water: true`) are the only props it registers.
 // Pure TS (no three.js). The art in art/waterfront/ draws what this file lays out.
 
 import type { Track } from '../../world/track';
@@ -113,8 +113,8 @@ function resample(track: Track, pts: [number, number][], closed: boolean): [numb
 }
 
 /** The wall runs for this route: within 720 m of it, the face moved out where the road's fill
- *  holds the ground above water, cut where it would come within 12.6 m of a Volo line or into the
- *  corridor off a bridge. */
+ *  holds the ground above water, cut only where it would run into the corridor off a bridge. Under
+ *  the Volo too: walls are ground-level dress, exempt from the 12.6 m glide rule. */
 export function quayLines(track: Track): QuayLine[] {
   const out: QuayLine[] = [];
   for (const e of routeQuayEdges()) {
@@ -136,21 +136,25 @@ export function quayLines(track: Track): QuayLine[] {
       if (rn.d > 720) { flush(); continue; }
       let fx = x, fz = z, road = false;
       const bridge = track.bridge[rn.i] === 1;
-      if (!bridge && rn.d < rn.edge) { flush(); continue; }
       if (!bridge && rn.d < rn.edge + FILL_REACH && track.terrainHeight(x, z, rn.i) >= 0) {
-        // §3.5: the face stands 0.3 m beyond where the fill first drops below the water
+        // §3.5: the face stands 0.3 m beyond where the fill first drops below the water (also where
+        // the region's edge lies inside the corridor, as on the widened Molo)
         let t = 0;
-        while (t < 10 && track.terrainHeight(x + nx * t, z + nz * t, rn.i) >= 0) t += 0.25;
+        // inside the corridor only where the water lies beside the road, not ahead of it
+        const across = Math.abs(nx * track.tx[rn.i] + nz * track.tz[rn.i]) < 0.5;
+        if (rn.d < rn.edge && !across) { flush(); continue; }
+        const maxT = rn.d < rn.edge ? 16 : 10;
+        while (t < maxT && track.terrainHeight(x + nx * t, z + nz * t, rn.i) >= 0) t += 0.25;
         fx = x + nx * (t + 0.3); fz = z + nz * (t + 0.3); road = true;
-      }
+        // a face that would stand on the asphalt itself is no wall
+        if (roadNear(track, fx, fz).d < track.halfW[rn.i]) { flush(); continue; }
+      } else if (!bridge && rn.d < rn.edge) { flush(); continue; }
       const landTop = Math.max(QUAY_Y, naturalHeight(x - nx * 1.5, z - nz * 1.5)) + 0.08;
       let pave = PAVE;
       const rf = road ? roadNear(track, fx, fz) : rn;
       if (rf.d - rf.edge < PAVE + 8) pave = Math.max(0, Math.min(road ? 14 : PAVE, rf.d - rf.edge - 0.1));
-      // the Volo: the face and the paving's far end both 12.6 m clear
-      if (glideDist(fx, fz) < CLEAR.glide + 0.3) { flush(); continue; }
-      while (pave > 0.5 && glideDist(fx - nx * pave, fz - nz * pave) < CLEAR.glide) pave *= 0.5;
-      if (pave <= 0.5) pave = 0;
+      // no Volo cut: the walls, coping and paving are ground-level road dress (top at the quay,
+      // never above the road), so they run on under the glide lines (the city lead's M2 decision)
       let top = landTop;
       if (road) top = Math.max(top, track.terrainHeight(fx - nx * 0.6, fz - nz * 0.6, rn.i) + 0.05);
       const c = inCanal(x + nx * 3, z + nz * 3);
@@ -169,7 +173,7 @@ export function quayLines(track: Track): QuayLine[] {
 export interface Mooring { x: number; z: number; yaw: number; bx: number; bz: number; boat: 'sandolo' | 'topo'; paint: number; palina: 0 | 1 | 2 }
 export const MOORING_EVERY = 13;
 /** Moorings line the rii within this distance of the route: about 471 groups across both routes. */
-export const MOORING_REACH = 250;
+export const MOORING_REACH = 170;
 /** the piles' and the boat's distance out from the face (m): the boat lies within 4 m of the quay */
 const PILE_OUT = 1.8, BOAT_OUT = 3.0;
 
@@ -548,10 +552,9 @@ export function pgShops(track: Track, s: SpanDress): PgShop[] {
 export function clearItems(track: Track): ClearItem[] {
   const w = waterfront(track);
   const out: ClearItem[] = [];
-  w.quays.forEach((q, j) => q.pts.forEach((p, k) => {
-    out.push({ name: `quay ${j}:${k}`, x: p.x, z: p.z, r: 0.3, h: 2.1 });
-    if (p.pave > 0) out.push({ name: `paving ${j}:${k}`, x: p.x - p.nx * p.pave, z: p.z - p.nz * p.pave, r: 0, h: 0.1 });
-  }));
+  // the quay walls, their coping and paving are left out: ground-level road dress (top at the
+  // quay, never above the road), exempt from the glide rule by the city lead's M2 decision.
+  // Everything that stands up (piles, paline, bollards, bricole, boats) keeps 12.6 m.
   w.moorings.forEach((m, k) => out.push({ name: `mooring ${k}`, x: m.bx, z: m.bz, r: 4, h: m.palina ? 4.2 : 2.5 }));
   w.bollards.forEach((b, k) => out.push({ name: `bollard ${k}`, x: b.x, z: b.z, r: 0.3, h: 0.7 }));
   w.bricole.forEach((b, k) => out.push({ name: `bricola ${k}`, x: b.x, z: b.z, r: 1, h: 6 }));

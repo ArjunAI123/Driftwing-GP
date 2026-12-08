@@ -239,7 +239,8 @@ function thin(p: [number, number][], tol: number): [number, number][] {
     const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
     let worst = -1, at = -1;
     for (let k = a + 1; k < b; k++) {
-      const d = Math.abs((p[k][0] - ax) * dz - (p[k][1] - az) * dx) / l;
+      // a closed loop's ends coincide: measure from the point itself, or the whole loop collapses
+      const d = dx === 0 && dz === 0 ? Math.hypot(p[k][0] - ax, p[k][1] - az) : Math.abs((p[k][0] - ax) * dz - (p[k][1] - az) * dx) / l;
       if (d > worst) { worst = d; at = k; }
     }
     if (worst > tol) { keep[at] = 1; stack.push([a, at], [at, b]); }
