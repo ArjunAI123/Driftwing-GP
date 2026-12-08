@@ -12,6 +12,7 @@
 import type { SceneryKit } from '../types';
 import { PASEO, ANILLO } from './routes';
 import { LM } from './places';
+import { fabricOccupied } from './art/blocks/layout';
 
 export const SCENERY_KINDS = ['plane', 'poplar', 'grove', 'pine', 'shrub', 'rock'];
 
@@ -232,6 +233,8 @@ function pick(biome: string, x: number, z: number, _h: number, slope: number, r:
     }
   }
   if (onLandmark(x, z, RADIUS[kind])) return null;
+  // nothing grows inside the city's buildings and churches (a crown may brush a facade, a trunk may not)
+  if (fabricOccupied(x, z, kind === 'grove' ? RADIUS.grove : Math.min(RADIUS[kind], 2))) return null;
   return kind;
 }
 
