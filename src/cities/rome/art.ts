@@ -12,6 +12,7 @@ import { parts as g4 } from './art/g4';
 import { parts as g5 } from './art/g5';
 import { parts as far } from './art/far';
 import { parts as tunnel } from './art/tunnel';
+import { parts as dress } from './art/dress';
 import { extras as fabric } from './art/fabric';
 import { extras as crowds } from './art/crowds';
 import { extras as vexilla } from './art/vexilla';
@@ -25,7 +26,7 @@ import { postcard } from './postcard';
 
 /** every package's landmark parts, in one list */
 export function allParts(): GroupPart[] {
-  return [g1, g2, g3, g4, g5, far, tunnel].flatMap((f) => f());
+  return [g1, g2, g3, g4, g5, far, tunnel, dress].flatMap((f) => f());
 }
 
 const EXTRAS = [fabric, crowds, vexilla, tiber, night, life, mist];
