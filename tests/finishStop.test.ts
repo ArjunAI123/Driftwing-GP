@@ -14,8 +14,8 @@ import { wrapAngle } from '../src/core/math';
 // After the finish on an open route every car drives to its own spot on the run-off and stops
 // there smoothly, in a lane, without smoke, without reversing and without touching another car.
 
-const corniche = new Track(ROUTES.corniche());
-const sLine = corniche.sAt(corniche.finishIndex);
+const sprint = new Track(ROUTES['japan-gates']());
+const sLine = sprint.sAt(sprint.finishIndex);
 const idle = { throttle: 0, brake: 0, steer: 0, handbrake: false, wing: false, analogSteer: false };
 
 let seed = 1;
@@ -39,22 +39,22 @@ function observe(w: Watch, r: Racer, time: number) {
   w.backwards = Math.min(w.backwards, c.forwardSpeed);
   if (c.gear < 0) w.reverse = true;
   if (c.speed < 0.3) { if (w.rest < 0) w.rest = time; } else w.rest = -1;
-  w.lat = c.lat; w.s = alongS(corniche, c);
+  w.lat = c.lat; w.s = alongS(sprint, c);
 }
 
-/** A golden-corniche race already on its last stretch: each car placed `before` m short of the
+/** A golden-sprint race already on its last stretch: each car placed `before` m short of the
  *  line at `lat`, at `speed`, with only the finish left to cross. */
 function lastStretch(cars: { id: string; car: string; before: number; lat: number; speed: number }[]) {
-  const def = EVENT_BY_ID['golden-corniche'];
-  const race = new Race({ ...def, rivals: [] }, corniche);
+  const def = EVENT_BY_ID['japan-golden-gates'];
+  const race = new Race({ ...def, rivals: [] }, sprint);
   const racers = cars.map((c, k) => {
     const rv = RIVAL_BY_ID[c.id];
     const r = rv
       ? race.addRacer(rv.id, rv.short, CAR_BY_ID[c.car], defaultCarSetup(rv.colour), rv.colour, rv.style, k)
       : race.addRacer('player', 'You', CAR_BY_ID[c.car], defaultCarSetup(), '#fff', null, k);
-    r.car.placeOnRoad(corniche.finishIndex - Math.round(c.before / corniche.ds), c.lat, c.speed);
+    r.car.placeOnRoad(sprint.finishIndex - Math.round(c.before / sprint.ds), c.lat, c.speed);
     r.lastIndex = r.car.index;
-    r.nextCp = corniche.checkpoints.length - 1;
+    r.nextCp = sprint.checkpoints.length - 1;
     return r;
   });
   race.state = 'racing';
@@ -82,28 +82,28 @@ describe('finish stop: one car', () => {
     expect(w.reverse, 'reverse gear').toBe(false);
     expect(w.backwards, 'rolling backwards (m/s)').toBeGreaterThan(-0.2);
     // race progress stops at the old road end, as it always did
-    expect(p.progress).toBe(corniche.sAt(corniche.raceEnd) - corniche.sAt(corniche.startIndex));
-    expect(corniche.sAt(corniche.n - 1) - w.s, 'road left ahead (m)').toBeGreaterThanOrEqual(100);
+    expect(p.progress).toBe(sprint.sAt(sprint.raceEnd) - sprint.sAt(sprint.startIndex));
+    expect(sprint.sAt(sprint.n - 1) - w.s, 'road left ahead (m)').toBeGreaterThanOrEqual(100);
   });
 
   it('a car slowed to 3 m/s 60 m short of its spot rolls on to it', () => {
-    const car = new Vehicle(CAR_BY_ID.albatross, corniche);
+    const car = new Vehicle(CAR_BY_ID.albatross, sprint);
     const spotS = sLine + 300;
-    car.placeOnRoad(Math.round((spotS - 60) / corniche.ds), STOP.lane, 3);
-    const stop = new FinishStop(car, corniche, { s: spotS, lane: STOP.lane }, 0);
+    car.placeOnRoad(Math.round((spotS - 60) / sprint.ds), STOP.lane, 3);
+    const stop = new FinishStop(car, sprint, { s: spotS, lane: STOP.lane }, 0);
     let rest = -1;
     for (let n = 0; n < 10 / DT && rest < 0; n++) {
       car.step(stop.update(DT, [car]));
       if (stop.atRest) rest = n * DT;
     }
     expect(rest, 'at rest within 10 s').toBeGreaterThan(0);
-    expect(Math.abs(alongS(corniche, car) - spotS)).toBeLessThanOrEqual(3);
+    expect(Math.abs(alongS(sprint, car) - spotS)).toBeLessThanOrEqual(3);
   });
 });
 
 describe('finish stop: the fastest finish in the wet', () => {
-  it('Greywater in the storm: a car crossing flat out at 79 m/s still stops on its spot, well short of the road end', () => {
-    const gw = new Track(ROUTES.greywater());
+  it('Plum Rain: a car crossing flat out at 79 m/s in the wet still stops on its spot, well short of the road end', () => {
+    const gw = new Track(ROUTES['japan-gates']());
     const line = gw.sAt(gw.finishIndex), spotS = line + gw.def.runoff!.stopAt;
     const car = new Vehicle(CAR_BY_ID.petrel, gw);
     car.placeOnRoad(gw.finishIndex, 1.5, 79);
@@ -143,7 +143,7 @@ describe('finish stop: several cars', () => {
   it('a later car stops behind the rivals at rest, in its lane, without an emergency stop', () => {
     const { race, racers } = lastStretch([
       { id: 'mags', car: 'albatross', before: 4, lat: 3, speed: 45 },
-      { id: 'nyx', car: 'albatross', before: 120, lat: -3, speed: 45 },
+      { id: 'nyx', car: 'albatross', before: 30, lat: -3, speed: 45 },
       { id: 'dario', car: 'petrel', before: 1300, lat: 3, speed: 45 },
       { id: 'player', car: 'albatross', before: 2000, lat: -3, speed: 0 },
     ]);
@@ -196,24 +196,30 @@ describe('finish stop: following', () => {
 });
 
 describe('finish stop: the race before the line is unchanged', () => {
-  it('golden-corniche, seed 1234: every finishing time is what it was without the run-off', () => {
-    const def = EVENT_BY_ID['golden-corniche'];
-    seed = 1234;
-    const race = new Race(def, corniche);
-    race.difficulty = 'normal';
-    const car = playerCar(CARS.map((c) => c.id), 'albatross', def.classes).id;
-    def.rivals.forEach((id, k) => {
-      const r = RIVAL_BY_ID[id];
-      race.addRacer(r.id, r.short, CAR_BY_ID[rivalCar(r, def.classes, CAR_BY_ID[car].cls)], defaultCarSetup(r.colour), r.colour, r.style, k);
-    });
-    const player = race.addRacer('player', 'You', CAR_BY_ID[car], defaultCarSetup(), '#ffffff', null, def.rivals.length);
-    race.autopilot = new AIDriver(player.car, corniche, { ...PILOT, drift: 0.6 });
-    race.autopilot.useGates = true;
-    player.car.holoSolid = false;
-    player.car.driftEnabled = true;
-    for (let n = 0; n < 300 / DT && !race.racers.every((r) => r.finished); n++) race.step(idle);
-    // measured on the same seed with the road ending 30 m past the line (9c5b8c7)
-    const want: Record<string, number> = { mags: 110508.333, nyx: 112008.333, dario: 103633.333, celeste: 112558.333, rook: 114450, player: 94808.333 };
+  it('Golden Gates, seed 1234: every finishing time is what it was without the run-off', () => {
+    const def = EVENT_BY_ID['japan-golden-gates'];
+    const times = (t: Track) => {
+      seed = 1234;
+      const race = new Race(def, t);
+      race.difficulty = 'normal';
+      const car = playerCar(CARS.map((c) => c.id), 'albatross', def.classes).id;
+      def.rivals.forEach((id, k) => {
+        const r = RIVAL_BY_ID[id];
+        race.addRacer(r.id, r.short, CAR_BY_ID[rivalCar(r, def.classes, CAR_BY_ID[car].cls)], defaultCarSetup(r.colour), r.colour, r.style, k);
+      });
+      const player = race.addRacer('player', 'You', CAR_BY_ID[car], defaultCarSetup(), '#ffffff', null, def.rivals.length);
+      race.autopilot = new AIDriver(player.car, t, { ...PILOT, drift: 0.6 });
+      race.autopilot.useGates = true;
+      player.car.holoSolid = false;
+      player.car.driftEnabled = true;
+      for (let n = 0; n < 300 / DT && !race.racers.every((r) => r.finished); n++) race.step(idle);
+      return race;
+    };
+    // the same seed on the road as it was before run-offs: ending 30 m past the line
+    const plain = times(new Track({ ...ROUTES['japan-gates'](), runoff: undefined }));
+    const want: Record<string, number> = Object.fromEntries(plain.racers.map((r) => [r.id, r.finishMs]));
+    const race = times(sprint);
+    expect(race.racers.every((r) => r.finished)).toBe(true);
     for (const r of race.racers) expect(r.finishMs, r.id).toBeCloseTo(want[r.id], 2);
   });
 });
@@ -221,7 +227,7 @@ describe('finish stop: the race before the line is unchanged', () => {
 /** a lone car handed to a stop at `lat` and `speed` `before` m short of the line on `route`, with
  *  its spot `past` m past the line */
 function lone(route: string, carId: string, before: number, lat: number, speed: number, past: number, lane: number) {
-  const t = route === 'corniche' ? corniche : new Track(ROUTES[route]());
+  const t = route === 'japan-gates' ? sprint : new Track(ROUTES[route]());
   const car = new Vehicle(CAR_BY_ID[carId], t);
   car.placeOnRoad(t.finishIndex - Math.round(before / t.ds), lat, speed);
   const spotS = t.sAt(t.finishIndex) + past;
@@ -230,8 +236,8 @@ function lone(route: string, carId: string, before: number, lat: number, speed: 
 
 describe('finish stop: a fast lane change', () => {
   it('a car crossing at 74 m/s on the far side of its lane changes lanes without sliding', () => {
-    // (Golden Pines' fastest finishers, on Greywater's run-off: the old 90 m lane change asked for 2.3 g sideways)
-    const { t, car, stop, spotS } = lone('greywater', 'petrel', 0, 2.5, 74, 530, -STOP.lane);
+    // (the fastest finishers off a long straight: the old 90 m lane change asked for 2.3 g sideways)
+    const { t, car, stop, spotS } = lone('japan-gates', 'petrel', 0, 2.5, 74, 500, -STOP.lane);
     let rear = 0, overshoot = 0, maxLat = 0;
     for (let n = 0; n < 40 / DT; n++) {
       car.step(stop.update(DT, [car]));
@@ -250,11 +256,11 @@ describe('finish stop: a fast lane change', () => {
 
 describe('finish stop: catching a slow car', () => {
   it('a car at 52 m/s that finds a car rolling at 20 m/s in its lane brakes early and smoothly for it', () => {
-    const lead = new Vehicle(CAR_BY_ID.albatross, corniche);
-    lead.placeOnRoad(corniche.finishIndex + Math.round(150 / corniche.ds), STOP.lane, 20);
-    const { car, stop } = lone('corniche', 'petrel', 0, STOP.lane, 52, 500, STOP.lane);
+    const lead = new Vehicle(CAR_BY_ID.albatross, sprint);
+    lead.placeOnRoad(sprint.finishIndex + Math.round(150 / sprint.ds), STOP.lane, 20);
+    const { car, stop } = lone('japan-gates', 'petrel', 0, STOP.lane, 52, 500, STOP.lane);
     // the slow car rolls on at 20 m/s down its lane, then stops 200 m on
-    const slow = new FinishStop(lead, corniche, { s: sLine + 360, lane: STOP.lane }, 0);
+    const slow = new FinishStop(lead, sprint, { s: sLine + 360, lane: STOP.lane }, 0);
     const cars = [lead, car];
     let slip = 0, gap = Infinity;
     for (let n = 0; n < 40 / DT; n++) {
@@ -263,7 +269,7 @@ describe('finish stop: catching a slow car', () => {
       lead.step(li);
       car.step(ci);
       for (const w of car.wheels) if (w.contact) slip = Math.max(slip, w.slip);
-      gap = Math.min(gap, alongS(corniche, lead) - alongS(corniche, car) - (lead.def.length + car.def.length) / 2);
+      gap = Math.min(gap, alongS(sprint, lead) - alongS(sprint, car) - (lead.def.length + car.def.length) / 2);
     }
     expect(stop.maxBrake, 'brake (a lock needs more than 0.8)').toBeLessThanOrEqual(0.8);
     expect(stop.emergencies, 'steps in an emergency stop').toBe(0);
@@ -279,10 +285,10 @@ describe('finish stop: catching a slow car', () => {
 });
 
 describe('finish stop: spun across the line', () => {
-  for (const route of ['corniche', 'halvard']) {
-    it(`${route}: a car crossing backwards at 35 m/s stops without hitting anything and ends on its spot`, () => {
-      const t = route === 'corniche' ? corniche : new Track(ROUTES[route]());
-      const def = EVENT_BY_ID[route === 'corniche' ? 'golden-corniche' : 'halvard-hillclimb'];
+  for (const ev of ['japan-golden-gates', 'japan-plum-rain']) {
+    it(`${ev}: a car crossing backwards at 35 m/s stops without hitting anything and ends on its spot`, () => {
+      const t = sprint;
+      const def = EVENT_BY_ID[ev];
       const race = new Race({ ...def, rivals: [] }, t);
       const p = race.addRacer('player', 'You', CAR_BY_ID.albatross, defaultCarSetup(), '#fff', null, 0);
       p.car.placeOnRoad(t.finishIndex - 2, 0, 35);
@@ -316,11 +322,11 @@ describe('finish stop: the safety net', () => {
     expect(p.stop).toBeTruthy();
     // a shove 12 m off the road's side
     const i = p.car.index;
-    p.car.placeOnRoad(i, -(corniche.halfW[i] + 12), 0);
+    p.car.placeOnRoad(i, -(sprint.halfW[i] + 12), 0);
     let back = -1;
     for (let n = 0; n < 5 / DT && back < 0; n++) {
       race.step(idle);
-      if (Math.abs(alongS(corniche, p.car) - p.stop!.spot.s) < 1 && Math.abs(p.car.lat - p.stop!.spot.lane) < 0.3) back = n * DT;
+      if (Math.abs(alongS(sprint, p.car) - p.stop!.spot.s) < 1 && Math.abs(p.car.lat - p.stop!.spot.lane) < 0.3) back = n * DT;
     }
     expect(back, 'seconds until it is back on its spot').toBeGreaterThan(0);
     expect(back).toBeLessThanOrEqual(3.5);

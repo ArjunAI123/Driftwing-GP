@@ -2,7 +2,9 @@
 
 An original 3D racing game for the browser, made from scratch for **OpenGame Game Jam #1**.
 
-**Every race chases the sun.** The light, sky and weather sweep through the day while you race, and the drift you build up charges a fold-out wing that glides you across cliff and harbour shortcuts.
+**Every race chases the sun.** The light, sky and weather sweep through the day while you race, and the drift you build up charges a fold-out wing that glides you across shortcuts.
+
+The game is a world tour of the most cinematic roads. It starts at **Lake Kagami**, in an invented corner of Japan: a sprint up the Thousand Gates, a tunnel of vermilion shrine gates, with a glide over the Koi Garden, and a circuit round a mirror-still lake under Mount Takane, a snow-capped volcano. More cities are on the way.
 
 - Runs in a desktop browser with keyboard and mouse; a controller works too.
 - No install, account, sign-in or email. No payments, ads or tracking.
@@ -74,10 +76,10 @@ ELEVENLABS_API_KEY=your-key npm run gen:voice
 | Script | Key | Makes |
 |---|---|---|
 | `gen:voice` | `ELEVENLABS_API_KEY` | the crew chief's and rivals' radio lines; add `-- --design` to design each character's voice from their written brief |
-| `gen:sfx` | `ELEVENLABS_API_KEY` | ambient sound beds (coast, harbour, forest, night, rain, crowd, glide wind) and the wing, landing, gate, win and camera sounds |
+| `gen:sfx` | `ELEVENLABS_API_KEY` | ambient sound beds (one per place: Lake Kagami's cedar hill and lake shore; night, rain, crowd and glide wind everywhere) and the wing, landing, gate, win and camera sounds |
 | `gen:music` | `ELEVENLABS_API_KEY` | the title theme, three race tracks (day, dusk, night) the game crossfades as the sun sets, and the results fanfare |
-| `gen:images` | `FAL_KEY` | the loading art, route postcards, billboard pictures and character portraits |
-| `gen:models` | `MESHY_API_KEY` | trackside props (lighthouse, boats, market stalls…) and the winner's trophy |
+| `gen:images` | `FAL_KEY` | the loading art, route postcards and character portraits |
+| `gen:models` | `MESHY_API_KEY` | the winner's trophy (every city's trackside props are built in code) |
 
 Each script skips what it has already made, so running it again only makes what's missing or changed. `--only <ids>` makes just those items, and `--force` remakes them. Everything a script made is recorded in `sponsor-log/`.
 
@@ -91,6 +93,7 @@ TypeScript, [three.js](https://threejs.org) (WebGL2) and [postprocessing](https:
 src/
   main.ts       the game loop: title, race, pause, results
   car/          car physics (120 Hz) and the procedural car models
+  cities/       the world tour: each city's land, routes, events, radio and art (one folder each)
   world/        routes, road, terrain, scenery and its placement rules
   render/       sky, time of day, water, post-processing, quality presets
   game/         race rules, AI rivals, camera, ghosts, radio, events

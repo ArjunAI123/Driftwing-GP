@@ -47,7 +47,9 @@ export function thousandGates(): RouteDef {
     points, width: 12.5, barrier: 'wood', wingGates: [garden.gate], checkpointSpacing: 300, minY: 2.5, bridgeAbove: 9,
     barrierZones: [{ from: 1512, to: 1700, kind: 'stone' }, { from: 2318, to: 2990, kind: 'stone' }],
     driftZones: [{ from: 450, to: 960, name: 'Bamboo Esses' }],
-    runoff: { legs: [{ len: 240, curv: 0 }], stopAt: 150 },
+    // past the line the shore road climbs gently north towards the mountain: room for a car
+    // crossing at full speed off the causeway to stop smoothly
+    runoff: { stopAt: 500, legs: [{ len: 220, curv: 0, grade: 0.02 }, { len: 230, curv: -0.4, grade: 0.03 }, { len: 200, curv: -0.9, grade: 0.02 }] },
     closure: { style: 'gate', extras: ['blocks'] },
   };
 }

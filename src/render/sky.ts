@@ -140,8 +140,9 @@ interface GpuSide { __webglTexture?: WebGLTexture; __webglFramebuffer?: unknown 
 
 // A jump in the hour or the weather (a restart, a replay entered or seeked, the end of a rewind,
 // the leader landing a long glide) is told from a race's sweep by how far the sky moves for the
-// time its clock moved: the fastest sweep, Golden Hour Corniche's sunset, turns the sun about 1°
-// a second, and the fastest storm, Greywater's, changes the cloud cover by about 0.02 a second.
+// time its clock moved: the fastest sweep, Golden Gates' sunset, turns the sun about 0.4° a
+// second, and the fastest change in the weather, Plum Rain clearing, moves the cloud cover by
+// about 0.025 a second.
 const SUN_RATE = THREE.MathUtils.degToRad(3);
 const CLOUD_RATE = 0.1;
 /** the smallest jumps worth a bake at once rather than the next spread bake */
