@@ -290,17 +290,211 @@ describe('Venice P6: nature and street', () => {
 });
 
 describe('Venice P7: sky and atmosphere', () => {
+  let expect: typeof import('vitest').expect;
+  let THREE: typeof import('three');
+  let tod: typeof import('../../src/render/tod');
+  let sky: typeof import('../../src/cities/venice/sky');
+  let rules: typeof import('../../src/cities/venice/art/atmo/rules');
+  let atmo: typeof import('../../src/cities/venice/art/atmo/index');
+  let uniforms: typeof import('../../src/cities/venice/art/core/uniforms');
+  let places: typeof import('../../src/cities/venice/places');
+  let laguna: import('../../src/world/track').Track;
+  let ponte: import('../../src/world/track').Track;
+  const PRESETS = ['low', 'medium', 'high', 'ultra'] as const;
   beforeAll(async () => {
-    await import('../../src/cities/venice/sky');
+    ({ expect } = await import('vitest'));
+    THREE = await import('three');
+    tod = await import('../../src/render/tod');
+    sky = await import('../../src/cities/venice/sky');
+    rules = await import('../../src/cities/venice/art/atmo/rules');
+    atmo = await import('../../src/cities/venice/art/atmo/index');
+    uniforms = await import('../../src/cities/venice/art/core/uniforms');
+    places = await import('../../src/cities/venice/places');
+    const { Track } = await import('../../src/world/track');
+    const { ROUTES } = await import('../../src/cities/venice/routes');
+    laguna = new Track(ROUTES['venice-laguna']());
+    ponte = new Track(ROUTES['venice-ponte']());
   });
-  it.todo('every recipe\'s hours lie on the shared key ramp, and SKY inserts no key');
-  it.todo('the skyline at 2.2 km is fogged at most 45 % at 17.9 h');
-  it.todo('F\'s fog density is finite and at least 0');
-  it.todo('E\'s rainbow at lap 3\'s Volo');
-  it.todo('D at S s 800: the sun within 1.5 degrees of the Campanile\'s bearing');
-  it.todo('the moon at 273 degrees in G and 90 in N');
-  it.todo('fireworks: at most 3 large flashes a second, each burst capped');
-  it.todo('the counts per preset, and each extra only at its hours and weather');
+  const atmAt = (s: import('../../src/render/tod').SkySweep, p: number) => {
+    const a = tod.createAtmosphere();
+    tod.evaluate(a, tod.sweepHour(s, p), tod.sweepWeather(s, p), s.sunYaw ?? 0, s.baseCloud ?? 0.3, tod.cityKeys(sky.SKY.keys));
+    return a;
+  };
+  const build = (track: import('../../src/world/track').Track, preset: (typeof PRESETS)[number]) => {
+    const ctx = { track, preset, shadows: false, renderer: null } as unknown as import('../../src/cities/venice/art/contract').BuildCtx;
+    return atmo.module.build(ctx);
+  };
+  const byName = (xs: import('../../src/cities/artTypes').CityExtra[], name: string) => xs.find((x) => x.object.name === name);
+
+  it('every recipe\'s hours lie on the shared key ramp, and SKY inserts no key', () => {
+    const shared = tod.cityKeys([]).map((k) => k.h);
+    const keys = tod.cityKeys(sky.SKY.keys);
+    expect(keys.length).toBe(shared.length);
+    for (const k of sky.SKY.keys) expect(shared.some((h) => Math.abs(h - k.h) < 1e-9)).toBe(true);
+    for (const s of Object.values(sky.RECIPES)) {
+      expect(s.from).toBeGreaterThanOrEqual(0);
+      expect(s.to).toBeLessThanOrEqual(24);
+      expect(s.to).toBeGreaterThan(s.from);
+    }
+    // the lamps' ramp (ATMOSPHERE §9): 0.1 at 17.9, 0.45 at 18.9, 0.85 at 19.6, 1 at night
+    const lightsAt = (h: number) => { const a = tod.createAtmosphere(); tod.evaluate(a, h, { t: 0, wet: 0, rain: 0, cloud: 0, fog: 0 }, 0, 0, keys); return a.lights; };
+    expect(lightsAt(17.9)).toBeCloseTo(0.1, 5);
+    expect(lightsAt(18.9)).toBeCloseTo(0.45, 5);
+    expect(lightsAt(19.6)).toBeCloseTo(0.85, 5);
+    expect(lightsAt(22)).toBeCloseTo(1, 5);
+    // the windows' share through veniceUniforms (P2): 22, 34 and 38 %
+    expect(uniforms.litShareFor(0.45)).toBeCloseTo(0.22, 5);
+    expect(uniforms.litShareFor(1)).toBeCloseTo(0.38, 5);
+  });
+
+  it('the skyline at 2.2 km is fogged at most 45 % at 17.9 h', () => {
+    for (const s of [sky.B, sky.C]) {
+      const p = (17.9 - s.from) / (s.to - s.from);
+      const a = atmAt(s, p);
+      expect(a.fogDensity).toBeCloseTo(0.0006, 6);
+      for (const y of [2, 12, 30]) expect(uniforms.skylineFog(2200, y, a.fogDensity)).toBeLessThanOrEqual(0.45);
+    }
+  });
+
+  it('F\'s fog density is finite and at least 0', () => {
+    for (const p of [0, 0.5, 1]) {
+      const a = atmAt(sky.F, p);
+      expect(Number.isFinite(a.fogDensity)).toBe(true);
+      expect(a.fogDensity).toBeGreaterThanOrEqual(0);
+      expect(rules.weatherFog(a)).toBeCloseTo(-0.25, 4);
+    }
+  });
+
+  it('E\'s rainbow at lap 3\'s Volo', () => {
+    const g = laguna.gates[0];
+    const sLip = laguna.sAt(g.launch);
+    const p = (2 * laguna.length + sLip) / (3 * laguna.length);
+    expect(p).toBeGreaterThan(0.9);
+    expect(p).toBeLessThan(0.94);
+    const a = atmAt(sky.E, p);
+    const f = rules.rainbowFrame(a.sunDir);
+    expect(f.top).toBeGreaterThanOrEqual(18);
+    expect(f.top).toBeLessThanOrEqual(26);
+    const l = places.VOLO_LINES[0];
+    const nose = rules.bearing(l.bx - l.ax, l.bz - l.az);
+    expect(rules.bearingGap(f.centre, nose)).toBeLessThanOrEqual(25);
+    // and the extra shows it there, after the storm's rain
+    const xs = build(laguna, 'medium');
+    const bow = byName(xs, 'venice-rainbow')!;
+    const cam = new THREE.PerspectiveCamera();
+    bow.update!(0, atmAt(sky.E, 0.3), cam);
+    expect(bow.object.visible).toBe(false); // still raining
+    bow.update!(1, a, cam);
+    expect(bow.object.visible).toBe(true);
+    expect(rules.rainbowStrength(a)).toBeGreaterThan(0.5);
+  });
+
+  it('D at S s 800: the sun within 1.5 degrees of the Campanile\'s bearing', () => {
+    let i = 0;
+    while (ponte.sAt(i) < 800) i++;
+    const total = ponte.sAt(ponte.finishIndex) - ponte.sAt(ponte.startIndex);
+    const p = (800 - ponte.sAt(ponte.startIndex)) / total;
+    const a = atmAt(sky.D, p);
+    expect(a.hour).toBeGreaterThan(6.4);
+    expect(a.hour).toBeLessThan(6.56);
+    const sun = rules.bearing(a.sunDir.x, a.sunDir.z);
+    const bt = places.LM.BT;
+    const tower = rules.bearing(bt.x - ponte.x[i], bt.z - ponte.z[i]);
+    expect(rules.bearingGap(sun, tower)).toBeLessThanOrEqual(1.5);
+  });
+
+  it('the moon at 273 degrees in G and 90 in N', () => {
+    for (const p of [0, 0.5, 1]) {
+      const g = atmAt(sky.G, p), n = atmAt(sky.N, p);
+      expect(rules.bearingGap(rules.bearing(g.moonDir.x, g.moonDir.z), 273)).toBeLessThanOrEqual(3);
+      expect(rules.bearingGap(rules.bearing(n.moonDir.x, n.moonDir.z), 90)).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('fireworks: at most 3 large flashes a second, each burst capped', () => {
+    for (const preset of PRESETS) {
+      const show = rules.fireworkShow(preset);
+      expect(rules.maxFlashesPerSecond(show)).toBeLessThanOrEqual(rules.FIREWORK_CAPS.flashesPerSecond);
+      const whites = show.bursts.filter((b) => b.colour === rules.WHITE).map((b) => b.t);
+      for (let k = 1; k < whites.length; k++) expect(whites[k] - whites[k - 1]).toBeGreaterThanOrEqual(rules.FIREWORK_CAPS.whiteGap);
+      for (const b of show.bursts) {
+        expect(b.sparks).toBeLessThanOrEqual(rules.FIREWORK_CAPS.sparks);
+        expect(b.radius).toBeLessThanOrEqual(rules.FIREWORK_CAPS.radius);
+        expect(b.y).toBeGreaterThanOrEqual(110);
+        expect(b.y).toBeLessThanOrEqual(180);
+      }
+      expect(show.total).toBeLessThanOrEqual(rules.SPARKS[preset]);
+      expect(rules.peakLiveSparks(show)).toBeLessThanOrEqual(rules.SPARKS[preset]);
+      expect(rules.FIREWORK_CAPS.flash).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('the counts per preset, and each extra only at its hours and weather', () => {
+    const want = { low: [8, 120, 1000], medium: [24, 250, 2500], high: [32, 250, 4000], ultra: [40, 250, 5000] } as const;
+    for (const preset of PRESETS) {
+      const xs = build(laguna, preset);
+      const mist = byName(xs, 'venice-mist') as unknown as { sheets: unknown[] };
+      const glows = byName(xs, 'venice-glows') as unknown as { sources: { what: string }[] };
+      const fw = byName(xs, 'venice-fireworks') as unknown as { count: number };
+      expect(mist.sheets.length).toBe(want[preset][0]);
+      expect(glows.sources.length).toBeLessThanOrEqual(want[preset][1]);
+      expect(glows.sources.filter((s) => s.what === 'pylon').length).toBe(2);
+      expect(glows.sources.filter((s) => s.what === 'lamp').length).toBeGreaterThan(20);
+      expect(fw.count).toBeLessThanOrEqual(want[preset][2]);
+      expect(fw.count).toBeGreaterThan(want[preset][2] * 0.9);
+    }
+    // the sprint: the ring, the glows (with the cable's 5 lanterns) and the mist only
+    const ps = build(ponte, 'medium');
+    expect(ps.map((x) => x.object.name).sort()).toEqual(['venice-glows', 'venice-horizon', 'venice-mist']);
+    expect((byName(ps, 'venice-glows') as unknown as { sources: { what: string }[] }).sources.filter((s) => s.what === 'cable').length).toBe(5);
+    expect((byName(ps, 'venice-mist') as unknown as { sheets: unknown[] }).sheets.length).toBe(24);
+
+    // on and off: which extras draw under each recipe
+    const cam = new THREE.PerspectiveCamera();
+    const xs = build(laguna, 'medium');
+    const shown = (s: import('../../src/render/tod').SkySweep, p: number, set = xs) => {
+      const a = atmAt(s, p);
+      for (const x of set) x.update?.(100, a, cam);
+      return set.filter((x) => x.object.visible).map((x) => x.object.name).sort();
+    };
+    // a storm first, so the rainbow has its rain to come after
+    shown(sky.E, 0.3);
+    expect(shown(sky.A, 0.5)).toEqual(['venice-glows', 'venice-horizon']);
+    expect(shown(sky.C, 0.5)).toEqual(['venice-glows', 'venice-horizon']); // lights 0.1-0.45 at golden hour
+    expect(shown(sky.F, 0.5)).toEqual(['venice-horizon']);
+    expect(shown(sky.H, 0.5)).toEqual(['venice-flood', 'venice-horizon', 'venice-mist']);
+    expect(shown(sky.E, 0.3)).toEqual(['venice-glows', 'venice-horizon', 'venice-mist']); // the storm lights the lamps
+    expect(shown(sky.G, 0.5)).toEqual(['venice-glows', 'venice-horizon']);
+    expect(shown(sky.N, 0.5)).toEqual(['venice-fireworks', 'venice-glows', 'venice-horizon']);
+    shown(sky.E, 0.3); // a storm on laps 1-2
+    expect(shown(sky.E, 0.92)).toContain('venice-rainbow');
+    expect(shown(sky.E, 0.5)).not.toContain('venice-rainbow'); // still raining, before 17.2
+    // no rainbow without a storm before it (a fresh build at the same hour)
+    const fresh = build(laguna, 'medium');
+    const dry = { ...sky.E, weather: [{ t: 0, wet: 0.4, rain: 0, cloud: 0.3, fog: 0 }] };
+    expect(shown(dry, 0.92, fresh)).not.toContain('venice-rainbow');
+    // the sprint's dawn mist lifts by the city
+    expect(shown(sky.D, 0.05, ps)).toContain('venice-mist');
+    expect(shown(sky.D, 0.95, ps)).not.toContain('venice-mist');
+    expect(shown(sky.F, 0.5, ps)).toEqual(['venice-horizon']);
+    // flood: only with the stones wet
+    const dryH = { ...sky.H, weather: [{ t: 0, wet: 0.5, rain: 0, cloud: 0.6, fog: 0.2 }] };
+    expect(shown(dryH, 0.5)).not.toContain('venice-flood');
+    for (const x of [...xs, ...ps, ...fresh]) x.dispose();
+  });
+
+  it('the horizon ring: the Alps 1.4-2.1 degrees from 300 through north to 60, the hills to the WSW', async () => {
+    const { crestAt } = await import('../../src/cities/venice/art/atmo/horizon');
+    for (let b = 300; b <= 420; b += 1) {
+      const c = crestAt(b);
+      expect(c.kind).toBe('alps');
+      expect(c.crest).toBeGreaterThanOrEqual(1.4);
+      expect(c.crest).toBeLessThanOrEqual(2.1);
+    }
+    for (let b = 228; b < 262; b += 1) expect(crestAt(b).crest).toBeLessThanOrEqual(0.85);
+    expect(crestAt(247).crest).toBeGreaterThan(0.75);
+    expect(crestAt(150).crest).toBeCloseTo(0.05, 5);
+  });
 });
 
 describe('Venice P8: race day and the whole city', () => {
