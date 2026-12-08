@@ -30,6 +30,169 @@ describe('P3 ruins, falls and flight dress', async () => {
   const { CameraRig, gateLookWeight } = await import('../../src/game/camera');
   type CameraRig = import('../../src/game/camera').CameraRig;
   const it = test;
+  const { MergeKit, distToBounds } = await import('../../src/cities/amazon/art/core');
+  const ruinsM = await import('../../src/cities/amazon/art/ruins');
+  const { fallsFrame } = await import('../../src/cities/amazon/art/falls');
+  const { flightDress, buildRingSkin } = await import('../../src/cities/amazon/art/flight');
+  const { GATE_LINES, FLIGHT_SPANS, JAGUARS, ROOT_FINS } = await import('../../src/cities/amazon/places');
+  const { checkProps } = await import('../../src/cities/amazon/checks');
+  const { resolveRings } = await import('../../src/world/placements');
+  type Kit = import('../../src/cities/amazon/art/core').MergeKit;
+  type Part = import('../../src/cities/amazon/art/core').Part;
+  const p3Tracks: Record<string, InstanceType<typeof Track>> = {
+    'amazon-canopy': new Track(ROUTES['amazon-canopy']()),
+    'amazon-varzea': new Track(ROUTES['amazon-varzea']()),
+  };
+  const p3Parts = (): Part[] => [...ruinsM.ruins(), ...fallsFrame(), ...flightDress()];
+  const kitOf = (p: Part, lod: 0 | 1 | 2, route: string) => { const k = new MergeKit('medium'); p.build(lod, k, p3Tracks[route]); return k; };
+  const partById = (id: string) => p3Parts().find((p) => p.id === id)!;
+  /** every vertex of a kit, as [x, y, z] */
+  const verts = (k: Kit, mat?: 'solid' | 'leaf') => {
+    const out: [number, number, number][] = [];
+    for (const m of ['solid', 'leaf'] as const) if (!mat || mat === m) for (const c of k.chunks[m]) for (let i = 0; i < c.pos.length; i += 3) out.push([c.pos[i], c.pos[i + 1], c.pos[i + 2]]);
+    return out;
+  };
+  const within = (n: number, want: number, tol = 0.1) => expect(Math.abs(n - want) / want, `${n} against ${want}`).toBeLessThanOrEqual(tol);
+  /** plan distance from (x, z) to a gate's line, start to target */
+  const lineDist = (g: { start: number[]; target: number[] }, x: number, z: number) => {
+    const dx = g.target[0] - g.start[0], dz = g.target[2] - g.start[2], L2 = dx * dx + dz * dz;
+    const u = Math.max(0, Math.min(1, ((x - g.start[0]) * dx + (z - g.start[2]) * dz) / L2));
+    return Math.hypot(x - g.start[0] - dx * u, z - g.start[2] - dz * u);
+  };
+
+  describe('the parts', () => {
+    it('triangles within 10 % of LANDMARKS\' measured counts', () => {
+      // the Sun Terrace with its fig (1,676 + 2,096 and 628 + 564; leaf cards are single-sided here, so
+      // the prototype's double cards count half)
+      within(kitOf(partById('sun-terrace'), 0, 'amazon-canopy').tris(), 1676 - 96 + 2096 - 40);
+      within(kitOf(partById('sun-terrace'), 1, 'amazon-canopy').tris(), 628 + 564);
+      for (const id of ['jaguar-0', 'jaguar-1']) {
+        within(kitOf(partById(id), 0, 'amazon-canopy').tris(), 596);
+        within(kitOf(partById(id), 1, 'amazon-canopy').tris(), 262);
+        within(kitOf(partById(id), 2, 'amazon-canopy').tris(), 104);
+      }
+      // 32 fire bowls, 160 / 96 each (the corbel's 12 at LOD 0)
+      const bowls = partById('fire-bowls');
+      within(kitOf(bowls, 0, 'amazon-canopy').tris() / 32, 160);
+      within(kitOf(bowls, 1, 'amazon-canopy').tris() / 32, 96);
+      // the root fins, about 70 each
+      const fins = ROOT_FINS.filter((f) => !f.flange).length;
+      within(kitOf(partById('root-fins'), 0, 'amazon-canopy').tris() / fins, 70);
+      // the falls' frame: five lip boulders (the +21 one dropped) 400, the log 60, ledges 200, fern cards
+      // 120 (single-sided), pool boulders 640
+      within(kitOf(partById('falls-frame'), 0, 'amazon-canopy').tris(), 400 + 60 + 200 + 120 + 640);
+      // a ring skin, about 220
+      const ring = new MergeKit('medium');
+      buildRingSkin(ring, 0, 4.5);
+      within(ring.tris(), 220);
+    });
+
+    it('builds on every route at every LOD, inside its district', () => {
+      for (const [id, t] of Object.entries(p3Tracks)) {
+        let total = 0;
+        for (const p of p3Parts()) {
+          if (p.routes && !p.routes.includes(id)) continue;
+          for (const L of [0, 1, 2] as const) {
+            const k = kitOf(p, L, id);
+            for (const v of verts(k)) expect(Number.isFinite(v[0] + v[1] + v[2]), p.id).toBe(true);
+            if (L === 0) total += k.tris();
+            if (L === 0 && k.tris()) {
+              // inside its district's bounds, or nearly (the LOD manager measures to them)
+              const b = k.bbox();
+              expect(distToBounds(p.district, (b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2), p.id).toBeLessThan(30);
+            }
+          }
+        }
+        // about 12 k planned; the parts' own counts add to more (DECISIONS.md, P3)
+        expect(total, id).toBeLessThan(18000);
+        expect(t.def.id).toBe(id);
+      }
+    });
+  });
+
+  describe('the gates\' dress', () => {
+    it('blocks and poles 12.6 m from the glide line in plan, poles under 10 m, the crowd south', () => {
+      const t = p3Tracks['amazon-canopy'];
+      const line = GATE_LINES.find((g) => g.route === 'amazon-canopy')!;
+      for (const [x, , z] of verts(kitOf(partById('leap-dress'), 0, 'amazon-canopy'))) {
+        expect(lineDist(line, x, z)).toBeGreaterThanOrEqual(12.6);
+      }
+      const checks = checkProps(t);
+      for (const b of checks.filter((c) => c.kind === 'leap-block')) expect(lineDist(line, b.x, b.z) - (b.radius ?? 0)).toBeGreaterThanOrEqual(12.6);
+      for (const p of checks.filter((c) => c.kind === 'leap-pole')) expect(lineDist(line, p.x, p.z)).toBeGreaterThanOrEqual(12.6);
+      // the poles stand under 10 m over their ground
+      const k = kitOf(partById('leap-dress'), 0, 'amazon-canopy');
+      for (const p of checks.filter((c) => c.kind === 'leap-pole')) {
+        const top = Math.max(...verts(k).filter(([x, , z]) => Math.hypot(x - p.x, z - p.z) < 0.5).map((v) => v[1]));
+        expect(top - t.terrainHeight(p.x, p.z)).toBeLessThan(10);
+      }
+      // the lip crowd's discs on the south side (+z: the Leap heads east), away from the falls
+      for (const c of checks.filter((q) => q.kind === 'leap-crowd')) expect(c.z).toBeGreaterThan(line.start[2] + 12.6);
+      // Lily Lagoon: its lantern poles and jetty
+      const lily = GATE_LINES.find((g) => g.route === 'amazon-varzea')!;
+      for (const p of checkProps(p3Tracks['amazon-varzea']).filter((c) => c.kind === 'lily-pole')) expect(lineDist(lily, p.x, p.z)).toBeGreaterThanOrEqual(12.6);
+    });
+  });
+
+  describe('the ruins', () => {
+    it('fire bowls: 32, rims 0.2 m under the deck and 9.6 m from the centre', () => {
+      const t = p3Tracks['amazon-canopy'];
+      const spots = ruinsM.bowlSpots(t);
+      expect(spots.length).toBe(32);
+      for (const b of spots) {
+        const r = ruinsM.bowlRim(t, b.i, b.side);
+        expect(r.y).toBeLessThanOrEqual(t.y[b.i] - 0.2 + 1e-9);
+        expect(Math.hypot(r.x - t.x[b.i], r.z - t.z[b.i])).toBeCloseTo(9.6, 2);
+      }
+      // nothing of a bowl stands higher than its rim (the flame is a disc inside it)
+      const k = new MergeKit('medium');
+      ruinsM.buildFireBowl(0, k, 1);
+      expect(k.bbox().max.y).toBeLessThanOrEqual(ruinsM.BOWL.top + 1e-6);
+    });
+
+    it('the jaguars stand inside r 2.5', () => {
+      JAGUARS.forEach((j, n) => {
+        for (const L of [0, 1, 2] as const) for (const [x, , z] of verts(kitOf(partById(`jaguar-${n}`), L, 'amazon-canopy'))) {
+          expect(Math.hypot(x - j.x, z - j.z)).toBeLessThanOrEqual(2.5);
+        }
+      });
+    });
+
+    it('the root fins keep 4 m beyond the corridor of both routes', () => {
+      const k = kitOf(partById('root-fins'), 0, 'amazon-canopy');
+      for (const t of Object.values(p3Tracks)) for (const [x, , z] of verts(k)) {
+        const i = t.nearestGlobal(x, z);
+        const pr = t.project(x, z, i);
+        expect(Math.abs(pr.lat) - (t.halfW[pr.a] + t.shoulder)).toBeGreaterThanOrEqual(4);
+      }
+    });
+  });
+
+  it('nothing of P3\'s over a road inside the flight zones (the ring skins are the rings)', () => {
+    for (const [id, t] of Object.entries(p3Tracks)) {
+      const spans = FLIGHT_SPANS[id];
+      for (const p of p3Parts()) {
+        if (p.id.startsWith('ring-skins') || (p.routes && !p.routes.includes(id))) continue;
+        for (const [x, y, z] of verts(kitOf(p, 0, id))) {
+          const i = t.nearestGlobal(x, z);
+          const pr = t.project(x, z, i);
+          const s = t.sAt(pr.a);
+          if (!spans.some(([a, b]) => s >= a && s <= b)) continue;
+          if (Math.abs(pr.lat) > t.halfW[pr.a] + t.shoulder) continue;
+          expect(y, `${p.id} at s ${s.toFixed(0)}`).toBeLessThan(t.y[pr.a] - 0.1);
+        }
+      }
+    }
+  });
+
+  it('every ring gets its skin', () => {
+    for (const [id, t] of Object.entries(p3Tracks)) {
+      const rings = resolveRings(t).filter((q) => q);
+      let skins = 0;
+      for (const p of p3Parts()) if (p.id.startsWith('ring-skins')) skins += kitOf(p, 0, id).tris();
+      expect(skins, id).toBe(rings.length * 208);
+    }
+  });
 
   // E8: the gate `look` turns the chase camera toward the falls during the Leap, and changes nothing elsewhere
   describe('E8 gate look', () => {
