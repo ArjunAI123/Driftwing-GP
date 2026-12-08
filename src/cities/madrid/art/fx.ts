@@ -84,7 +84,8 @@ export function jetList(height: (x: number, z: number) => number, low: boolean):
       out.push(j);
     }
     // the Plaza de la Columna: four small fountains round the column on the lid
-    const y = UNDERPASS.lid.plazaY;
+    // the track smooths the road under the lid, so civic.ts lays the plaza 0.3 m over plazaY: start the jets on it
+    const y = UNDERPASS.lid.plazaY + 0.3;
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) out.push(v('columna', LM.columna.x + sx * 10, y, LM.columna.z + sz * 30, 2.4, 0.2, 1.0, sx + sz, 0.12, GOLD, 0.9));
   }
   return out;
