@@ -163,9 +163,11 @@ function biomeWith(x: number, z: number, h: number, slope: number): Biome {
   if (x >= -1300 && x <= -920 && z >= -130 && z <= 250) return 'garden';
   if (slope > 0.35 || (h > 10 && h < 40 && x < -1000)) return 'escarpment';
   if (x < CANAL.x0) return z < -2500 || h > 120 ? 'sierra' : 'dehesa';
+  // La Caldera's bowl: the pitch and its run-off are lawn (the stadium draws the striped pitch over it)
+  if (((x - CALDERA.x) / (CALDERA.ax + 6)) ** 2 + ((z - CALDERA.z) / (CALDERA.az + 6)) ** 2 < 1) return 'park';
   if ((x >= 140 && x <= 1100 && z >= -420 && z <= 250) || (x >= -850 && x <= -750 && z >= -55 && z <= 35)) return 'park';
   if (h >= 40 && x >= -1000 && x <= 1600 && z >= -2000 && z <= 900 && avenueD(x, z) < 30) return 'avenue';
-  if (h >= 40 && x >= -1000 && x <= 1600 && z >= -2000 && z <= 900) return 'plaza';
+  if (h >= 30 && x >= -1000 && x <= 1600 && z >= -2000 && z <= 900) return 'plaza';
   if (z < -2500 || h > 120) return 'sierra';
   return 'meseta';
 }
@@ -195,7 +197,7 @@ function lin(hex: string): [number, number, number] {
 }
 
 export const GROUND = {
-  paving: lin('#8a7c68'), pavingLight: lin('#a39a8c'), lawn: lin('#5d7a34'), lawnDry: lin('#9a9058'), albero: lin('#c9b48c'),
+  paving: lin('#6e6a64'), pavingLight: lin('#8d8981'), lawn: lin('#5d7a34'), lawnDry: lin('#9a9058'), albero: lin('#c9b48c'),
   sand: lin('#e2cfa4'), wetSand: lin('#a89470'), dehesa: lin('#b8a56a'), dehesaAlt: lin('#a8955e'), canopy: lin('#3b4728'),
   scrub: lin('#6b6a40'), arkose: lin('#b89a7a'), escarp: lin('#b88f6a'), wheat: lin('#b9a85c'), barley: lin('#8f9a52'),
   ploughed: lin('#b08a52'), fallow: lin('#c9b37a'), poppy: lin('#c8463a'), oliveRow: lin('#6b6a40'), hillsEast: lin('#a8955e'),
