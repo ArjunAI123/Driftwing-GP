@@ -39,3 +39,14 @@ Choices made while building, in plain language. Package agents write their own n
 - **Budget:** Japan's own Medium grid measures 287 calls / 1.05 M triangles with today's engine, so the brief's
   200 / 625 k isn't reachable by any city yet; the lead is cutting the cars' calls. Madrid stays at or under Japan.
 - **The per-package test files were folded** into `tests/cities/madrid.test.ts` (the brief allows one file).
+
+## M3 (8 December 2026)
+
+- **La Caldera has no red left:** the bronze concourse glass mirrored the sunset as red bands between white fins (a
+  club's colours, the lead's review), and the every-7th copper fin read the same way. Both are graphite now.
+- **The start's pennants carry three-band patterns** in the GP colours (ink, amber, cream, chevrons) instead of plain
+  colour boards, which looked like placeholders.
+- **Calima's drift medal targets stay provisional**: the timing script sets none for drift events; the lead sets them
+  when the gameplay branch merges.
+- **Not testable yet:** R1's landing impacts and airtime need ramps that lift cars, which arrive with the gameplay
+  branch; the placements follow the contract and pass its validators.
