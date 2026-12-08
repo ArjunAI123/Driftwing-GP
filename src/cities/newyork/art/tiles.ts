@@ -28,7 +28,7 @@ const GOLD = '#b08a3a';
 const ALU = '#8d9399';
 const TIMBER = '#5c4630';
 const TIMBER_DARK = '#3c2e22';
-const SHOPLIGHT = '#ffcf8a';
+const SHOPLIGHT = '#c98f55';
 
 const _col = new THREE.Color();
 /** a palette colour with a little lightness spread (rain-dark brick ±8 %) */
@@ -80,6 +80,17 @@ function parapet(k: Kit, w: number, d: number, y0: number, h: number, o: PartOpt
   for (let i = 0; i < 4; i++) {
     const a = P[i], b = P[(i + 1) % 4];
     k.quad(v3(a.x, yb, a.z), v3(b.x, yb, b.z), v3(b.x, yt, b.z), v3(a.x, yt, a.z), o);
+  }
+}
+
+/** Lit shop windows across the street face between y0 and y1: panes about 3 m wide between piers. */
+function shopfront(k: Kit, w: number, d: number, y0: number, y1: number, glow: number) {
+  const n = Math.max(1, Math.round((w - 1.6) / 3.4));
+  const span = (w - 1.6) / n;
+  const o: PartOpts = { colour: SHOPLIGHT, rough: 0.15, glow };
+  for (let i = 0; i < n; i++) {
+    const x0 = -w / 2 + 0.8 + i * span + 0.3, x1 = x0 + span - 0.6;
+    lq(k, [[x0, y0, d / 2 + 0.05], [x1, y0, d / 2 + 0.05], [x1, y1, d / 2 + 0.05], [x0, y1, d / 2 + 0.05]], o);
   }
 }
 
@@ -149,7 +160,7 @@ function brick(c: NyCtx, k: Kit, l: Lot, u: () => number) {
     blk(k, w - 2, 0.3, 2.6, 0, 4.4, d / 2 + 1.3, { colour: STEEL, metal: 0.5, rough: 0.6 }, true);
     for (let x = -w / 2 + 4; x < w / 2 - 3; x += 7) lq(k, [[x - 1.6, 0.2, d / 2 + 0.05], [x + 1.6, 0.2, d / 2 + 0.05], [x + 1.6, 3.6, d / 2 + 0.05], [x - 1.6, 3.6, d / 2 + 0.05]], { colour: '#3a3833', metal: 0.4, rough: 0.6, glow: 0.05 });
   } else {
-    lq(k, [[-w / 2 + 0.8, 0.5, d / 2 + 0.05], [w / 2 - 0.8, 0.5, d / 2 + 0.05], [w / 2 - 0.8, 3.4, d / 2 + 0.05], [-w / 2 + 0.8, 3.4, d / 2 + 0.05]], { colour: SHOPLIGHT, rough: 0.2, glow: 0.55 });
+    shopfront(k, w, d, 0.6, 3.3, 0.3);
     const n = Math.max(1, Math.floor(w / 8));
     for (let i = 0; i < n; i++) {
       const x0 = -w / 2 + (i * w) / n + 0.8, x1 = -w / 2 + ((i + 1) * w) / n - 0.8;
@@ -198,7 +209,7 @@ function limestone(k: Kit, l: Lot, u: () => number) {
   const wallC = tint(LIMESTONE, u(), u());
   const corn: PartOpts = { colour: tint(LIMESTONE, u(), 0.2), rough: 0.75 };
   mass(k, l.frontage, l.depth, 6, 0, 0, 0, { colour: '#3a3732', rough: 0.7, windows: 3 }, { colour: TAR });
-  if (l.facesRace) lq(k, [[-l.frontage / 2 + 1, 0.6, l.depth / 2 + 0.05], [l.frontage / 2 - 1, 0.6, l.depth / 2 + 0.05], [l.frontage / 2 - 1, 4.4, l.depth / 2 + 0.05], [-l.frontage / 2 + 1, 4.4, l.depth / 2 + 0.05]], { colour: SHOPLIGHT, rough: 0.2, glow: 0.45 });
+  if (l.facesRace) shopfront(k, l.frontage, l.depth, 0.8, 4.4, 0.25);
   let y = 6, w = l.frontage, d = l.depth;
   while (y < H - 1) {
     const step = Math.min(H - y, y < 60 ? 60 - y + u() * 6 : 30 + u() * 20);
@@ -246,9 +257,8 @@ function shop(k: Kit, l: Lot, u: () => number) {
   mass(k, w, d, H - 4.2, 0, 0, 4.2, { colour: wallC, rough: 0.85, windows: 2 }, { colour: TAR, rough: 0.95 });
   blk(k, w + 0.6, 0.6, d + 0.6, 0, H - 0.8, 0, { colour: tint(CORNICE, u(), 0.5), rough: 0.8 }, true);
   if (l.facesRace) {
-    const lit = u() < 0.6;
-    lq(k, [[-w / 2 + 0.8, 0.4, d / 2 + 0.05], [w / 2 - 0.8, 0.4, d / 2 + 0.05], [w / 2 - 0.8, 3.4, d / 2 + 0.05], [-w / 2 + 0.8, 3.4, d / 2 + 0.05]],
-      lit ? { colour: SHOPLIGHT, rough: 0.2, glow: 0.6 } : { colour: '#55585a', metal: 0.6, rough: 0.5 });
+    if (u() < 0.6) shopfront(k, w, d, 0.5, 3.3, 0.3);
+    else lq(k, [[-w / 2 + 0.8, 0.4, d / 2 + 0.05], [w / 2 - 0.8, 0.4, d / 2 + 0.05], [w / 2 - 0.8, 3.4, d / 2 + 0.05], [-w / 2 + 0.8, 3.4, d / 2 + 0.05]], { colour: '#55585a', metal: 0.6, rough: 0.5 }); // roll-down shutters
     blk(k, w - 1, 0.25, 1.6, 0, 3.6, d / 2 + 0.8, { colour: AWNING[Math.floor(u() * AWNING.length)], rough: 0.9 }, true);
   }
 }
@@ -256,13 +266,21 @@ function shop(k: Kit, l: Lot, u: () => number) {
 // --------------------------------------------------------------------------------------------
 
 /** Does this lot get L0 detail on this route (within the tile switch reach of its road)? */
-function nearThisRoute(c: NyCtx, l: Lot, reach: number, sub: Float32Array) {
-  if ((l.roadDist ?? Infinity) > LOT_REACH.l0) return false;
-  const r2 = reach * reach;
-  for (let i = 0; i < sub.length; i += 2) if ((sub[i] - l.x) ** 2 + (sub[i + 1] - l.z) ** 2 < r2) return true;
-  void c;
-  return false;
+/** Plan distance from the lot's centre to this route's centre line (a 10 m subsample). */
+function routeDist(l: Lot, sub: Float32Array) {
+  let b = Infinity;
+  for (let i = 0; i < sub.length; i += 2) { const d = (sub[i] - l.x) ** 2 + (sub[i + 1] - l.z) ** 2; if (d < b) b = d; }
+  return Math.sqrt(b);
 }
+
+/** L1 thinning for lots this route never sees up close: low ones far back are hidden behind the
+ *  nearer blocks (skipped), and low roofs seen from far away at a grazing angle are dropped. */
+export const L1_THIN = { skipBeyond: 1300, skipUnder: 20, roofBeyond: 700, roofUnder: 25 };
+
+/** L1 lots go into sectors of SECTOR_GROUP metres (the sink keys them by the position passed): fewer,
+ *  larger sectors keep the draws down; their submitted triangles stay inside the L1 line. */
+export const SECTOR_GROUP = 2400;
+const group = (v: number) => (Math.floor(v / SECTOR_GROUP) + 0.5) * SECTOR_GROUP;
 
 /** What the last build spent (P2's audit reads it): the largest L0 lot facing a road and not,
  *  the largest L1 lot, and the lot counts at each level. */
@@ -282,7 +300,10 @@ export const tiles: ArtModule = (c) => {
     F.set(l);
     let s = l.seed ?? 1;
     const u = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-    const l0 = nearThisRoute(c, l, reach, sub);
+    const rd = routeDist(l, sub);
+    const l0 = (l.roadDist ?? Infinity) <= LOT_REACH.l0 && rd < reach;
+    if (!l0 && rd > L1_THIN.skipBeyond && l.height < L1_THIN.skipUnder) continue;
+    const roofless = !l0 && rd > L1_THIN.roofBeyond && l.height < L1_THIN.roofUnder;
     if (l0) {
       const k = c.tiles.nearAt(l.x, l.z);
       const t0 = k.triangles + c.lattice.triangles;
@@ -313,10 +334,10 @@ export const tiles: ArtModule = (c) => {
     const colour = l.type === 'glass' ? GLASS[0] : l.type === 'limestone' ? LIMESTONE[0] : l.type === 'deco' ? DECO[0] : l.type === 'brownstone' ? BROWNSTONE[0] : l.type === 'castiron' ? CASTIRON[0] : tint(BRICK, u(), 0.5);
     const win = l.type === 'glass' ? 4 : l.type === 'brownstone' || l.type === 'tenement' || l.type === 'shop' ? 2 : 1;
     const hide = l0 ? { hide: [...c.tiles.tileCentre(l.x, l.z), 1] as [number, number, 1] } : {};
-    const far = c.tiles.farAt(l.x, l.z), f0 = far.triangles;
+    const far = c.tiles.farAt(group(l.x), group(l.z)), f0 = far.triangles;
     mass(far, l.frontage, l.depth, l.height, 0, 0, 0,
       { colour, rough: l.type === 'glass' ? 0.2 : 0.85, metal: l.type === 'glass' ? 0.5 : 0, windows: win as 1 | 2 | 4, ...hide },
-      { colour: TAR, rough: 0.95, ...hide }, topScale);
+      roofless ? null : { colour: TAR, rough: 0.95, ...hide }, topScale);
     TILE_STATS.l1 = Math.max(TILE_STATS.l1, far.triangles - f0);
     TILE_STATS.l1Lots++;
   }

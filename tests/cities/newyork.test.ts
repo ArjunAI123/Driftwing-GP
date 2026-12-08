@@ -15,6 +15,12 @@ describe('newyork P1: routes, land, events and checks', () => {
 });
 describe('newyork P2: look core, districts and street', () => {
   it('audit', () => expect(p2()).toEqual([]));
+  it('lots are seeded: the same city every call', async () => {
+    const { lots } = await import('../../src/cities/newyork/districts');
+    const a = lots();
+    expect(lots()).toBe(a);
+    expect(a.filter((l) => l.canyon).every((l) => l.facesRace && l.type === 'warehouse')).toBe(true);
+  });
 });
 describe('newyork P3: civil structures', () => {
   it('audit', () => expect(p3()).toEqual([]));
