@@ -54,6 +54,24 @@ another package or the integrator.
   309 / 700 k; the Stairs from photo spot 10 108 / 336 k. The stub scenery's `art/scenery.ts` must give every
   geometry a bounding sphere (the engine reads it; a plain box without one stopped the world loading): P6 builds its
   kinds with `assemble` from `src/world/treeShapes.ts` or calls `computeBoundingSphere()`.
+- **Why the autopilot skipped the Crevasse Gate (engine rule, not Everest's data).** In the base, a wing gate opens
+  for the player only with a full meter (`Race.gateReason`: "Wing not charged"); the brief's "gates launch the wing
+  for free" arrives with the gameplay branch, and ramps don't lift cars yet, so the Double Kicker adds no airtime
+  charge. Headless sims (`Race` with the game's autopilot, `PILOT`, `useGates`): the meter is 0.95 at the Crevasse
+  Gate (the Yak Bends are the only drift zone before it), so only the Sky Gate opens (finish 121.5 s). With
+  `startWing: 0.15` the Crevasse Gate flies, but the glide empties the meter and the Stairs refill it to only 0.29 by
+  the cave (the hairpins are taken at 46-63 km/h, too slow for much drift charge), so the Sky Gate, the signature,
+  stays shut (121.9 s). So no data change: once gates launch the wing for free, both fly as the critic's runs did
+  (109.6 s). The gate positions, spans, apexes and speeds are fine (the gate opens and the lip is reached at 51 m/s).
+- **Loading time.** Node-side profile (Medium, terrain mesh and scatter at density 0.75): the sprint's terrain took
+  1.94 s and its scatter 0.94 s (Japan's Thousand Gates: 1.71 and 0.72-0.89 s); `groundHeight` cost 11 us a sample
+  north of the spur and 6 us on the Stairs' rib, against Japan's 2.4 us. The road spine's nearest-segment search now
+  uses a 25 m cell list built on first use (exact), and the rib's road-weighted height and distance are baked into a
+  4 m grid on first use (as the prototype suggested; the rock-step noise stays live): 3 us in both places. The sprint
+  now builds its terrain in 1.53 s and its scatter in 0.64 s; the circuit 0.66 s and 0.36 s. The rest of the gap to
+  the circuit is the sprint's length (twice the road, so twice the chunks and scatter cells).
+- **Stairs shot** (`plans/p1.json`): photo spot 10 at 4 m over the ground, looking at the leg up to the second hairpin
+  (s 2770), the race paused; the scene is lit at 17.5 h (the HUD clock shows the race's own hour).
 - **Registry lines.** Each registry takes two lines (the import and the list entry); `everest` is appended at the end.
 
 ## P2
