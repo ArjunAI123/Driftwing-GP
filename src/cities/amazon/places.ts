@@ -266,9 +266,12 @@ export const ROOT_FINS: RootFin[] = [
   // ROOT_FINS_END
 ];
 
-/** Fields the base RouteDef doesn't have yet, spread into the RouteDefs (E3b: pillar gaps). */
+/** Fields spread into the RouteDefs: the spans that hang free, as the base's `dressedSpans` (the road
+ *  mesh stands no pillars inside them; the lead's choice over E3b's pillar gaps). */
 export const ROUTE_EXTRAS = {
-  canopy: { pillarGaps: [[1385, 1450], [2076, 2112]] as [number, number][] },
+  canopy: {
+    dressedSpans: [{ from: 1385, to: 1450, dress: 'rope-span' }, { from: 2076, to: 2112, dress: 'brink' }] as { from: number; to: number; dress: string }[],
+  },
   varzea: {},
 };
 

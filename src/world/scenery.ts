@@ -8,6 +8,7 @@ import { worldUniforms } from './terrainMesh';
 import type { SceneryItem, SceneryKind } from './sceneryLayout';
 import { cityOf } from '../cities';
 import { cityArt } from '../cities/art';
+import { buildTreeScenery } from './sceneryTrees';
 
 /** One kind's shape at scale 1 in a city, at a level of detail (0 is the nearest). */
 export function kindGeometry(city: string, kind: SceneryKind, lod: number) {
@@ -82,6 +83,8 @@ interface Pair {
   /** shadow casters: the shadow set they go in (-1: none) and each tree's bounding sphere (x, y, z, r) */
   caster: number;
   spheres: Float32Array | null;
+  /** the kit's own switch for this kind as a share of the scenery distance (lodAt / 650), if any */
+  lodShare?: number;
 }
 /** Far cells hold simple meshes only; near cells hold pairs. */
 interface Cell { meshes: THREE.InstancedMesh[]; pairs: Pair[]; cx: number; cz: number; r: number; far: boolean; vis: boolean }
@@ -93,8 +96,10 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
   const kit = cityOf(city).kit.scenery, art = cityArt(city);
   const SCENERY_KINDS = kit.kinds;
   for (const k of SCENERY_KINDS) for (const lod of [0, 1]) geos.set(`${k}${lod}`, kindGeometry(city, k, lod));
-  const casters: SceneryKind[] = shadows ? SCENERY_KINDS.filter((k) => !kit.shadowless.includes(k)) : [];
+  const casters: SceneryKind[] = shadows ? (kit.casters ?? SCENERY_KINDS).filter((k) => SCENERY_KINDS.includes(k) && !kit.shadowless.includes(k)) : [];
   const casterCount = casters.map(() => 0);
+  // a kit may draw its scenery tree by tree instead (sceneryTrees.ts)
+  if (kit.perTree) return buildTreeScenery(items, material, shadows, kit, art, geos, SCENERY_SHADOW_LAYER);
   // bucket into cells: small near the road (good culling), large further out
   const buckets = new Map<string, SceneryItem[]>();
   for (const it of items) {
@@ -153,7 +158,10 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
       simple.name = `${kind}-${key}~1`;
       group.add(simple);
       if (caster >= 0) casterCount[caster] += mine.length;
-      cell.pairs.push({ detailed: mesh, simple, isSimple: false, caster, spheres });
+      const pair: Pair = { detailed: mesh, simple, isSimple: false, caster, spheres };
+      const lodAt = kit.lodAt?.[kind];
+      if (lodAt !== undefined) pair.lodShare = lodAt / 650;
+      cell.pairs.push(pair);
     }
     cells.push(cell);
   }
@@ -175,6 +183,20 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
     group.add(set);
     return set;
   });
+  // the kit's shadow LOD: far casters go into a second set per kind, of simple trees
+  const lodBeyond = kit.shadowLodBeyond;
+  const farSets = lodBeyond === undefined ? [] : casters.map((kind, k) => {
+    const set = new THREE.InstancedMesh(geos.get(`${kind}1`)!, material, casterCount[k]);
+    set.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    set.count = 0;
+    set.visible = false;
+    set.frustumCulled = false;
+    set.castShadow = true;
+    set.layers.set(SCENERY_SHADOW_LAYER);
+    set.name = `shadow-${kind}~1`;
+    group.add(set);
+    return set;
+  });
   // where the set was gathered: the light's position and axes, and the box it reaches (light space)
   let built = false;
   const eye0 = new THREE.Vector3(), ax0 = new THREE.Vector3(), ay0 = new THREE.Vector3(), az0 = new THREE.Vector3();
@@ -192,10 +214,20 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
   };
   const touches = (s: THREE.Sphere) => built && inReach(s.center.x, s.center.y, s.center.z, s.radius);
 
+  const fill = (set: THREE.InstancedMesh, n: number) => {
+    set.count = n;
+    set.visible = n > 0;
+    if (!n) return;
+    set.instanceMatrix.clearUpdateRanges();
+    set.instanceMatrix.addUpdateRange(0, n * 16);
+    set.instanceMatrix.needsUpdate = true;
+  };
+
   function updateShadows(sun: THREE.DirectionalLight | undefined, dirty: boolean) {
     if (!sun?.castShadow) {
       built = false;
       for (const set of sets) set.visible = false;
+      for (const set of farSets) set.visible = false;
       return;
     }
     // the box the shadow camera covers this frame: it sits at the light, looking at the target
@@ -218,7 +250,8 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
     eye0.copy(eye); ax0.copy(ax); ay0.copy(ay); az0.copy(az);
     lo.set(mx - dx - SHADOW_REACH, my - dy - SHADOW_REACH, cam.near - SHADOW_REACH);
     hi.set(mx + dx + SHADOW_REACH, my + dy + SHADOW_REACH, cam.far + SHADOW_REACH);
-    const counts = sets.map(() => 0);
+    const counts = sets.map(() => 0), farCounts = farSets.map(() => 0);
+    const lod2 = lodBeyond === undefined ? Infinity : lodBeyond * lodBeyond;
     for (const c of cells) {
       if (!c.vis) continue; // a cell out of sight cast no shadow before either
       for (const p of c.pairs) {
@@ -227,23 +260,29 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
         const dst = sets[p.caster].instanceMatrix.array as Float32Array;
         const s = p.spheres;
         let n = counts[p.caster];
-        for (let i = 0; i < p.detailed.count; i++) {
-          if (!inReach(s[i * 4], s[i * 4 + 1], s[i * 4 + 2], s[i * 4 + 3])) continue;
-          dst.set(src.subarray(i * 16, i * 16 + 16), n * 16);
-          n++;
+        if (lod2 === Infinity) {
+          for (let i = 0; i < p.detailed.count; i++) {
+            if (!inReach(s[i * 4], s[i * 4 + 1], s[i * 4 + 2], s[i * 4 + 3])) continue;
+            dst.set(src.subarray(i * 16, i * 16 + 16), n * 16);
+            n++;
+          }
+        } else {
+          // past the kit's shadow LOD distance from the focus, the simple tree casts
+          const far = farSets[p.caster].instanceMatrix.array as Float32Array;
+          let nf = farCounts[p.caster];
+          for (let i = 0; i < p.detailed.count; i++) {
+            if (!inReach(s[i * 4], s[i * 4 + 1], s[i * 4 + 2], s[i * 4 + 3])) continue;
+            const fx = src[i * 16 + 12] - look.x, fz = src[i * 16 + 14] - look.z;
+            if (fx * fx + fz * fz > lod2) { far.set(src.subarray(i * 16, i * 16 + 16), nf * 16); nf++; }
+            else { dst.set(src.subarray(i * 16, i * 16 + 16), n * 16); n++; }
+          }
+          farCounts[p.caster] = nf;
         }
         counts[p.caster] = n;
       }
     }
-    sets.forEach((set, k) => {
-      const n = counts[k];
-      set.count = n;
-      set.visible = n > 0;
-      if (!n) return;
-      set.instanceMatrix.clearUpdateRanges();
-      set.instanceMatrix.addUpdateRange(0, n * 16);
-      set.instanceMatrix.needsUpdate = true;
-    });
+    sets.forEach((set, k) => fill(set, counts[k]));
+    farSets.forEach((set, k) => fill(set, farCounts[k]));
   }
 
   return {
@@ -266,7 +305,8 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
           const s = p.detailed.boundingSphere!;
           // no tree of the pair is nearer the camera than this
           const gap = cp.distanceTo(s.center) - s.radius;
-          const isSimple = gap > simpleAt + (p.isSimple ? 0 : lag);
+          const at = p.lodShare === undefined ? simpleAt : Math.min(simpleAt, maxDist * p.lodShare * mag);
+          const isSimple = gap > at + (p.isSimple ? 0 : lag);
           if (p.spheres && vis !== c.vis && touches(s)) dirty = true;
           p.isSimple = isSimple;
           p.detailed.visible = vis && !isSimple;
@@ -282,6 +322,7 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
         for (const p of c.pairs) { p.detailed.dispose(); p.simple.dispose(); }
       }
       for (const set of sets) set.dispose();
+      for (const set of farSets) set.dispose();
       geos.forEach((g) => g.dispose());
       group.clear();
     },

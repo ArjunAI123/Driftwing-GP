@@ -8,13 +8,13 @@
 import type { RouteDef } from '../../world/track';
 import { land } from './land';
 import { CANOPY_POINTS, VARZEA_POINTS } from './points';
-import { BRINK_OPEN, ROUTE_EXTRAS } from './places';
+import { BRINK_OPEN, PLANNED, ROUTE_EXTRAS } from './places';
 
 export function canopyRun(): RouteDef {
   return {
     id: 'amazon-canopy', city: 'amazon', land, name: 'Sumaúma Canopy Run', area: 'Sumaúma Falls', theme: 'canopy',
     closed: false, points: CANOPY_POINTS, width: 12.5, barrier: 'wood', bridgeAbove: 3.5, minY: 1.5,
-    wingGates: [{ launch: [56, -425], land: [254, -425] }], // the Leap
+    wingGates: [{ launch: [56, -425], land: [254, -425], look: PLANNED['amazon-canopy'].look ?? undefined }], // the Leap (E8: the camera turns toward the falls)
     barrierZones: [
       { from: 765, to: 840, kind: 'none' }, // Caiman Crossing
       { from: 1150, to: 1585, kind: 'none' }, // the Canopy Stair

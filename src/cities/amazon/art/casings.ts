@@ -1,6 +1,6 @@
 // The pillar casings (CITY.md 8.3): the engine stands a concrete pillar (a 1.6 m box) under every
 // 12th bridge sample, at lateral ±0.6·halfW, from the deck's underside (road - 1.2) down to
-// max(ground, -6), skipped under 1 m and inside a route's pillar gaps (roadMesh.ts). This replicates
+// max(ground, -6), skipped under 1 m and inside the route's `dressedSpans` (roadMesh.ts). This replicates
 // that loop with the Track and wraps each pillar: in a lashed log on the timber spans and the
 // boardwalk, in a battered stone pier on the Onça viaduct.
 
@@ -25,10 +25,10 @@ export interface EnginePillar {
 /** The engine's pillars for a track, exactly as roadMesh.ts places them. */
 export function enginePillars(track: Track): EnginePillar[] {
   const out: EnginePillar[] = [];
-  const gaps = track.def.pillarGaps;
+  const gaps = (track.def.dressedSpans ?? []).map((d) => [d.from, d.to] as [number, number]);
   for (let i = 0; i < track.n; i += 12) {
     if (!track.bridge[i]) continue;
-    if (gaps && inGap(gaps, i * track.ds)) continue;
+    if (inGap(gaps, i * track.ds)) continue;
     for (const side of [-1, 1] as const) {
       const p = track.pointAt(i, side * track.halfW[i] * 0.6);
       const ground = track.def.land.height(p.x, p.z);

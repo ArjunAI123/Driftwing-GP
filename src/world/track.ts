@@ -4,6 +4,7 @@
 import type { Land } from '../cities/types';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { rampAt, type CrowdSite, type RampHit, type RampSite, type RingSite } from './placements';
+import { humpParts, humpProfile, type HumpDef } from './humps';
 
 export type BarrierKind = 'guardrail' | 'stone' | 'concrete' | 'wood' | 'none';
 /** A city's tag for the look of a route ('shrine', 'lake', 'cliff'...); the city's kit reads it. */
@@ -24,7 +25,16 @@ export interface WingGateDef {
   /** m/s a car needs to open this gate (default GLIDE.minSpeed): a gate up a climb out of a
    *  slow corner can ask less */
   minSpeed?: number;
+  /** optional chase-camera hint while gliding through this gate: turn the view by `yaw` radians
+   *  (+ to the car's right) between glide fractions `from` and `to`, eased in and out */
+  look?: GateLook;
+  /** the glide's lowest apex above the straight lip-to-target line, in metres (default: only what
+   *  the ground under the line needs, at least 5); still capped at GLIDE.maxApex */
+  minApex?: number;
 }
+
+/** A gate's chase-camera hint (WingGateDef.look). */
+export interface GateLook { yaw: number; from: number; to: number }
 
 /** A stretch where drift points count double, in metres along the road (like barrierZones). */
 export interface DriftZoneDef {
@@ -69,9 +79,12 @@ export interface RouteDef {
   runoff?: RunoffDef;
   /** how the run-off's far end is closed (default: by the theme, else trestles and blocks) */
   closure?: { style: 'trestle' | 'gate'; extras: ('blocks' | 'logs' | 'heap')[] };
-  /** stretches [from, to] (m along the road) where bridges stand no pillars, so a span hangs free
-   *  (default: none) */
-  pillarGaps?: [number, number][];
+  /** humped bridges laid on the road after its heights are smoothed and grade-limited (src/world/
+   *  humps.ts; default none: the heights are unchanged) */
+  humps?: HumpDef[];
+  /** stretches (m along the road) whose bridge the city dresses itself (an arch, an arcade): the
+   *  road mesh draws no pillars inside them (default none) */
+  dressedSpans?: { from: number; to: number; dress: string }[];
 }
 
 /**
@@ -139,6 +152,8 @@ export interface WingGate {
   span: number; // glide line length (m)
   apex: number; // glide apex above the straight lip-to-target line
   minSpeed: number; // m/s a car needs to open it
+  /** the chase camera's hint while gliding (WingGateDef.look); absent = the default camera */
+  look?: GateLook;
   /** the wall gap that the holographic barrier fills (launch side) */
   holo: { from: number; to: number };
   /** gap ranges in walls (sample index ranges and side) */
@@ -376,6 +391,15 @@ export class Track {
       for (let i = 1; i < n; i++) this.y[i] = clamp(this.y[i], this.y[i - 1] - maxStep, this.y[i - 1] + maxStep);
       for (let i = n - 2; i >= 0; i--) this.y[i] = clamp(this.y[i], this.y[i + 1] - maxStep, this.y[i + 1] + maxStep);
     }
+    for (const h of this.def.humps ?? []) {
+      const i0 = this.nearestGlobal(h.at[0], h.at[1]);
+      const w = Math.ceil(humpParts(h).half / this.ds);
+      for (let k = -w; k <= w; k++) {
+        const i = i0 + k;
+        if (!this.closed && (i < 0 || i >= n)) continue;
+        this.y[this.idx(i)] += humpProfile(Math.abs(k * this.ds), h);
+      }
+    }
     this.bridge = new Uint8Array(n);
     const bank = this.def.bridgeAbove ?? 7;
     for (let i = 0; i < n; i++) {
@@ -460,7 +484,7 @@ export class Track {
         const need = ground + clearance - lerp(y0, ty, t);
         if (need > 0) apex = Math.max(apex, need / glideShape(t));
       }
-      apex = Math.min(apex, GLIDE.maxApex);
+      apex = Math.min(Math.max(apex, g.minApex ?? 0), GLIDE.maxApex);
       const extra = Math.ceil(8 / this.ds);
       const holo = { from: kickFrom, to: Math.max(exitIdx, iL) + extra };
       const gaps = [
@@ -471,6 +495,7 @@ export class Track {
         kickFrom, launch: iL, land: iT, side, inSide, latIn, latOut, kickH: GLIDE.kickH,
         start: [lip.x, y0, lip.z], target: [tx, ty, tz], bearing, span, apex, holo, gaps,
         minSpeed: g.minSpeed ?? GLIDE.minSpeed,
+        ...(g.look ? { look: { ...g.look } } : {}),
       });
     });
     this.kickRaise = new Float32Array(this.gates.length);

@@ -77,13 +77,13 @@ export function finDiscs(f: { x: number; z: number; yaw: number; len: number }):
 }
 
 /** The caimans' check discs: one at each sandbar's basking spot (P5 places the animals). The falls
- *  pool's lie far under the Leap's glide line. */
+ *  pool's lie far under the Leap's glide line. The Caiman Steps pool's sandbar lies wholly under the
+ *  Canopy Stair's deck (in plan, inside the corridor), so it gets no check disc: its caimans swim. */
 export const CAIMAN_SPOTS: { x: number; z: number; underGlide?: boolean }[] = [
   { x: (CAIMAN_CROSSING.caimans.x0 + CAIMAN_CROSSING.caimans.x1) / 2, z: (CAIMAN_CROSSING.caimans.z0 + CAIMAN_CROSSING.caimans.z1) / 2 },
   { x: SANDBARS[0].x, z: SANDBARS[0].z },
   { x: SANDBARS[1].x, z: SANDBARS[1].z },
   { x: SANDBARS[4].x, z: SANDBARS[4].z, underGlide: true },
-  { x: SANDBARS[3].x + 8, z: SANDBARS[3].z + 1 },
   { x: SANDBARS[5].x, z: SANDBARS[5].z },
 ];
 
@@ -128,7 +128,8 @@ export function checkProps(t: Track): FixedProp[] {
     const kind = sprint ? 'leap-pole' : 'lily-pole';
     for (const lat of GATE_DRESS.poles) {
       const p = t.pointAt(g.launch, lat);
-      out.push({ kind, x: p.x, z: p.z, rot: 0 });
+      // Lily Lagoon's poles stand on the old jetty's piles, in the flooded forest's water
+      out.push({ kind, x: p.x, z: p.z, rot: 0, water: circuit || undefined });
     }
     if (sprint) {
       let k = 0;

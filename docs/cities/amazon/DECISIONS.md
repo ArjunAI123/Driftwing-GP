@@ -4,17 +4,171 @@ Each build package records its design decisions and measurements in its own sect
 
 ## P1
 
-(nothing yet)
+**Files.** `places.ts`, `terrain.ts`, `land.ts`, `points.ts`, `routes.ts`, `roadDist.ts`, `checks.ts`, `sky.ts`,
+`audio.ts`, `events.ts`, `radio.ts`, `kit.ts`, `index.ts`, the stubs `trees.ts`, `riverside.ts` and `art.ts`, the two
+registry lines, and P1's test block. `docs/cities/amazon/p1/gen-places.ts` writes `GATE_LINES` and `ROOT_FINS` into
+`places.ts` (re-run it if a route moves).
+
+Decisions:
+- **The height function** is LAYOUT 3.4's prototype, ported as is with CITY 4.1's changes; every height of CITY 4.2
+  comes out within 0.01 m. The channels live in `places.ts` (`GORGE_CHANNEL` is the gorge's polyline; `GORGE` is
+  the head pit as CITY 2.4 names it).
+- **Zones and biomes.** `zoneAt` gives the seven zones; the kit's biome is `clearing` inside 85 % of a clearing's
+  radius. The Mother Tree's glade makes (78, −508) a `clearing` to the kit (CITY 4.2's table still calls it terra:
+  its zone is).
+- **Themes** are `canopy` and `varzea` (CITY 5.1/5.2), not routes.json's `forest`. The circuit's gate uses
+  routes.json's exact launch and landing x (−344.26, −115.74), which CITY rounds.
+- **`roadDist`** measures to the centre lines of both routes, the sprint's run-off included (its legs re-walked as
+  Track does). Distances are whole metres, bilinear between 4 m cells; worst error against brute force over 1,000
+  points is 1.96 m (most of it the V of the distance at the line itself). It builds in about 100 ms in Node.
+- **Check entries** (`checks.ts`, `CHECK_KINDS`, `CHECK_SIZES`) follow CITY 7.2, with these changes:
+  - Lily Lagoon's two poles stand on the old jetty's piles, in the flooded forest's water: `water: true`.
+  - The Caiman Steps pool's sandbar lies wholly under the Canopy Stair's deck (in plan inside the corridor), so it
+    has no caiman check disc: P5's caimans there should be swimmers (or none).
+  - The Hollow's fifth flange (up the shell's top) is in `ROOT_FINS` with `onShell: true` and has no ground discs.
+  - `ROOT_FINS`: 38 alley fins (8–16 m long, 2–6 m tall, ≥ 4.6 m beyond the corridor of **both** routes, none on
+    the right bank at sprint 588–630, which is the Hollow Jump's crowd spot) plus five flanges. Yaw is
+    `FixedProp.rot`'s: the fin runs along (cos yaw, −sin yaw).
+  - **Not placed by the engine's placer** (its own 0.5 m margin over check-world's 4 m drops fixed props inside it, so
+    neither check-world nor the tree placer sees them): the three platform trunks (4.15 m out), the north jaguar
+    (4.2 m), the Leap's two poles (4.4 m). They are legal (≥ 4 m) and P1's test holds them to it.
+  - **Open problem: the Brink anchors** (r 2.8 at CITY 2.4's spots) stand 2.9 m beyond Brink Bridge's corridor, under
+    the 4 m rule. They are behind the bridge's wood rail while `BRINK_OPEN` is false. Moving them is P2/P4's call
+    (or the lead's, to accept); P1's test pins them at > 2.5 m.
+- **The stub kit** has three kinds (tree, shrub, rock) with a plain pick by biome, because the shared tests
+  (`scenery.test.ts`, `scenery-float.test.ts`) need over 1,000 scenery items and some rocks and shrubs on every route.
+  **P6: the six kinds must still include `rock` and `shrub`, or those shared tests fail** (ATMOSPHERE's six kinds
+  have `rock` but no `shrub`; the understory could be named `shrub`, or the lead asked).
+- **Tests and imports.** P1's block imports what it needs right above it as `p1`-prefixed namespaces and uses the
+  test context's `expect`, so other blocks can import freely without clashing names.
+- **Timing tests** take the best of three builds (a loaded machine made the first, cold build of the sprint 323 ms).
+- **Time trials' expected targets** (GAMEPLAY 1.5, for the lead to compare): canopy [131500, 118500, 109500, 102000],
+  várzea [136000, 122500, 113000, 105500].
+
+**M1 runs** (8 December, the stub kit's build, Medium, `maxdt=0.5`, `autopilot=1`): `amazon-golden-canopy` reached
+racing 9.7 s after Drive and the pilot won in 1:47.85; `amazon-firefly-night` reached racing in 10.4 s and the pilot
+won its five laps in 4:30.99. No page or console errors. `scripts/playtest.mjs` always races the game's first event
+(Japan's), so it doesn't exercise the Amazon; it was not run. Shots: `/home/user/shots-p1/m1-*.png`.
+
+**Base measurement** (CITY 13.2, 8 December): stub art, `pick` returning `null` everywhere (a separate build, the
+committed stub kit unchanged), no landmarks; `docs/cities/amazon/measure-plan.json`'s views, 1280 × 720, through
+`scripts/measure.mjs`. Draws / triangles of the whole frame (`post.frameInfo`). `grid` places the player at s 0 and
+then runs 12 frames, so its camera is at about road 240 with the field just ahead; `pack` caught the player at road
+482 (in 300–620). No errors in any shot. Shots: `/home/user/shots-p1/base/`.
+
+| View | Medium base | Medium cap − base | Low base | Low cap − base | High base | High cap − base |
+|---|---|---|---|---|---|---|
+| grid | 147 / 508 k | 53 / 117 k | 192 / 458 k | -17 / -98 k | 209 / 1184 k | 101 / -284 k |
+| pack | 236 / 533 k | -36 / 92 k | 229 / 463 k | -54 / -103 k | 385 / 1065 k | -75 / -165 k |
+| alley | 83 / 335 k | 117 / 290 k | 73 / 279 k | 102 / 81 k | 133 / 767 k | 177 / 133 k |
+| stair | 114 / 407 k | 86 / 218 k | 104 / 341 k | 71 / 19 k | 144 / 894 k | 166 / 6 k |
+| leap | 110 / 365 k | 90 / 260 k | 101 / 320 k | 74 / 40 k | 138 / 754 k | 172 / 146 k |
+| lagoon-night | 238 / 375 k | -38 / 250 k | 227 / 320 k | -52 / 40 k | 396 / 817 k | -86 / 83 k |
+| storm-stair | 99 / 516 k | 101 / 109 k | 88 / 386 k | 87 / -26 k | 165 / 1316 k | 145 / -416 k |
+
+**Against the lead's budget update (8 December, 01:36).** The brief's absolute caps are on hold; the Amazon keeps its
+own share within CITY 13.1 (about 85 draws and 285 k a view; the forest ≤ 50 draws and 200 k with shadows) and its
+Medium totals at or under Japan's same views. Japan measured in the same run (full city, Medium):
+`japan-golden-gates` grid 238 draws / 1010 k, pack 243 / 951 k.
+- Room up to Japan's totals over the Amazon's base: **grid 91 draws / 502 k**,
+  **pack 7 draws / 418 k**. Triangles have room for the full 285 k share
+  everywhere; **draws at `pack` do not**: the base there is already 236 draws (the five rivals bunched in
+  view, their shadows and tyre effects), so the Amazon's 85-draw share would take `pack` to about
+  321, over Japan's 243.
+- `lagoon-night` is also a heavy base (238 draws on Medium, 396 on High) with only stub
+  art in view: the night's headlights and post passes; worth a look by the lead.
+- Under the old absolute caps, the Medium shares (cap − base) at `grid` (53 draws, 117 k) and `pack` (−36 draws,
+  92 k) were far under 70 draws / 220 k; `lagoon-night` too (−38 draws). So: **P6's forest cannot have 200 k at the
+  grid or the pack under the old caps**; under the update it can, if the draws stay inside Japan's totals at `pack`.
+- Low's base is already over Low's old draw cap at `grid`, `pack` and `lagoon-night` (192, 229, 227 against 175).
 
 
 ## P2
 
-(nothing yet)
+**The API** (`art/core.ts`, tag `amz-p2-api`) is section 3.4's, frozen. Additions, none of which change a signature:
+- every Kit helper takes its options first: `kit.box({ tint, cell, mat? }, w, h, d, x, y, z)`; `ShapeOpts` is
+  `PartOpts` plus `mat` (default solid; `cards` default leaf). The rest of each tuple is `lm/geo.ts`'s signature.
+- `PartOpts.tint` may also be a colour function `(x, y, z, nx, ny, nz) => hex` per triangle, in the part's own
+  frame (as `lm/geo.ts`'s `Col`); `moss` (normal-y threshold) bakes LANDMARKS 2.5's moss; `uv: 'world' | 'keep'`.
+- `kit.at(matrix | null)` places every later add (a part builds in its own frame, then `at` puts it in the world);
+  `kit.preset` is the quality (Low skips fringe cards: `kit.cards` draws nothing on Low).
+- exported helpers: `hash`, `rng`, `V`, `limbPath`, `placeAt`, the raw shapes (`tubeGeo`, `blobGeo`, `finGeo`,
+  `cardGeos`, `sagPath`, `prismGeo`, `latheGeo`), `MergeKit` (a Kit that counts and merges; tests use it),
+  `partLod`, `nextLod`, `distToBounds`, `DISTRICT_BOUNDS` (from `places.ts`'s `DISTRICTS`), `CELL_TILE`.
+- `art/materials.ts` exports `amzMaterials()` (a fresh solid/leaf/glow set over the shared atlases; the caller
+  disposes it), `art/atlas.ts` exports `amzAtlases()`, the three painters and `PAINT_MS`.
+
+**Cells.** `CELL` names all 46 `amz-atlas` cells (LANDMARKS 2.3's table, row by row, plus `plain` = 45, white) and
+the 12 `amz-leafs` cells as `leaf*` (`leafKapok` 0 … `leafFloss` 11). Detail cells are light greys, so the vertex
+colour (`tint`) gives the hue; the hull, stripe, row 4 (glows), the corner board and the streamer cells carry their
+own colours and want a white tint. The textures are linear (no sRGB decode), so a grey multiplies directly; coloured
+cells are painted pre-linearised. Default cell: `plain` (solid), `leafFill` (leaf).
+
+**UVs.** Solid geometry gets uv in tiles from its world position by each face's main axis (tile metres per cell in
+`CELL_TILE`, default 2 m); leaf geometry with its own uv (cards, streamers) keeps it over the whole cell; blobs use
+world uv. The shader wraps uv inside the cell with `textureLod`, the mip level clamped to 4.
+
+**Materials.** `amz-leaf` copies the scenery material's leaf light instead of importing `world/scenery.ts` (that
+import would loop through every city's art), and changes the sway law: the districts are merged in world space, so
+`aSway·y²` would swing a 150 m crown by metres; the reach is `aSway · 0.45 m`, phased per vertex. The night is
+the world's `uLights` (CITY.md's `uNight`). The glow quads compute their radial falloff in the shader instead of a
+64² texture (one texture fewer).
+
+**Districts.** One merged mesh per material per LOD per district, all three LODs built at load (the giants take
+about 0.1 s in Node). Glows come from each district's LOD0 build only. The LOD distance is from the camera to the
+district's bounds (x, z). Shadow focus is the camera position (extras get no focus); the shadow-only copy is LOD1 on
+layer 7, and the nearest two districts within the preset's shadow extent cast. Main meshes receive shadows.
+
+**Giants** (`art/giants.ts`, ported from `lm/trees.ts`). Cards are single-sided (the leaf material is two-sided), so
+the LOD0 counts are a little under LANDMARKS' (within 10 %). Measured triangles (LOD 0 / 1 / 2): Mother Tree
+7,281 / 1,775 / 312 (solid 2,751, leaf 4,530 at LOD0); Turnstile Tree 3,904 / 896 / 180; Sentinel 3,904 / 896 / 180.
+The Mother Tree's pads are pulled in so the crown stays inside r 43 (top y 150.1); the Sentinel is the Turnstile
+recipe with seed 61, scaled 1.15 across and 1.5 up, and its crown pads pulled in to 0.86 so the crown stays inside
+r 30 (it measures 28.9 at LOD1; top 69.4 m over its ground; roots above ground inside r 12.2).
+
+**Measured** (Medium, my shots in `/home/user/shots-p2/`): `grid` 239 draws, 669 k against P1's stub `grid` 240 draws,
+693 k (the frames differ a little; the start district is still empty, so the delta is about 0); `landing`
+198 draws, 646 k; `crown` 150 draws; `turnstile` (s 870) 123 draws. No errors in any shot. Atlases in the browser (software GL), first use: `amz-atlas` 31 ms, `amz-leafs` 3 ms, `amz-emit`
+1 ms (caps 120 / 40 / 40).
 
 
 ## P3
 
-(nothing yet)
+- **Files.** `art/ruins.ts` (Sun Terrace and fig, jaguars, fire bowls, root fins), `art/falls.ts` (the rock frame),
+  `art/flight.ts` (Leap and Lily dress, kicker dress, ring skins, closure lanterns); all `Part`s in 3.4's districts.
+- **Positions come from P1's `checkProps`** (Leap blocks, poles and crowd discs, Lily poles, the Root Hop's roots) and
+  from `Track` (fire bowls, kicker dress, closure), so the drawn dress and the checked dress are the same points.
+- **The Leap's `look` lives in `PLANNED`** and `routes.ts` reads it into `wingGates[0]` (one line in P1's file), so
+  there is one source of the numbers; `places.ts` is unchanged.
+- **Triangles (LOD 0 / 1 / 2, measured by the test):** Sun Terrace + fig 3,680 / 1,236 / 220; each jaguar 596 / 262 /
+  104; 32 fire bowls 5,504 / 3,072 / 0 (172 each with the corbel at LOD 0, 96 at LOD 1, none at LOD 2); 38 root fins
+  2,546 / 1,330 / 0; the falls' frame 1,423 / 523 / 200; the Leap's dress 672; Lily's 728; kicker dress 720 (Hollow
+  and Turnstile) + 96 (Causeway Step) + 120 (Root Hop); ring skins 208 each; closure lanterns 96. **Sprint total
+  about 16.6 k at LOD 0, circuit 10.1 k**, over CITY.md's "about 12 k": the per-part counts it also asks for (bowls
+  32 × 160, fins 40 × 70) already sum past 12 k. Only districts within 0.45 D show LOD 0, so a view never holds it all
+  (the causeway's 5.5 k of bowls and the creek's fins are never at LOD 0 together).
+- **Leaf cards are single-sided** in P2's Kit (the leaf material is double-sided), so the prototype's leaf counts
+  are halved in the test's targets.
+- **Jaguars:** LANDMARKS' 1.6 m-deep haunches reached 2.9 m from the centre; they are 1.25 m deep and 0.1 m further
+  forward, and the tail's loop is a little tighter, so every vertex is inside r 2.5 (tested at all three LODs).
+- **Fire bowls:** stations every 30 m from 2,600 (16 stations × 2 sides); the rim is `min(edge y, centre y) − 0.2`;
+  the flame is a disc inside the bowl with the flame emit cell plus one glow quad; nothing rises above the rim.
+- **Root fins** follow the ground along their length (every vertex is moved to the land's height), the tall end chosen
+  by a hash. The Hollow's five butt flanges in `ROOT_FINS` are left to P4 (`flange: true`).
+- **The falls' ledges follow the real face:** the face is a 60–70° slope (x 150: the 44 m contour at z −475, the 2.7 m
+  one at z −455), not a wall at z −472, so each ledge's tread is placed on the terrain's contour at its height. P7's
+  curtain at z −472 with a 2.7 m bow would sit inside that slope below about 30 m: **P7 should hang it on the face**
+  (`faceZ()` in `art/falls.ts` gives the contour) or P1 should steepen the gorge head.
+- **Streamers** are the leaf material's streamer cell (it sways), tinted in macaw chevron colours, and droop away from
+  the road, so all of the Leap's dress (cloth included) stays ≥ 12.6 m from the glide line in plan (tested).
+- **Ring skins** are the only P3 geometry over a flight zone's road: they are the rings. The engine doesn't draw rings
+  yet, so the skin is what shows.
+- **Lily jetty:** log piles every 6 m under the kicker band, broken boards 1.8 m under the road on both sides, ten
+  4-triangle net floats per side.
+- **Closure lanterns:** two 3 m poles just beyond the closure's reach, a lantern and a halo each (the `small` class).
+- **Shots** (Medium, P2's look merged, no trees or spans yet; `/home/user/shots-p3/`, not in git): Leap lip 180 draws /
+  611 k triangles; Causeway Step 198 / 576 k (the bowls' flames read as a dotted line down both edges); Turnstile
+  bank 173 / 492 k; Hollow bank 188 / 509 k; Lily Lagoon at night 121 / 227 k. Whole frames, base included.
 
 
 ## P4
@@ -55,6 +209,9 @@ Spans, deck and arches (`art/spans.ts`, `deck.ts`, `casings.ts`, `arches.ts`), p
   0.45-0.75. **The tips don't part round the camera** (8.5's `uCam`): that needs a uniform in P2's leaf
   material; left for P8 / Tier 2.
 - **Caiman Crossing's bents** stand on the first dry sample in from each end (never in the river).
+- **Free spans through `dressedSpans`, not E3b.** The lead chose the base's `RouteDef.dressedSpans` over a
+  `pillarGaps` field: the sprint lists only the rope span and Brink Bridge there (the other spans keep the
+  engine's pillars, which the casings wrap); every span's look is still read from `PLANNED`.
 
 
 ## P5
@@ -64,12 +221,86 @@ Spans, deck and arches (`art/spans.ts`, `deck.ts`, `casings.ts`, `arches.ts`), p
 
 ## P6
 
-(nothing yet)
+**Files.** `trees.ts` (the kit and `pick`), `art/trees.ts` (the six kinds), `art/shell.ts` (the canopy shell), E5 in
+`src/cities/types.ts`, `src/world/scenery.ts` and the new `src/world/sceneryTrees.ts` (ENGINE-CHANGES.md ## P6), and
+P6's test block.
+
+Decisions:
+- **The understory's kind id is `shrub`** (the shared `scenery-float` test needs `shrub` and `rock` on every route).
+  The kinds: `kapok` 610/164 triangles (49.4 m), `canopy` 308/82 (28.6 m), `palm` 376/78, `shrub` 112/40 (thinned,
+  step 3: flat paddles, four ferns), `strangler` 344/86, `rock` 80/20. Every LOD1 keeps its LOD0's crown lumps
+  (same centres and radii, icosahedra of detail 0 or octahedra).
+- **Towering:** kapok trunks 1.45 m at the foot with 7.5 m fins; canopy trees' crowns deeper (×0.85 in height, not
+  ×0.62) plus a lower side lump at 12 m as a sub-canopy; far-band emergent kapoks at 0.05 a candidate.
+- **`pick`** is ATMOSPHERE 3.3 with CITY 10's additions: only `shrub` and `rock` within 34 m of a ramp flight's
+  road (25 m past the corridor edge) and inside `CLEARINGS` (full radius); near forest thinned to 75 % within 150 m of
+  sprint 250–624 and 1,150–1,585 (step 4, by a position hash so the kinds keep their shares); understory to 30 m
+  (step 3). **The far band's canopy pokers are cut on every preset** (step 2: the kit cannot tell the preset; the
+  shell carries the crowns there), far kapoks kept. Flooded-forest canopy trees are scaled ×0.78 through `scale`
+  (the engine gives every kind the same stretch, so `pick` remembers the biome for the `scale` call that follows it).
+- **`roadDist`**: `trees.ts` builds its own 8 m grid of distance to both routes' centre lines (P1's `roadDist.ts` was
+  not in `amz-p1-api`); the shell reads it too. Swap to P1's at P8 if wanted.
+- **E5 and tree-by-tree drawing.** With E5's per-kind distances on the base's 160 m cells the forest measured 44–59
+  draws and 450–565 k triangles on Medium (cells keep a kind detailed while its nearest tree is near; 320 m cells cut
+  draws but cost more triangles). So the kit sets `perTree`: each kind is one detailed and one simple mesh, refilled
+  each frame with the trees in view, each tree at its own LOD distance. LOD distances as CITY 2.3 (kapok 120, canopy
+  160, palm 110, strangler 120, shrub 70, rock 50 m); shadow LOD past 60 m.
+- **Step 5 taken**: palms and figs are shadowless (casters: kapok and canopy), because `pack` has no draws to spare
+  (P1: base 236 against Japan's 243). Step 6 (shell nearer) not needed.
+- **The shell**: 36 m grid (72 on Low), holes under 110 m from a road, where `canopyTop` is 0 or the canopy is under
+  10 m over the ground (the face); hole corners drop to ground + 3 m. 1 draw, about 21 k triangles, receives shadows,
+  casts none. Crown atlas painted on the first `shell()` call.
+
+**Measured** (`measure.mjs` with a step that hides the scenery and the shell for one frame and diffs, 1280 × 720,
+golden canopy; before step 5; the forest's numbers include the shell's 1 draw / ~21 k; diffs between two frames, so
+`pack`'s draws carry some of the moving field's noise — the most the forest can draw is 12 + 6 + 8 + 1 = 27):
+
+| View (Medium) | Whole frame | Forest + shell |
+|---|---|---|
+| grid | 195 / 656 k | 22 / 146 k |
+| pack | 250 / 651 k | 35 / 201 k |
+| alley | 104 / 464 k | 19 / 151 k |
+| stair | 131 / 497 k | 16 / 88 k |
+| leap | 120 / 426 k | 7 / 50 k |
+| plateau (s 1,800) | 102 / 488 k | 9 / 52 k |
+| far (grid, looking north) | 275 / 731 k | 17 / 117 k |
+| alley, Low / High | 91 / 316 k; 169 / 1,059 k | 16 / 55 k; 30 / 340 k |
+
+Step 5 then took 4 shadow draws and about 10 k shadow triangles off every view (the Node model, which reproduces
+`scenery.ts` exactly minus the GPU: pack 13 forest draws and 127 k without the shell). With cells, before
+`perTree`: grid 59 / 565 k, pack 58 / 480 k, alley 44 / 455 k. High's alley (340 k) is over its share: High wasn't
+given one by P1 that fits, and its triangles are the base's problem first (P1: High's base is over the old cap).
+**LOD-pop pair**: `lodpop-a`/`-b`, the camera 10 m apart in Buttress Alley (shots in `/home/user/shots-p6/m3/`):
+no visible pop at the kapok's 120 m swap. **Open:** the forest interior reads tall but open (trunks and bare laterite
+between them); a denser look needs more triangles, which `grid` has room for but `pack` does not.
 
 
 ## P7
 
-(nothing yet)
+- **The falls hang on the slope.** P1's terrain under the lip is a 60–70° slope (44 m at z −474 down to the pool at
+  about z −452), not a wall at z −472. Each curtain vertex takes the larger of LANDMARKS' free-fall bow and the face
+  line plus 1.8 m (front) or 1.1 m (back) (`faceOut`, the same search as P3's `faceZ`), so the water clears P3's ledges.
+  The top row stays on the lip. The spray's foot moves from (150, 3, −460), inside the slope, to z −448.5 at the face's foot.
+- **Curtain triangles:** 1,056 in the strips (front and back) plus 60 in the curved lip, 1,116 in all ("about 1,000").
+- **The ribbon is white water by vertex tint:** the material is white, and the vertex colours carry `#7a5a36` and
+  `#e8dcc4`, so the river stays one draw. It ends 2 m (along the river) before the lip's middle, at z ≈ −474.
+- **Tepuis: 960 triangles for both** (64 segments east, 32 west; 32 and 16 on Low = 480), plus the 2-triangle waterfall
+  thread. Walls get gullies by a radial wobble. They have no reflection copy (they stand north, away from the river).
+- **No soft-particle depth fade** (it needs a depth texture, a new render target): the spray and mist fade by their own
+  shapes and by distance to the camera instead.
+- **Critter sprites are drawn in the shader** (a glow dot, wings squeezed by the flap, a leaf, a bat), not from a 256²
+  canvas atlas. One `Points` draw, premultiplied. The counts per preset are `LIFE_SIZES` (Medium: 600 fireflies,
+  120 butterflies, 80 leaves, 150 motes, 30 bats, 120 foxfire = 1,100). Low has 150 fireflies, shown only at night.
+- **Shafts:** 8 axis-billboarded cards (one card per shaft faces the camera round its own axis, so no crossed pairs).
+  Their feet sit on the verges at `SHAFT_S`; each reaches up towards the sun 30–110 m.
+- **Rain streaks:** in a 60 × 40 × 60 m box wrapped round the camera in the shader; length from the relative speed
+  (×1.5/60 s, clamped 0.9–4 m), width growing with distance so they never drop below a pixel. The under-canopy drips
+  (a 256² mask) are left out of Tier 1.
+- **The weather's fog** is read back from the atmosphere's density (`weatherFog`), since extras get no weather key.
+- Every effect is a fixed buffer filled once; `update()` writes uniforms only. Low builds no fx object at all.
+- **Measured** (Medium, whole frame, the stub forest): `leap` 150 draws / 451 k, `grid` 246 / 672 k, `storm-stair`
+  192 / 684 k. P7's own share: at most 8 draws (river 1, falls 2, mist 1, shafts 1, rain 1, critters 1, tepuis 1) and
+  about 7 k triangles (3.6 k of them rain, only in rain events).
 
 
 ## P8
