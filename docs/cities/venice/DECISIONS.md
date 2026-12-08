@@ -61,3 +61,15 @@ Every place the build departs from `CITY.md`, and why. Newest last.
 3. `PhotoSpot` has an optional `u` (share of the Volo flight); spot 12 is a world position; spot 3 uses Temporale.
 4. The Arco della Sera `tunnel` set piece has no camera position (it would be on the road); both `glide` pieces
    use the lip camera at (−412, 2.6, 178).
+
+## P6, nature and street
+1. **Three scenery kinds, not one:** `tree`, `shrub` (clipped bush, 1.2 m) and `rock` (a block of Istrian stone),
+   so the shared `scenery` (over 1,000 items a route) and `scenery-float` (rocks and shrubs near the road) tests
+   pass unedited. The circuit is almost all fabric and quay, so shrubs and stones also line the campi, the
+   Piazza and the Piazzetta included, within 28 m of their edges, leaving the middle open. If the lead relaxes
+   the test's minimum for Venice, the campo band can shrink.
+2. `buildProps` uses its own vertex-colour material (it gets no build context); café sets aren't dropped on Low
+   (it doesn't know the preset).
+3. The cypress shadow is the whole near group in the shadow box, not "the nearest 28"; Low casts none.
+4. Fixed plane trees are 9.5 m; café sets have 2 chairs; wellheads only at Campo dei Remi and San Polo; no wall
+   lanterns (`lampPosts` has no wall type).
