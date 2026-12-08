@@ -45,3 +45,8 @@ records where the build differs from it or settles something it left open.
    `FAR_AT.castle` (5 m from the Tiber), and the Caracalla stand-in at (730, 1340): (640, 1230) is only
    248 m from the sprint's run-off, inside the far group's 290 m rule. The great dome's lantern top is
    at y 173.1 (the dome stands on the hill at 37.1), as the sunset solve expects.
+10. **The tunnel's walls follow the engine's road, not a flat 10.1 m.** The engine widens the road
+    through the tunnel's bend (half-width 6.6-8.3 m, barrier line 9.6-11.3 m), so a wall at 10.1 m
+    would stand inside the road there. The walls stand at max(10.1, barrier line + 0.7), smoothed:
+    10.3-12.1 m. The portal openings follow. The tube and lid also give 135 replay bands a route
+    (a centre-line row above the vault added to CITY.md 4.4's two rows).

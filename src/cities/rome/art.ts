@@ -11,7 +11,7 @@ import { parts as g3 } from './art/g3';
 import { parts as g4 } from './art/g4';
 import { parts as g5 } from './art/g5';
 import { parts as far } from './art/far';
-import { parts as tunnel } from './art/tunnel';
+import { parts as tunnel, extras as tunnelExtras } from './art/tunnel';
 import { parts as dress } from './art/dress';
 import { extras as fabric } from './art/fabric';
 import { extras as crowds } from './art/crowds';
@@ -29,7 +29,7 @@ export function allParts(): GroupPart[] {
   return [g1, g2, g3, g4, g5, far, tunnel, dress].flatMap((f) => f());
 }
 
-const EXTRAS = [fabric, crowds, vexilla, tiber, night, life, mist];
+const EXTRAS = [fabric, crowds, vexilla, tiber, night, life, mist, tunnelExtras];
 
 /** the preset the last extras() call saw (world.ts builds extras before props) */
 let preset: QualityPreset = PRESETS.medium;
