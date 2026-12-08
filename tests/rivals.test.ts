@@ -13,9 +13,9 @@ const CLASSES = ['A', 'B', 'C', 'D'];
 const noTrack = {} as Track;
 
 describe('the garage', () => {
-  it('has eight cars, two in each class, with unique ids', () => {
-    expect(CARS.length).toBe(8);
-    for (const c of CLASSES) expect(CARS.filter((d) => d.cls === c).length).toBe(2);
+  it('has nine cars, at least two in each class, with unique ids', () => {
+    expect(CARS.length).toBe(9);
+    for (const c of CLASSES) expect(CARS.filter((d) => d.cls === c).length).toBeGreaterThanOrEqual(2);
     expect(new Set(CARS.map((d) => d.id)).size).toBe(CARS.length);
   });
 

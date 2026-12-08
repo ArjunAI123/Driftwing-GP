@@ -31,6 +31,9 @@ export interface FxCar {
   /** sliding speed along a wall (m/s) and the side touching it (1 right, -1 left) */
   scrape: number;
   scrapeSide: number;
+  /** true while drifting hard (adds golden drift sparks) or firing nitro/boost (adds cyan embers) */
+  drifting?: boolean;
+  boosting?: boolean;
 }
 
 // ---------------------------------------------------------------- skid marks
@@ -421,12 +424,36 @@ export class TyreFx {
             0.5, 2.6, 0.32, tone[0], tone[1], tone[2], 1.6, 0.05);
         } else {
           // a harder slide: thicker, bigger smoke
-          const g = 0.86 + Math.random() * 0.1;
-          this.smoke.spawn(x, wh.y + 0.4, z, vx, 0.8 + Math.random() * 0.8, vz, 1.8 + Math.random() * 1.2,
-            (0.75 + 0.35 * heavy) * big, 2.8 * big * (0.6 + 0.4 * heavy), 0.3 * (0.35 + 0.65 * heavy), g, g, g * 1.02, 1.1, 0.3);
+          const g = 0.88 + Math.random() * 0.1;
+          const thick = car.drifting ? 1.25 : 1;
+          this.smoke.spawn(x, wh.y + 0.4, z, vx, 0.85 + Math.random() * 0.85, vz, 1.9 + Math.random() * 1.2,
+            (0.8 + 0.38 * heavy) * big * thick, 3.0 * big * (0.65 + 0.4 * heavy), Math.min(0.55, 0.34 * (0.4 + 0.65 * heavy) * thick), g, g, g * 1.02, 1.1, 0.32);
+          // hot golden drift sparks from rear tyres on intense high-speed drifts
+          if (w >= 2 && car.drifting && car.speed > 18 && heavy > 0.35 && Math.random() < 0.28 * heavy * d) {
+            this.sparks.spawn(x, wh.y + 0.14, z,
+              car.vx * 0.45 + (Math.random() - 0.5) * 4, 0.8 + Math.random() * 2.2, car.vz * 0.45 + (Math.random() - 0.5) * 4,
+              0.2 + Math.random() * 0.25, 0.032, 0, 0.95, 4.8, 2.8, 0.9, 0.7, -9.8);
+          }
         }
       }
       this.acc.set(id, a);
+    }
+    // electric cyan nitro boost embers streaming behind the car
+    if (car.boosting && car.speed > 6) {
+      const bid = -1000 - k;
+      let ba = (this.acc.get(bid) ?? 0) + 34 * Math.max(0.5, d) * dt;
+      const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+      const rx = -fz, rz = fx;
+      while (ba >= 1) {
+        ba -= 1;
+        const side = (Math.random() - 0.5) * car.halfWidth * 0.8;
+        const x = car.x - fx * (car.halfLength + 0.15) + rx * side;
+        const z = car.z - fz * (car.halfLength + 0.15) + rz * side;
+        this.sparks.spawn(x, car.y + 0.24 + Math.random() * 0.14, z,
+          car.vx * 0.25 - fx * 9 + (Math.random() - 0.5) * 2.2, 0.25 + Math.random() * 0.9, car.vz * 0.25 - fz * 9 + (Math.random() - 0.5) * 2.2,
+          0.18 + Math.random() * 0.16, 0.042, 0, 1, 0.8, 3.6, 5.0, 1.4, -0.8);
+      }
+      this.acc.set(bid, ba);
     }
     if (car.scrape > 2) {
       const id = -1 - k;

@@ -186,6 +186,7 @@ class Game {
   private autopilot = params.get('autopilot') === '1';
   private lastCount = 4;
   private halfTipShown = false;
+  private nitroTipShown = false;
   fps = 0;
   private fpsAcc = 0;
   private fpsFrames = 0;
@@ -223,6 +224,7 @@ class Game {
     this.showFps();
     this.hud = new Hud(this.ui);
     this.hud.units = s.units;
+    this.hud.onNitroTouch = (down) => { this.input.touchNitro = down; };
     this.audio.setVolumes(s);
     this.radio = new Radio(
       (who, text, secs, speaker) => { if (this.save.data.settings.subtitles) this.hud.say(who, text, secs, assetUrl('art', `portrait_${speaker}`)); },
@@ -475,6 +477,7 @@ class Game {
     // the results' framing beside the sheet goes with them (the garage sets its own)
     if (m !== 'results' && this.rig.shift < 0) { this.rig.shift = 0; this.rig.applyShift(); }
     this.input.blocked = m !== 'race';
+    if (m !== 'race') this.input.touchNitro = false;
     this.input.consume(); // drop keys pressed on the way in (Enter on a button)
     document.body.classList.toggle('racing', m === 'race');
     document.body.classList.toggle('photo-mode', m === 'photo');
@@ -1325,6 +1328,10 @@ class Game {
       this.halfTipShown = true;
       this.tip('boost', `Half a wing: press ${this.hint('wing')} for a <b>boost</b>, or keep drifting to fill it for a wing gate.`, 5);
     }
+    if (!this.nitroTipShown && race.nitro >= 0.35) {
+      this.nitroTipShown = true;
+      this.tip('nitro', `Drifting charges your <b>Nitro</b>: hold ${this.hint('nitro')} for a speed boost!`, 5);
+    }
   }
 
   private updateCamera(dt: number) {
@@ -1343,14 +1350,13 @@ class Game {
       cam.lookAt(this.freeCam.look);
       if (cam.fov !== this.freeCam.fov) { cam.fov = this.freeCam.fov; cam.updateProjectionMatrix(); }
     } else if (this.mode === 'title' && this.showroom) {
-      // garage: the car turns on the spot; the camera waits on the road ahead of it
+      // garage showroom: slow sculptural orbit around the car on the turntable
       const t = this.track, i = car.index, p = root.position;
-      const lat = (p.x - t.x[i]) * t.rx[i] + (p.z - t.z[i]) * t.rz[i];
-      const px = p.x + t.tx[i] * 7.6 - t.rx[i] * lat * 0.5;
-      const pz = p.z + t.tz[i] * 7.6 - t.rz[i] * lat * 0.5;
-      this.camPos.set(px, Math.max(p.y + 1.3, t.terrainHeight(px, pz, i) + 0.8), pz);
-      this.camLook.set(p.x, p.y + 0.6, p.z);
-      this.rig.place(this.camPos, this.camLook, 40);
+      const orbitA = Math.sin(this.clock * 0.28) * 0.42;
+      aroundCar(t, i, p, orbitA, 7.2, this.camPos);
+      this.camPos.y = Math.max(p.y + 1.18 + Math.sin(this.clock * 0.45) * 0.16, t.terrainHeight(this.camPos.x, this.camPos.z, i) + 0.8);
+      this.camLook.set(p.x, p.y + 0.56, p.z);
+      this.rig.place(this.camPos, this.camLook, 39);
     } else if (this.mode === 'title') {
       this.rig.hero(this.clock, root.position, this.track, car.index, this.heroSide());
     } else if (this.mode === 'results') {
@@ -1428,10 +1434,12 @@ class Game {
       return;
     }
     const racing = this.mode === 'race' || this.mode === 'results';
-    const blur = racing && s.motionBlur ? smoothstep(30, 85, car.speed) * 0.45 + (car.boost > 0 ? 0.25 : 0) + (car.glideGate ? 0.2 : 0) : 0;
-    st.speedBlur = lerp(st.speedBlur, Math.min(1, blur), 0.1);
-    const ca = racing ? (car.boost > 0 ? 0.7 : 0) + (car.glideGate ? 0.5 : 0) : 0;
-    st.aberration = lerp(st.aberration, ca, 0.08);
+    const nitro = racing && car.nitroActive;
+    const blur = racing && s.motionBlur ? smoothstep(30, 85, car.speed) * 0.45 + (nitro ? 0.36 : car.boost > 0 ? 0.25 : 0) + (car.glideGate ? 0.2 : 0) : 0;
+    st.speedBlur = lerp(st.speedBlur, Math.min(1, blur), 0.12);
+    const ca = racing ? (nitro ? 0.85 : car.boost > 0 ? 0.7 : 0) + (car.glideGate ? 0.5 : 0) : 0;
+    st.aberration = lerp(st.aberration, ca, 0.1);
+    st.bloomBoost = lerp(st.bloomBoost, nitro ? 1.32 : 1, 0.12);
     st.filter = this.race.rewinding ? 3 : 0;
   }
 
@@ -1500,7 +1508,7 @@ class Game {
     } else this.world.setTime(this.hourOverride ?? race.hour, race.weather, race.def.sweep);
     const lights = this.world.atm.lights;
     if (replay) this.poseReplay(this.replayStep, lights);
-    else for (const v of this.views) v.sync(alpha, lights);
+    else for (const v of this.views) v.sync(alpha, this.showroom ? Math.max(lights, 0.42) : lights, this.clock);
     this.updateTyreFx(dt, replay);
     if (this.showroom) {
       // the garage turntable
@@ -1623,6 +1631,8 @@ class Game {
     c.halfWidth = d.width / 2; c.halfLength = d.length / 2; c.tyreWidth = d.tyreW;
     c.scrape = v.events.scrape;
     c.scrapeSide = v.lat < 0 ? -1 : 1;
+    c.drifting = v.drifting;
+    c.boosting = v.nitroActive || v.boost > 0;
     return c;
   }
 

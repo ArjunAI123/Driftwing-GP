@@ -85,17 +85,20 @@ export class CameraRig {
     const cam = this.camera;
     const speed = car.speed;
     const gliding = !!car.glideGate;
-    const boosting = car.boost > 0;
-    this.fovKick = lerp(this.fovKick, (boosting ? 6 : 0) + (gliding ? 9 : 0), 1 - Math.exp(-dt * 2.5));
+    const nitro = car.nitroActive;
+    const boosting = nitro || car.boost > 0;
+    const targetKick = (nitro ? 10.5 : boosting ? 6.5 : 0) + (gliding ? 9 : 0);
+    this.fovKick = lerp(this.fovKick, targetKick, 1 - Math.exp(-dt * (nitro ? 5.5 : 2.8)));
     this.shakeT += dt;
     this.impact = Math.max(0, this.impact - dt * 2.2);
+    const nitroShake = nitro ? 0.55 : boosting ? 0.22 : 0;
     if (this.view >= 2) {
       // hood or bumper: rigidly attached to the body
       const local = this.view === 2 ? tmpV.set(0, 1.18, 0.35) : tmpV.set(0, 0.55, car.def.length * 0.5 + 0.05);
       local.applyMatrix4(root.matrixWorld);
       cam.position.copy(local);
       cam.quaternion.copy(root.quaternion).multiply(FLIP);
-      const s = this.shakeAmount(speed) * 0.6;
+      const s = this.shakeAmount(speed, nitroShake) * 0.6;
       cam.rotateX(Math.sin(this.shakeT * 31) * s * 0.004);
       cam.rotateZ(Math.sin(this.shakeT * 23 + 1) * s * 0.003);
       this.setFov(dt, (this.view === 2 ? 64 : 70) + speed * 0.12 + this.fovKick);
@@ -109,7 +112,7 @@ export class CameraRig {
     if (gl) target -= gl.yaw * gateLookWeight(car.glideGate!, gl.from, gl.to, root.position.x, root.position.z);
     const yawRate = 4.2 + Math.min(Math.abs(car.yawRate), 2) * 1.5;
     this.yaw += wrapAngle(target - this.yaw) * (1 - Math.exp(-yawRate * dt));
-    const wantDist = (gliding ? s.dist * 1.75 : s.dist) + Math.min(speed, 80) * 0.012;
+    const wantDist = (gliding ? s.dist * 1.75 : s.dist) + Math.min(speed, 80) * 0.012 + (nitro ? 0.35 : 0);
     const wantH = gliding ? s.height + 1.6 : s.height;
     this.dist = lerp(this.dist, wantDist, 1 - Math.exp(-dt * 2.2));
     this.height = lerp(this.height, wantH, 1 - Math.exp(-dt * 2.2));
@@ -128,7 +131,7 @@ export class CameraRig {
     const ahead = s.lookAhead + Math.min(speed, 60) * 0.03;
     this.look.set(root.position.x + fx * ahead, root.position.y + s.lookUp, root.position.z + fz * ahead);
     cam.position.copy(this.pos);
-    const sh = this.shakeAmount(speed);
+    const sh = this.shakeAmount(speed, nitroShake);
     cam.position.x += Math.sin(this.shakeT * 37.1) * sh * 0.018;
     cam.position.y += Math.sin(this.shakeT * 29.3 + 2) * sh * 0.014;
     cam.lookAt(this.look);
@@ -137,8 +140,8 @@ export class CameraRig {
     this.setFov(dt, s.fov + Math.min(speed, 90) * 0.15 + this.fovKick);
   }
 
-  private shakeAmount(speed: number) {
-    return (Math.max(0, speed - 45) * 0.04 + this.impact * 3) * this.shakeScale;
+  private shakeAmount(speed: number, extra = 0) {
+    return (Math.max(0, speed - 45) * 0.04 + this.impact * 3 + extra) * this.shakeScale;
   }
 
   private setFov(dt: number, want: number) {

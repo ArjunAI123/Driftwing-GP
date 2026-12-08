@@ -23,6 +23,8 @@ function arcPath(cx: number, cy: number, r: number, a0: number, a1: number) {
 export class Hud {
   root: HTMLDivElement;
   private pos: HTMLDivElement;
+  private posChip: HTMLSpanElement;
+  private posChipTimer = 0;
   private lapLabel: HTMLDivElement;
   private lap: HTMLDivElement;
   private time: HTMLDivElement;
@@ -32,12 +34,20 @@ export class Hud {
   private map: HTMLCanvasElement;
   private mapCtx: CanvasRenderingContext2D;
   private clock: HTMLDivElement;
+  private speedo: HTMLDivElement;
   private speed: HTMLDivElement;
   private unit: HTMLDivElement;
   private gear: HTMLDivElement;
   private revArc: SVGPathElement;
   private revLen = 1;
+  private nitro: HTMLDivElement;
+  private nitroFill: HTMLElement;
+  private nitroState: HTMLDivElement;
+  private nitroBtn: HTMLButtonElement;
+  private behind: HTMLDivElement;
   private wing: HTMLDivElement;
+  /** Touch/pointer callback for firing nitro from the on-screen button. */
+  onNitroTouch: ((down: boolean) => void) | null = null;
   private wingFill: HTMLElement;
   private wingState: HTMLDivElement;
   private chain: HTMLDivElement;
@@ -63,6 +73,7 @@ export class Hud {
     const root = el('div', 'hud hidden');
     const tl = el('div', 'panel hud-tl');
     this.pos = el('div', 'hud-pos');
+    this.posChip = el('span', 'hud-pos-chip');
     const lapStack = el('div', 'hud-stack');
     this.lapLabel = el('div', 'hud-label', 'Lap');
     this.lap = el('div', 'hud-value');
@@ -75,7 +86,7 @@ export class Hud {
     const bLabel = el('div', 'hud-label', 'Best');
     this.best = el('div', 'hud-value');
     bestStack.append(bLabel, this.best);
-    tl.append(this.pos, lapStack, timeStack, bestStack);
+    tl.append(this.pos, this.posChip, lapStack, timeStack, bestStack);
     this.split = el('div', 'hud-split');
     const mapPanel = el('div', 'panel hud-map');
     this.map = el('canvas');
@@ -83,7 +94,7 @@ export class Hud {
     this.mapCtx = this.map.getContext('2d')!;
     this.clock = el('div', 'hud-clock');
     // speedometer
-    const speedo = el('div', 'panel hud-speedo');
+    const speedo = this.speedo = el('div', 'panel hud-speedo');
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
     svg.setAttribute('viewBox', '0 0 260 200');
@@ -109,6 +120,27 @@ export class Hud {
     this.unit = el('div', 'hud-unit', 'KM/H');
     this.gear = el('div', 'hud-gear');
     speedo.append(svg, this.speed, this.unit, this.gear);
+    // nitro meter (drift-charged; press N, LB, or hold the touch button)
+    this.nitro = el('div', 'panel hud-nitro');
+    const nRow = el('div', 'wing-row');
+    const nt = el('div', 'nitro-title', 'NITRO');
+    this.nitroState = el('div', 'wing-state');
+    nRow.append(nt, this.nitroState);
+    const nBar = el('div', 'nitro-bar');
+    this.nitroFill = el('i');
+    nBar.append(this.nitroFill);
+    this.nitro.append(nRow, nBar);
+    this.nitroBtn = el('button', 'hud-nitro-btn', 'NITRO');
+    this.nitroBtn.type = 'button';
+    const setNitro = (down: boolean) => {
+      this.nitroBtn.classList.toggle('down', down);
+      this.onNitroTouch?.(down);
+    };
+    this.nitroBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setNitro(true); });
+    this.nitroBtn.addEventListener('pointerup', () => setNitro(false));
+    this.nitroBtn.addEventListener('pointercancel', () => setNitro(false));
+    this.nitroBtn.addEventListener('pointerleave', () => setNitro(false));
+    this.behind = el('div', 'hud-behind');
     // wing meter
     this.wing = el('div', 'panel hud-wing');
     const row = el('div', 'wing-row');
@@ -135,7 +167,7 @@ export class Hud {
     this.toasts = el('div', 'hud-toasts');
     this.radio = el('div', 'hud-radio hidden');
     this.tip = el('div', 'hud-tip hidden');
-    root.append(tl, this.split, mapPanel, this.clock, speedo, this.wing, this.chain, this.banner, this.countdown, this.toasts, this.radio, this.tip);
+    root.append(tl, this.split, mapPanel, this.clock, speedo, this.nitro, this.nitroBtn, this.wing, this.behind, this.chain, this.banner, this.countdown, this.toasts, this.radio, this.tip);
     parent.append(root);
     this.root = root;
     requestAnimationFrame(() => { this.revLen = this.revArc.getTotalLength() || 1; this.revArc.setAttribute('stroke-dasharray', `${this.revLen}`); });
@@ -154,7 +186,9 @@ export class Hud {
     this.split.className = 'hud-split';
     this.radio.classList.add('hidden');
     this.tip.classList.add('hidden');
-    this.bannerTimer = this.splitTimer = this.radioTimer = this.tipTimer = 0;
+    this.posChip.className = 'hud-pos-chip';
+    this.behind.innerHTML = '';
+    this.bannerTimer = this.splitTimer = this.radioTimer = this.tipTimer = this.posChipTimer = 0;
   }
 
   showBanner(msg: string, cls = '', sub = '', seconds = 2) {
@@ -230,6 +264,16 @@ export class Hud {
       case 'boost':
         this.toast('Wing boost', undefined, 'cyan');
         break;
+      case 'boostFull':
+        this.toast('Nitro full', undefined, 'cyan');
+        break;
+      case 'position': {
+        const up = e.to < e.from;
+        this.posChip.textContent = up ? `▲ +${e.from - e.to}` : `▼ -${e.to - e.from}`;
+        this.posChip.className = `hud-pos-chip show ${up ? 'up' : 'down'}`;
+        this.posChipTimer = 2.2;
+        break;
+      }
       case 'skill':
         if (e.kind !== 'drift') this.toast(e.label, e.points);
         break;
@@ -264,6 +308,7 @@ export class Hud {
     if (this.splitTimer > 0 && (this.splitTimer -= dt) <= 0) this.split.classList.remove('show');
     if (this.radioTimer > 0 && (this.radioTimer -= dt) <= 0) this.radio.classList.add('hidden');
     if (this.tipTimer > 0 && (this.tipTimer -= dt) <= 0) this.tip.classList.add('hidden');
+    if (this.posChipTimer > 0 && (this.posChipTimer -= dt) <= 0) this.posChip.classList.remove('show');
     // countdown
     if (race.state === 'countdown') {
       const n = Math.ceil(race.countdown - 0.2);
@@ -293,7 +338,20 @@ export class Hud {
     setText(this.unit, this.units === 'kmh' ? 'KM/H' : 'MPH');
     setText(this.gear, car.gear < 0 ? 'R' : car.speed < 0.5 && car.throttle < 0.05 ? 'N' : car.def.electric ? 'D' : String(car.gear));
     this.revArc.setAttribute('stroke-dashoffset', String(this.revLen * (1 - Math.min(1, Math.max(0, rpmFrac)))));
-    this.revArc.setAttribute('stroke', redline ? '#ff4b3e' : '#ffb020');
+    this.revArc.setAttribute('stroke', car.nitroActive ? '#33e1ff' : redline ? '#ff4b3e' : '#ffb020');
+    this.speedo.classList.toggle('fast', car.speed > 52);
+    this.speedo.classList.toggle('nitro', car.nitroActive || car.boost > 0);
+    // nitro
+    const n = Math.min(1, Math.max(0, race.nitro));
+    this.nitroFill.style.width = `${(n * 100).toFixed(1)}%`;
+    this.nitro.classList.toggle('ready', n >= 0.08);
+    this.nitro.classList.toggle('full', n >= 0.99);
+    this.nitro.classList.toggle('firing', car.nitroActive);
+    this.nitroBtn.classList.toggle('ready', n >= 0.08);
+    this.nitroBtn.classList.toggle('firing', car.nitroActive);
+    setText(this.nitroState, car.nitroActive ? 'Firing' : n >= 0.99 ? 'Full · N' : n >= 0.08 ? 'Press N' : 'Drift to charge');
+    // rival-behind proximity arrows (within 45 m behind the player)
+    this.updateBehind(race);
     // wing
     const m = Math.min(1, race.meter);
     this.wingFill.style.width = `${(m * 100).toFixed(1)}%`;
@@ -310,6 +368,30 @@ export class Hud {
       this.chainTimer.style.width = `${Math.max(0, Math.min(1, race.chainTimer / 3.2)) * 100}%`;
     }
     this.drawMap(race);
+  }
+
+  private updateBehind(race: Race) {
+    const p = race.player, car = p.car;
+    if (race.racers.length <= 1 || race.state !== 'racing') {
+      if (this.behind.childElementCount) this.behind.innerHTML = '';
+      return;
+    }
+    const sinH = Math.sin(car.heading), cosH = Math.cos(car.heading);
+    let html = '';
+    for (const r of race.racers) {
+      if (r === p || r.finished) continue;
+      const dx = r.car.x - car.x, dz = r.car.z - car.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > 45 * 45 || d2 < 4) continue;
+      const fwd = dx * sinH + dz * cosH;
+      if (fwd > -2) continue; // ahead or alongside
+      const side = -dx * cosH + dz * sinH; // + = right
+      const dist = Math.sqrt(d2);
+      const pct = Math.max(18, Math.min(82, 50 + (side / Math.max(12, -fwd)) * 38));
+      const close = dist < 16 ? ' close' : '';
+      html += `<span class="behind-arrow${close}" style="left:${pct.toFixed(1)}%;--rc:${r.colour}">▲<em>${Math.round(dist)}m</em></span>`;
+    }
+    if (this.behind.innerHTML !== html) this.behind.innerHTML = html;
   }
 
   private drawMap(race: Race) {

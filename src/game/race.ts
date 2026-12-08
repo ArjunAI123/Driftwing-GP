@@ -101,6 +101,7 @@ interface Snapshot {
   cars: number[][];
   racers: { progress: number; lap: number; nextCp: number; lastIndex: number; finished: boolean; finishMs: number; wing: number; gate: number }[];
   meter: number;
+  nitro: number;
   raise: number[];
   score: number;
   chain: number;
@@ -136,6 +137,8 @@ export class Race {
   time = 0; // seconds since the green light
   events: RaceEvent[] = [];
   meter = 0; // Driftwing charge 0..1
+  nitro = 0; // drift-charged nitro tank 0..1 (fired with N / LB / touch)
+  nitroFullAnnounced = false;
   score = 0; // banked skill points
   chain = 0; // points in the current chain
   mult = 1;
@@ -367,7 +370,7 @@ export class Race {
     return ai.update(dt, cars, this.gripScale);
   }
 
-  /** Wing boost key and meter announcements. */
+  /** Wing boost key, drift-charged nitro burn (N / LB / touch) and meter announcements. */
   private playerControls(input: DriveInput) {
     const car = this.player.car;
     if (input.wing && this.meter >= 0.5 && car.boost <= 0 && !car.glideGate && !car.airborne) {
@@ -375,6 +378,17 @@ export class Race {
       car.boost = 2;
       this.events.push({ type: 'boost' });
     }
+    const wasNitro = car.nitroActive;
+    const canFire = !this.player.finished && this.state === 'racing' && !car.glideGate;
+    const wantNitro = !!input.nitro && canFire && (wasNitro ? this.nitro > 0 : this.nitro >= 0.08);
+    car.nitroActive = wantNitro;
+    if (wantNitro) {
+      this.nitro = Math.max(0, this.nitro - 0.30 * DT);
+      if (this.nitro <= 0) car.nitroActive = false;
+    }
+    car.nitro = this.nitro;
+    if (car.nitroActive && !wasNitro) this.events.push({ type: 'boostOn' });
+    else if (!car.nitroActive && wasNitro) this.events.push({ type: 'boostOff' });
   }
 
   /** Progress, checkpoints, laps, finish and wrong-way for one racer. */
@@ -667,12 +681,22 @@ export class Race {
       this.zone = zone;
     }
     // drift: the same chunks with or without a zone, each with its zone share added once more
-    if (car.drifting && speed > 12) {
-      const pts = car.driftAngle * 57.3 * speed * dt * 0.9;
-      this.driftAccum += pts;
-      if (zone >= 0) this.zoneBonus += pts * (DRIFT_ZONE_MULT - 1);
-      if (this.driftAccum > 120) { this.addSkill('drift', this.driftAccum + this.zoneBonus, 'Drift'); this.driftAccum = 0; this.zoneBonus = 0; }
-      this.meter = Math.min(1, this.meter + smoothstep(0.18, 0.45, car.driftAngle) * smoothstep(12, 28, speed) * 0.2 * dt);
+    if (car.drifting && speed > 10) {
+      if (speed > 12) {
+        const pts = car.driftAngle * 57.3 * speed * dt * 0.9;
+        this.driftAccum += pts;
+        if (zone >= 0) this.zoneBonus += pts * (DRIFT_ZONE_MULT - 1);
+        if (this.driftAccum > 120) { this.addSkill('drift', this.driftAccum + this.zoneBonus, 'Drift'); this.driftAccum = 0; this.zoneBonus = 0; }
+        this.meter = Math.min(1, this.meter + smoothstep(0.18, 0.45, car.driftAngle) * smoothstep(12, 28, speed) * 0.2 * dt);
+      }
+      // longer, faster and cleaner drifts charge the nitro tank faster (deterministic, fixed DT)
+      if (!car.nitroActive) {
+        const cleanBonus = this.time - this.cleanSince > 2 ? 1.15 : 1;
+        const zoneBoost = zone >= 0 ? 1.35 : 1;
+        const fill = smoothstep(0.12, 0.48, car.driftAngle) * smoothstep(10, 38, speed) * 0.28 * cleanBonus * zoneBoost * dt;
+        this.nitro = Math.min(1, this.nitro + fill);
+        car.nitro = this.nitro;
+      }
     } else if (this.driftAccum > 0) {
       if (this.driftAccum > 30) this.addSkill('drift', this.driftAccum + this.zoneBonus, 'Drift');
       this.driftAccum = 0;
@@ -725,6 +749,11 @@ export class Race {
       this.events.push({ type: 'wingFull' });
     }
     if (this.meter < 0.95) this.wingFullAnnounced = false;
+    if (this.nitro >= 1 && !this.nitroFullAnnounced) {
+      this.nitroFullAnnounced = true;
+      this.events.push({ type: 'boostFull' });
+    }
+    if (this.nitro < 0.92) this.nitroFullAnnounced = false;
   }
 
   /** Rivals charge their own wings like the player (drifts and airtime), plus a slow
@@ -895,7 +924,7 @@ export class Race {
       t: this.time,
       cars: this.racers.map((r) => r.car.snapshot()),
       racers: this.racers.map((r) => ({ progress: r.progress, lap: r.lap, nextCp: r.nextCp, lastIndex: r.lastIndex, finished: r.finished, finishMs: r.finishMs, wing: r.wing, gate: r.gate })),
-      meter: this.meter, raise: [...this.track.kickRaise], score: this.score, chain: this.chain, mult: this.mult,
+      meter: this.meter, nitro: this.nitro, raise: [...this.track.kickRaise], score: this.score, chain: this.chain, mult: this.mult,
       zone: this.zone,
     });
     if (this.snaps.length > 120) this.snaps.shift(); // 6 s at 20 Hz
@@ -921,6 +950,9 @@ export class Race {
       else if (r.stop) r.stop = new FinishStop(r.car, this.track, r.stop.spot, this.weather.wet);
     });
     this.meter = s.meter;
+    this.nitro = s.nitro ?? 0;
+    this.player.car.nitro = this.nitro;
+    this.player.car.nitroActive = false;
     this.track.kickRaise.set(s.raise);
     this.score = s.score; this.chain = s.chain; this.mult = s.mult;
     this.zone = s.zone; // so a rewind inside a drift zone doesn't announce it again

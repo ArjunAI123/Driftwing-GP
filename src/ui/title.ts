@@ -44,6 +44,7 @@ export class TitleScreen {
     const keys = this.keys = el('div', 'keys', [
       '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: drive</span>',
       '<span><kbd>Space</kbd> drift</span>',
+      '<span><kbd>N</kbd> nitro</span>',
       '<span><kbd>Shift</kbd> wing boost</span>',
       '<span><kbd>R</kbd> respawn</span>',
       '<span><kbd>Enter</kbd> restart</span>',
@@ -53,6 +54,7 @@ export class TitleScreen {
     this.padKeys = el('div', 'keys hidden', [
       '<span><kbd>RT</kbd><kbd>LT</kbd> and left stick: drive</span>',
       '<span><kbd>A</kbd> drift</span>',
+      '<span><kbd>LB</kbd> nitro</span>',
       '<span><kbd>B</kbd> wing boost</span>',
       '<span><kbd>D-pad ↑</kbd> respawn</span>',
       '<span><kbd>Back</kbd> restart</span>',
