@@ -149,7 +149,7 @@ void main() {
   float rope = max(s, s2 * 0.85);
   float rag = 0.12 + 0.1 * s2;
   float edge = smoothstep(0.0, rag, vInfo.z) * smoothstep(1.0, 1.0 - rag, vInfo.z);
-  float a = mix(0.18, 0.95, smoothstep(0.05, 0.75, rope)) * mix(edge, 1.0, lip);
+  float a = mix(0.32, 0.97, smoothstep(0.05, 0.75, rope)) * mix(edge, 1.0, lip);
   // the falls whiten and thicken as they aerate towards the foot
   a = mix(a, max(a, 0.75), smoothstep(0.55, 0.95, vInfo.x)) * mix(1.0, 0.7, lip);
   a *= 1.0 - smoothstep(0.93, 1.0, vInfo.x) * 0.5;
@@ -243,8 +243,8 @@ export function fallsWater(_track: Track, ctx: ExtrasContext): CityExtra[] {
     uMap: { value: streaks() },
     uTime: { value: 0 },
     uLight: { value: new THREE.Color(1, 1, 1) },
-    uTea: { value: new THREE.Color('#d9cdb2') },
-    uFoam: { value: new THREE.Color('#f4f0e6') },
+    uTea: { value: new THREE.Color('#e4e6dc') },
+    uFoam: { value: new THREE.Color('#ffffff') },
     uLip: { value: new THREE.Color('#b89a6a') },
   };
   const cMat = new THREE.ShaderMaterial({
@@ -301,6 +301,10 @@ export function fallsWater(_track: Track, ctx: ExtrasContext): CityExtra[] {
     L.r += a.sunColor.r * a.sunIntensity * 0.22 * front;
     L.g += a.sunColor.g * a.sunIntensity * 0.22 * front;
     L.b += a.sunColor.b * a.sunIntensity * 0.22 * front;
+    // white water keeps its whiteness against the sandstone in a golden light: half desaturated,
+    // a little brighter (the review: at 17-18.5 h the curtain read as more orange rock)
+    const lum = (L.r + L.g + L.b) / 3;
+    L.setRGB(lum + (L.r - lum) * 0.45, lum + (L.g - lum) * 0.45, lum + (L.b - lum) * 0.45).multiplyScalar(1.25);
     sUni.uSunDir.value.copy(a.sunDir);
     sUni.uSunColor.value.copy(a.sunColor).multiplyScalar(Math.min(1.2, a.sunIntensity * 0.3));
     sUni.uAmb.value.copy(a.horizon).lerp(a.zenith, 0.4).multiplyScalar(0.6 * a.envIntensity);

@@ -314,10 +314,15 @@ export function creatures(track: Track, ctx: ExtrasContext): CityExtra[] {
   const lilyGeo = lilyT.geometry();
   const lilyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: THREE.DoubleSide });
   lilyMat.name = 'amz-lilies';
-  const uPink = { value: 0 };
+  const uPink = { value: 0 }, uMoon = { value: 0 };
   lilyMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = worldUniforms.uTime;
     sh.uniforms.uPink = uPink;
+    sh.uniforms.uMoon = uMoon;
+    // at night the pads keep a faint moonlit sheen of their own colour, so they read on black water
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uMoon;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * uMoon;');
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uPink;\nattribute vec4 aPad;')
       .replace('#include <color_vertex>', `#include <color_vertex>\n  if (aPad.w > 0.5) vColor.rgb = mix(vColor.rgb, vec3(${new THREE.Color(LILY.pink).toArray().map((v) => v.toFixed(4)).join(', ')}), uPink);`)
@@ -363,6 +368,7 @@ export function creatures(track: Track, ctx: ExtrasContext): CityExtra[] {
       cm.glow.visible = night > 0.05 && list.length > 0;
       cm.eyeMat.opacity = Math.min(1, night * 1.4);
       const h = atm.hour;
+      uMoon.value = 0.22 * Math.min(1, night);
       uPink.value = h >= 18.9 || h < 5 ? Math.min(1, h >= 18.9 ? (h - 18.9) * 4 : 1) : 0;
     },
     setShadows(on) { cm.bodies.castShadow = on && !low; cm.bodies.receiveShadow = on; lilies.receiveShadow = on; },

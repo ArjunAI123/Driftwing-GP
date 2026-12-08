@@ -186,6 +186,7 @@ export function buildFireBowl(lod: Lod, kit: Kit, side: 1 | -1) {
 // flanges are P4's), following the ground along their length.
 
 const tmpP = new THREE.Vector3();
+const FIN_FOOT = '#5b5844', FIN_LICHEN = '#7f8a5c';
 
 export function buildRootFin(lod: Lod, kit: Kit, f: RootFin, ground: (x: number, z: number) => number) {
   if (lod === 2) return;
@@ -198,7 +199,17 @@ export function buildRootFin(lod: Lod, kit: Kit, f: RootFin, ground: (x: number,
     p.setXYZ(k, tmpP.x, tmpP.y + ground(tmpP.x, tmpP.z), tmpP.z);
   }
   g.computeVertexNormals();
-  kit.add('solid', g, { cell: CELL.kapok, tint: (_x, y) => (y < 1.5 ? RC.kapokDark : RC.kapok), moss: 0.75 });
+  // the fin is in world space here: shade by height over the ground (wet dark foot, lichen-green
+  // patches, pale bark above) so it reads as a living root, not a concrete wedge
+  kit.add('solid', g, {
+    cell: CELL.kapok, moss: 0.75,
+    tint: (x, y, z) => {
+      const a = y - ground(x, z);
+      if (a < 0.9) return FIN_FOOT;
+      if (hash(Math.floor(x * 0.6), Math.floor(y * 0.8), Math.floor(z * 0.6)) < 0.3) return FIN_LICHEN;
+      return a < 2.2 ? RC.kapokDark : RC.kapok;
+    },
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
