@@ -17,11 +17,38 @@ export interface RoutePoint {
   y?: number;
 }
 
+/** How rivals take a wing gate (WingGateDef.rivals). Absent, or any field left out: today's rules.
+ *  Read from Stage 1 (W8; clearLane: W7). */
+export interface GateRivals {
+  /** the closest a rival may be to the lip when it is handed the gate (m, default 80) */
+  nearest?: number;
+  /** least time between two rivals handed the gate (s, default RIVAL_GATE_GAP: 8) */
+  gap?: number;
+  /** several rivals may be lined up for the gate at once (default false: one at a time) */
+  stream?: boolean;
+  /** with `stream`: least spacing between lined-up rivals (m, default 15) */
+  queue?: number;
+  /** rivals not committed to the gate leave the kicker's lane this far before the lip (m,
+   *  default 70) */
+  clearLane?: number;
+}
+
 export interface WingGateDef {
   /** approximate world position where the ramp leaves the road */
   launch: [number, number];
   /** approximate world position of the landing zone */
   land: [number, number];
+  /** the glide's target moved across the landing road (m, + = the road's right, Track.rx;
+   *  default 0). Read from Stage 1 (W11). */
+  landLat?: number;
+  /** how far the glide turns onto the landing road's heading over its last quarter (0..1,
+   *  default 0). Read from Stage 1 (W11). */
+  flare?: number;
+  /** how far before the lip the gate starts judging a car's line for "Bad angle" (m, default 70).
+   *  Read from Stage 1 (W12). */
+  judge?: number;
+  /** how rivals take this gate (default: today's rules). Read from Stage 1 (W7, W8). */
+  rivals?: GateRivals;
   /** m/s a car needs to open this gate (default GLIDE.minSpeed): a gate up a climb out of a
    *  slow corner can ask less */
   minSpeed?: number;
