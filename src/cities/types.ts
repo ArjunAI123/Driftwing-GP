@@ -69,6 +69,9 @@ export interface CitySky {
   keys: KeyTint[];
   /** scales the fog density (humid cities > 1) */
   fogScale?: number;
+  /** road lamps' default colour (sRGB hex; default today's amber, about '#ff9e4c',
+   *  roadMesh.ts:137). Read from Stage 2 (W23). */
+  lamp?: string;
 }
 
 /** The big water plane's look: its colour (sRGB hex) and the strength of its ripples (water normal
@@ -185,6 +188,19 @@ export interface CityAudio {
   beds(route: RouteDef): { water: number; trees: number };
 }
 
+/** How the title screen frames the car when this city has the Drive event (CityDef.title).
+ *  Read from Stage 2 (W25). */
+export interface TitleShot {
+  /** the camera's side: +1 the road's right, -1 its left (default: the car's open side,
+   *  main.ts:1370-1373) */
+  side?: 1 | -1;
+  /** how far above the car's root the camera aims (m, default 0.7: HERO_LOOK_UP, camera.ts:201) */
+  lookUp?: number;
+  /** use this shot only when the Drive event is on this route (default: on every route of
+   *  the city) */
+  route?: string;
+}
+
 export interface CityDef {
   id: string;
   /** 'Japan' (tour screens) */
@@ -193,6 +209,9 @@ export interface CityDef {
   place: string;
   /** the line under the logo on the title */
   tagline: string;
+  /** the title shot when the Drive event is in this city (default: the car's open side, 0.7 m).
+   *  Read from Stage 2 (W25). */
+  title?: TitleShot;
   land: Land;
   routes: Record<string, () => RouteDef>;
   routeOrder: string[];
