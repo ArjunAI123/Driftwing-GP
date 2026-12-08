@@ -15,5 +15,3 @@ tools/marketing/*.mp4
 DerivedData/
 *.xcuserstate
 xcuserdata/
-ios/Build/
-ios/preview/

@@ -36,10 +36,3 @@ signs and keeps every prop off the road and out of the glide lines). Autopilot r
 All course names, layouts, scenery, signage and cars are original Driftwing GP designs. Course themes draw on
 generic settings (a downtown, a mountain railway, a spaceport, a jungle temple, a cinema, a stadium and so
 on); no layouts were traced from any other game, and no third-party names, characters, logos, music or art are used.
-
-## Native iOS: Driftwing GP: STEM Racing
-
-`ios/` holds the native Swift port, an educational racing game for the App Store and the Swift
-Student Challenge. Start with `ios/ARCHITECTURE.md` and `ios/DECISIONS.md`; the submission
-checklists are `ios/APPSTORE.md` and `ios/WWDC.md`. Package tests run without Xcode:
-`ios/tools/test.sh`.

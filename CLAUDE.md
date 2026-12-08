@@ -2,7 +2,8 @@
 
 ## What happened to this repo
 This repo now holds the **Driftwing GP** codebase (formerly "Apex Rush"): a single-page three.js arcade
-racer with 25 courses, ghosts, leaderboards and multiplayer. It **replaces** the earlier Vite/TypeScript
+racer with 25 courses, ghosts, leaderboards and multiplayer. (The old educational iOS app was removed;
+this repo is the web game only.) It **replaces** the earlier Vite/TypeScript
 prototype that used to live here. That old version is still in git history if anything needs to be
 recovered — do not restore it or mix the two codebases.
 
@@ -11,7 +12,7 @@ recovered — do not restore it or mix the two codebases.
 
 In practice:
 - **Use this codebase** (the Driftwing GP game in this repo). Do not start over or bring back the old prototype.
-- **Keep the existing mechanics** (courses, physics feel, lessons, ghosts, leaderboards, multiplayer) — with one change:
+- **Keep the existing mechanics** (courses, physics feel, driving tutorial, ghosts, leaderboards, multiplayer) — with one change:
 - **Real drifting that charges nitro.** Make drifting an actual controllable slide (the rear steps out, you
   counter-steer, smoke and tyre squeal). Drifting fills a **nitro meter** (longer, faster, cleaner drifts fill it
   faster). Press **N** to fire nitro for a speed boost that drains the meter. Show the meter in the HUD, add a
