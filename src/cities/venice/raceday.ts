@@ -79,7 +79,7 @@ export const PHOTO_SPOTS: PhotoSpot[] = [
   { route: 'venice-laguna', s: 250, look: 'east, low', event: 'venice-notte-dei-fuochi', frame: 'the moon over the Lido; fireworks to the right over the Bacino; lamp streaks; the training ship lit' },
   { route: 'venice-laguna', s: 1050, look: 'east', event: 'venice-acqua-alta', frame: 'the flooded paving reflecting the arcades, the Basilica and the Campanile' },
   { route: 'venice-laguna', s: 2405, look: 'west', event: 'venice-notte-dei-fuochi', frame: 'a car touching down in front of the crowd, the globe and Bonaccia lit behind' },
-  { route: 'venice-ponte', at: [25, 2.3, 56], look: 'north', event: 'venice-arrivo', frame: 'after the finish: the car on the Piazzetta, 85 m from the Campanile' },
+  { route: 'venice-ponte', at: [200, 2.3, 112], look: 'west', event: 'venice-arrivo', frame: 'after the finish: the car stopped on the Riva, the Palazzo dei Rombi and the Campanile beyond, the Molo behind' },
   { route: 'venice-ponte', s: 470, look: 'back at the pack, the camera 25 m to the left', event: 'venice-arrivo', frame: 'six cars in the air over the causeway, the lighthouse behind them, the low gold sun' },
 ];
 
