@@ -144,6 +144,7 @@ export class World {
     this.scenery.update(camera, this.sceneryDistance, this.sky.sun, this.renderer.getDrawingBufferSize(this.frame).y);
     // the terrain leaves out the chunks off screen and draws far ones coarser where no pixel shows it
     this.terrain.update?.(camera, this.frame.y);
+    this.road.update?.(camera);
     this.propsBuild.update(time, a.lights);
     for (const x of this.extras) x.update?.(time, a, camera);
     this.fog.color.copy(a.fogColor);

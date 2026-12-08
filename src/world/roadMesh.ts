@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { buildShadowProxies } from './shadowProxy';
+import { viewCull } from './viewCull';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Track, BarrierKind, Theme } from './track';
 import { worldUniforms } from './terrainMesh';
@@ -20,6 +21,8 @@ export interface RoadBuild {
   materials: THREE.Material[];
   /** Set the start lights from the race clock (negative during the countdown). */
   startLights(t: number): void;
+  /** Per frame, before drawing: leave out the stretches of road and barrier off screen. */
+  update?(camera: THREE.Camera): void;
   dispose(): void;
 }
 
@@ -385,6 +388,8 @@ export function buildRoad(track: Track): RoadBuild {
     materials.push(copies.material);
     for (const m of copies.meshes) group.add(m);
   }
+  // the road and the barriers (none casts now) draw only the stretches in view
+  const cull = viewCull([roadMesh, ...group.children.filter((o): o is THREE.Mesh => o.name.startsWith('barrier-'))]);
   const snow = snowPoles(track);
   if (snow.length) {
     // four bands up the pole, red at the top: a 1×4 texture along its height (v = 0 at the foot)
@@ -658,6 +663,9 @@ export function buildRoad(track: Track): RoadBuild {
 
   return {
     group, gateBarriers, gateUniforms, checkpointMarkers, materials,
+    update(camera: THREE.Camera) {
+      cull.update(camera);
+    },
     startLights(t: number) {
       if (lamps) setStartLights(lamps, t);
     },
