@@ -73,3 +73,11 @@ cut scenery mix gave back more draws than the landmarks cost.
 - circus: the Palatine's arches, umbrella pines, the obelisk (3).
 - quay: the bridge's arches, the arena on the skyline (2).
 - hairpin (night): palazzi lit, the dome on the skyline (2).
+12. **Review fixes (M3).** The island's crowd moved to (-262, 492), off the hospital block (its
+    check now tests every figure); scenery shapes are handed out as fresh copies (the world disposes
+    them); palazzi refill at once after a camera cut and spill past-cap near blocks into the far
+    mesh; the height function no longer allocates (it runs every frame for the cameras).
+13. **Lead's M2 review (M3).** The arena's piazza is warm travertine paving with fallen ruins and
+    pines away from the road; steep faces and the quay walls are tuff, brick and travertine with
+    ivy and rain streaks, and the engine's pale rock layer is kept faint (no white faces); the quay
+    is grey stone slabs; lamps ring the hairpin's outside (s 2850-3010) so its line shows at night.

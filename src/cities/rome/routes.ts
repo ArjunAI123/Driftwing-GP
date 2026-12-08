@@ -77,7 +77,7 @@ export const ROME_CROWDS: CrowdSite[] = [
   { x: 212, z: 711, size: 2 }, // the Palatine slope above the Chariot Straight
   { x: 151, z: 826, size: 3 }, // the Aventine bank: the Circus's grandstand, the loudest place in Rome
   { x: -141, z: 505, size: 1 }, // the Lungotevere parapet above the quay (R3)
-  { x: -262, z: 480, size: 1 }, // the island, across the water
+  { x: -262, z: 492, size: 1 }, // the island, across the water
   { x: 0, z: -60, size: 2 }, // Piazza Venezia, north of the hairpin, facing away from the monument's steps
 ];
 

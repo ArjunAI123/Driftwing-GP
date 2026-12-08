@@ -9,6 +9,7 @@ import { naturalHeight, inRiver, VITTORIANO_Y, vittorianoTop } from '../terrain'
 import { COLOSSEUM, CROWD_GROUPS, FLIGHTS, LANDMARKS_AT, inside, outline, footprintGap } from '../places';
 import { footprintCircles, landmarkCircles, glideLineDist } from '../checkProps';
 import { kit } from '../kit';
+import { crowdFigures } from '../art/crowds';
 import { N } from '../names';
 import { RADIO } from '../radio';
 import { EVENTS } from '../events';
@@ -109,7 +110,10 @@ export const CHECKS: Record<string, () => string[]> = {
     const gate = CROWD_GROUPS.find((g) => g.id === 'gate')!;
     const front = glideLineDist(a, gate.x - Math.sin(gate.yaw) * -2, gate.z - Math.cos(gate.yaw) * -2);
     fails(front >= 15, `gate crowd front ${front.toFixed(1)} m from the line`, out);
-    for (const g of CROWD_GROUPS) if (LANDMARKS_AT.some((l) => inside(l, g.x, g.z))) out.push(`${g.id} stands in a footprint`);
+    for (const f of crowdFigures(null, 'ultra')) {
+      const lm = LANDMARKS_AT.find((l) => inside(l, f.x, f.z, 1));
+      if (lm) { out.push(`a figure at (${f.x.toFixed(1)}, ${f.z.toFixed(1)}) stands in ${lm.kind}`); break; }
+    }
     return out;
   },
   'names and radio: no monument named; every scope known; races have 5 rivals'() {

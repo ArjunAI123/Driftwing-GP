@@ -115,9 +115,22 @@ export function polyDist(p: [number, number][], x: number, z: number) {
   return { d: best, seg, along };
 }
 
+/** Distance from (x, z) to a polyline (no allocation: the height function runs every frame). */
+export function polyDistD(p: [number, number][], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < p.length; i++) {
+    const ax = p[i - 1][0], az = p[i - 1][1], dx = p[i][0] - ax, dz = p[i][1] - az;
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+    const ex = x - ax - dx * t, ez = z - az - dz * t;
+    const d = ex * ex + ez * ez;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+
 /** Signed distance from (x, z) to the Tiber's water (negative in the water). */
 export function waterDist(x: number, z: number) {
-  const main = polyDist(TIBER, x, z).d - TIBER_HALF;
+  const main = polyDistD(TIBER, x, z) - TIBER_HALF;
   const r = ellR(x, z, POOL.x, POOL.z, POOL.rx, POOL.rz, POOL.rot);
   const dist = Math.hypot(x - POOL.x, z - POOL.z);
   const pool = r > 1e-6 ? dist - dist / r : -Math.min(POOL.rx, POOL.rz);
@@ -134,7 +147,7 @@ export function naturalHeight(x: number, z: number): number {
     if (r < 1) h += hl.top * plateauK(r, hl.flat) * (1 + 0.06 * noise.noise(x * 0.02, z * 0.02));
   }
   // the Janiculum ridge west of the river
-  const jd = polyDist(JANICULUM, x, z).d;
+  const jd = polyDistD(JANICULUM, x, z);
   if (jd < 420) h += 62 * (1 - smoothstep(90, 420, jd));
   // the Campagna swelling towards the Alban Hills, 2-3 km out to the south-east
   const cr = ellR(x, z, 2300, 2400, 1200, 500, -0.75);

@@ -215,7 +215,7 @@ export const CROWD_GROUPS: CrowdGroup[] = [
   { id: 'oppian', x: 622, z: 297, people: 70, len: 40, ranks: 2, yaw: -3.02 },
   { id: 'r2-palatine', x: 212, z: 711, people: 150, len: 80, ranks: 2, yaw: -0.51 },
   { id: 'r2-aventine', x: 151, z: 826, people: 200, len: 120, ranks: 2, yaw: 2.66, cards: true },
-  { id: 'r3-island', x: -262, z: 480, people: 60, len: 30, ranks: 2, yaw: 1.58 },
+  { id: 'r3-island', x: -262, z: 492, people: 60, len: 30, ranks: 2, yaw: 1.58 },
   { id: 'r3-parapet', x: -141, z: 505, people: 50, len: 50, ranks: 1, yaw: -1.57 },
   { id: 'r1-celian', x: 468, z: 700, people: 80, len: 40, ranks: 2, yaw: -1.56 },
   { id: 'r1-palatine', x: 412, z: 735, people: 80, len: 40, ranks: 2, yaw: 1.6 },

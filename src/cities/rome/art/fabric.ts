@@ -244,18 +244,25 @@ export function buildPalazzi(track: Track, ctx: ExtrasContext): PalazziExtra {
     }
     if (nA > caps.near) sortBy(candN[0], d2, nA);
     if (nB > caps.near) sortBy(candN[1], d2, nB);
+    // near candidates past a variant's cap drop to the far mesh, not out of sight
+    for (let k = caps.near; k < nA; k++) candF[nF++] = candN[0][k];
+    for (let k = caps.near; k < nB; k++) candF[nF++] = candN[1][k];
     if (nF > caps.far) sortBy(candF, d2, nF);
     write(near[0], candN[0], Math.min(nA, caps.near));
     if (near[1]) write(near[1], candN[1], Math.min(nB, caps.near));
     write(far, candF, Math.min(nF, caps.far));
   };
 
+  let lastX = Infinity, lastZ = Infinity;
   return {
     object: root, near, far, caps, total: N,
     update(_time, atm, camera) {
       lit.value = atm.lights;
-      if (frame++ % CAPS.every !== 0) return;
       const e = camera.matrixWorld.elements;
+      // every 20 frames, and at once after a camera cut (more than 30 m since the last refill)
+      const jump = (e[12] - lastX) ** 2 + (e[14] - lastZ) ** 2 > 900;
+      if (frame++ % CAPS.every !== 0 && !jump) return;
+      lastX = e[12]; lastZ = e[14];
       refill(e[12], e[14]);
     },
     setShadows(on) { for (const m of near) m.castShadow = on; },

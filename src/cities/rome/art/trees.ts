@@ -131,12 +131,13 @@ function ruin(lod: number) {
 const SHAPES: Record<string, (lod: number) => THREE.BufferGeometry> = { pine, cypress, plane, oak, shrub, rock: ruin };
 const cache = new Map<string, THREE.BufferGeometry>();
 
-/** A kind's shape at scale 1 (lod 0 nearest), cached per kind and level. */
+/** A kind's shape at scale 1 (lod 0 nearest): a fresh copy of the cached shape each call, since
+ *  the world disposes the geometry it is given. */
 export function sceneryGeometry(kind: string, lod: number): THREE.BufferGeometry {
   const key = `${kind}:${lod}`;
   let g = cache.get(key);
   if (!g) cache.set(key, (g = (SHAPES[kind] ?? ruin)(lod ? 1 : 0)));
-  return g;
+  return g.clone();
 }
 
 const GOLD = C('#a8963c'), PLANE_LEAF = C('#6f8a3c');

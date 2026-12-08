@@ -5,7 +5,7 @@ import { Simplex, hash2 } from '../../core/rng';
 import { smoothstep } from '../../core/math';
 import type { GroundSample, Land, WaterBody } from '../types';
 import {
-  BASINS, HILLS, ISLAND, JANICULUM, QUAY_W, ellR, fineAt, inRiver, inVittorianoCut, naturalHeight, polyDist, waterDist,
+  BASINS, HILLS, ISLAND, JANICULUM, QUAY_W, ellR, fineAt, inRiver, inVittorianoCut, naturalHeight, polyDistD, waterDist,
 } from './terrain';
 import { COLOSSEUM, LANDMARKS_AT, TUNNEL, inside } from './places';
 
@@ -30,7 +30,7 @@ export function biomeAt(x: number, z: number): Biome {
     const r = ellR(x, z, h.x, h.z, h.rx, h.rz, h.rot);
     if (r < 1 && 1 - smoothstep(h.flat, 1, r) > 0.3) return 'hill';
   }
-  if (polyDist(JANICULUM, x, z).d < 300) return 'hill';
+  if (polyDistD(JANICULUM, x, z) < 300) return 'hill';
   if (Math.hypot(x, z) > 1400) return 'campagna';
   return 'quarter';
 }
