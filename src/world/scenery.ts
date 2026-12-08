@@ -98,9 +98,10 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
   const casters: SceneryKind[] = shadows ? (kit.casters ?? SCENERY_KINDS).filter((k) => SCENERY_KINDS.includes(k) && !kit.shadowless.includes(k)) : [];
   const casterCount = casters.map(() => 0);
   // bucket into cells: small near the road (good culling), large further out
+  const nearCell = kit.nearCell ?? 160;
   const buckets = new Map<string, SceneryItem[]>();
   for (const it of items) {
-    const size = it.far ? 400 : 160;
+    const size = it.far ? 400 : nearCell;
     const key = `${it.far ? 'f' : 'n'}${Math.floor(it.x / size)},${Math.floor(it.z / size)}`;
     let b = buckets.get(key);
     if (!b) buckets.set(key, (b = []));

@@ -1,9 +1,137 @@
-// Stub (P6 replaces this file): the canopy shell.
+// The canopy shell (CITY.md section 10, ATMOSPHERE.md 3.5): one heightfield of treetops over the
+// whole valley and plateau, 140 m and more from either road, so the forest beyond the near trees is
+// an unbroken green sea that the emergent kapoks stand out of. One draw; it takes shadows and casts
+// none. Its crown atlas is painted on the first Amazon call, never at import.
 
+import * as THREE from 'three';
 import type { Track } from '../../../world/track';
 import type { CityExtra, ExtrasContext } from '../../artTypes';
+import { createSceneryMaterial } from '../../../world/scenery';
+import { smoothstep, lerp } from '../../../core/math';
+import { mulberry32 } from '../../../core/rng';
+import { amazonHeight, canopyTop, zoneAt } from '../terrain';
+import { roadDist } from '../trees';
 
+/** The shell's extent and its edges (m from the nearer road's centre line). */
+export const SHELL = { x0: -1700, x1: 2100, z0: -3200, z1: 1100, grid: 36, lowGrid: 72, hole: 110, full: 140, tile: 60 };
+
+/** The shell's height at a vertex, or null where it has a hole (near a road, open ground, the
+ *  escarpment's face where the canopy is under 10 m). */
+export function shellHeight(x: number, z: number): number | null {
+  const d = roadDist(x, z);
+  if (d < SHELL.hole) return null;
+  const top = canopyTop(x, z);
+  if (top <= 0) return null;
+  const h = amazonHeight(x, z);
+  if (top - h < 10) return null;
+  if (d >= SHELL.full) return top - 1.5;
+  return lerp(h + 3, top - 1.5, smoothstep(SHELL.hole, SHELL.full, d));
+}
+
+/** The shell's geometry on a grid (36 m, 72 m on Low): quads with a corner in the shell; corners in a
+ *  hole drop to the ground + 3 m, so no gap shows at the edge. */
+export function shellGeometry(grid: number): THREE.BufferGeometry {
+  const nx = Math.ceil((SHELL.x1 - SHELL.x0) / grid) + 1, nz = Math.ceil((SHELL.z1 - SHELL.z0) / grid) + 1;
+  const ys = new Float32Array(nx * nz), ok = new Uint8Array(nx * nz);
+  const tint = new Float32Array(nx * nz * 3);
+  const c = new THREE.Color(), wet = new THREE.Color('#4a6a30').multiplyScalar(1 / 0.42);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = SHELL.x0 + i * grid, z = SHELL.z0 + j * grid, k = j * nx + i;
+    const y = shellHeight(x, z);
+    const h = amazonHeight(x, z);
+    ok[k] = y === null ? 0 : 1;
+    ys[k] = y ?? Math.max(h, -1) + 3;
+    // older, darker terra firme; lighter, wetter flooded forest; a slow patchwork over it all
+    const zone = zoneAt(x, z, h);
+    const patchy = 0.94 + 0.12 * (0.5 + 0.5 * Math.sin(x * 0.0071 + Math.sin(z * 0.0053) * 2.1) * Math.cos(z * 0.0063 - x * 0.0021));
+    if (zone === 'flooded') c.setRGB(1, 1, 1).lerp(wet, 0.35).multiplyScalar(1.06 * patchy);
+    else c.setScalar((zone === 'terra' ? 0.92 : 1) * patchy);
+    tint[k * 3] = c.r; tint[k * 3 + 1] = c.g; tint[k * 3 + 2] = c.b;
+  }
+  const pos: number[] = [], col: number[] = [], uv: number[] = [];
+  const put = (i: number, j: number) => {
+    const k = j * nx + i, x = SHELL.x0 + i * grid, z = SHELL.z0 + j * grid;
+    pos.push(x, ys[k], z);
+    col.push(tint[k * 3], tint[k * 3 + 1], tint[k * 3 + 2]);
+    uv.push(x / SHELL.tile, z / SHELL.tile);
+  };
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i;
+    if (!(ok[a] | ok[a + 1] | ok[a + nx] | ok[a + nx + 1])) continue;
+    // counter-clockwise from above, so the faces look up
+    put(i, j); put(i, j + 1); put(i + 1, j);
+    put(i + 1, j); put(i, j + 1); put(i + 1, j + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aSway', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1));
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+let atlas: HTMLCanvasElement | null = null;
+/** The crown atlas: a 512 px tile of crowns seen from above (70 discs, dark gaps, sunlit tops, two or
+ *  three flowering crowns), wrapping at its edges. */
+function crownAtlas(): HTMLCanvasElement {
+  if (atlas) return atlas;
+  const S = 512;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#16260f';
+  g.fillRect(0, 0, S, S);
+  const rng = mulberry32(5150);
+  const crowns: [number, number, number, string, string][] = [];
+  for (let k = 0; k < 70; k++) crowns.push([rng() * S, rng() * S, 34 + rng() * 30, '#4f7a34', '#24421f']);
+  const flowers = 2 + Math.floor(rng() * 2);
+  for (let k = 0; k < flowers; k++) crowns[k * 23 + 5] = [crowns[k * 23 + 5][0], crowns[k * 23 + 5][1], 30, k % 2 ? '#c0508a' : '#f2c12e', k % 2 ? '#7a3a5a' : '#9a7a24'];
+  // big crowns first, so the small ones sit on top
+  crowns.sort((a, b) => b[2] - a[2]);
+  for (const [cx, cy, r, inner, rim] of crowns) {
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+      const x = cx + ox, y = cy + oy;
+      if (x + r < 0 || x - r > S || y + r < 0 || y - r > S) continue;
+      const grad = g.createRadialGradient(x, y, r * 0.1, x, y, r);
+      grad.addColorStop(0, inner);
+      grad.addColorStop(1, rim);
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+      // the sunlit side of the crown
+      g.fillStyle = 'rgba(106, 143, 58, 0.45)';
+      g.beginPath();
+      g.ellipse(x - r * 0.18, y - r * 0.22, r * 0.55, r * 0.4, -0.5, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  atlas = cv;
+  return cv;
+}
+
+/** The canopy shell as an extra: one mesh, the scenery material with the crown atlas. */
 export function shell(track: Track, ctx: ExtrasContext): CityExtra[] {
-  void track; void ctx;
-  return [];
+  void track;
+  const low = ctx.preset.name === 'low';
+  const geo = shellGeometry(low ? SHELL.lowGrid : SHELL.grid);
+  const tex = new THREE.CanvasTexture(crownAtlas());
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = low ? 1 : 4;
+  const mat = createSceneryMaterial();
+  mat.map = tex;
+  mat.roughness = 0.85;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'amazon-canopy-shell';
+  mesh.receiveShadow = ctx.shadows;
+  mesh.castShadow = false;
+  mesh.frustumCulled = false; // it surrounds the camera: always in view
+  return [{
+    object: mesh,
+    setShadows(on: boolean) { mesh.receiveShadow = on; mat.needsUpdate = true; },
+    dispose() { geo.dispose(); mat.dispose(); tex.dispose(); },
+  }];
 }
