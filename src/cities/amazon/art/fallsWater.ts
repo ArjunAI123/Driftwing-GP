@@ -60,7 +60,7 @@ export function curtainGeometry() {
         // the free-fall bow, or clear of the face where the land leans out further
         const out = r === 0 ? bow : Math.max(bow, faceOut(CURTAIN_AT.x + x, y, back ? 0.8 : 1.6));
         pos.push(CURTAIN_AT.x + x, y, CURTAIN_AT.z + out);
-        uv.push(x / 7, tf);
+        uv.push(x / 9, tf);
         info.push(t, back ? 0.72 : 1, u);
       }
     }
@@ -102,8 +102,8 @@ function streaks() {
   streakTex = paintedTexture(64, 512, (g) => {
     const r = rng(5);
     g.clearRect(0, 0, 64, 512);
-    for (let k = 0; k < 90; k++) {
-      const x = r() * 64, w = 1 + r() * 3.5, y = r() * 512, h = 40 + r() * 260, a = 0.55 + r() * 0.4;
+    for (let k = 0; k < 70; k++) {
+      const x = r() * 64, w = 2 + r() * 6, y = r() * 512, h = 60 + r() * 300, a = 0.55 + r() * 0.4;
       const gr = g.createLinearGradient(0, y, 0, y + h);
       gr.addColorStop(0, 'rgba(242,236,224,0)');
       gr.addColorStop(0.3, `rgba(242,236,224,${a})`);
@@ -141,14 +141,19 @@ varying vec3 vInfo;
 #include <fog_pars_fragment>
 void main() {
   float lip = step(1.5, vInfo.y);
-  // the streaks fall at the water's own speed: v = 4·tf − 4·time
+  // the streaks fall at the water's own speed: v = 4·tf − 4·time; two scales, so the curtain never
+  // reads as one sheet; ragged sides and see-through gaps between the ropes of water
   float v = vUv.y * 4.0 - uTime * 4.0;
-  float s = texture2D(uMap, vec2(vUv.x, v)).a;
-  float s2 = texture2D(uMap, vec2(vUv.x * 2.3 + 0.37, v * 0.5)).a;
-  float edge = smoothstep(0.0, 0.18, vInfo.z) * smoothstep(1.0, 0.82, vInfo.z);
-  float a = mix(0.5, 0.95, max(s, s2 * 0.8)) * mix(edge, 1.0, lip);
-  a *= mix(1.0, 0.7, lip) * (1.0 - smoothstep(0.9, 1.0, vInfo.x) * 0.6);
-  vec3 col = mix(uTea, uFoam, smoothstep(0.0, 0.8, vInfo.x)) * min(vInfo.y, 1.0) * (0.85 + 0.25 * s);
+  float s = texture2D(uMap, vec2(vUv.x, v * 0.5)).a;
+  float s2 = texture2D(uMap, vec2(vUv.x * 2.7 + 0.37, v * 0.23 + 0.5)).a;
+  float rope = max(s, s2 * 0.85);
+  float rag = 0.12 + 0.1 * s2;
+  float edge = smoothstep(0.0, rag, vInfo.z) * smoothstep(1.0, 1.0 - rag, vInfo.z);
+  float a = mix(0.18, 0.95, smoothstep(0.05, 0.75, rope)) * mix(edge, 1.0, lip);
+  // the falls whiten and thicken as they aerate towards the foot
+  a = mix(a, max(a, 0.75), smoothstep(0.55, 0.95, vInfo.x)) * mix(1.0, 0.7, lip);
+  a *= 1.0 - smoothstep(0.93, 1.0, vInfo.x) * 0.5;
+  vec3 col = mix(uTea, uFoam, smoothstep(0.0, 0.7, vInfo.x)) * min(vInfo.y, 1.0) * (0.8 + 0.35 * rope);
   col = mix(col, uLip, lip);
   gl_FragColor = vec4(col * uLight, a);
   #include <fog_fragment>
@@ -182,7 +187,7 @@ void main() {
     float ph = fract(uTime / 22.0 + aSeed.y);
     c = vec3(uFoot.x - 22.0 + 44.0 * aSeed.z, mix(34.0, 70.0, ph), uFoot.z - 8.0 + 26.0 * ph);
     size = 25.0;
-    a = mix(0.08, 0.15, aSeed.w) * smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(0.6, 1.0, ph));
+    a = mix(0.1, 0.18, aSeed.w) * smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(0.6, 1.0, ph));
   }
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -274,7 +279,7 @@ export function fallsWater(_track: Track, ctx: ExtrasContext): CityExtra[] {
     uWhite: { value: new THREE.Color('#eef0ea') },
     uCloud: { value: 0 },
     uRain: { value: 0 },
-    uBow: { value: 2.2 },
+    uBow: { value: 3.2 },
   };
   const sMat = new THREE.ShaderMaterial({
     vertexShader: sprayVert, fragmentShader: sprayFrag, uniforms: sUni, transparent: true, depthWrite: false,

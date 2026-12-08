@@ -302,10 +302,10 @@ void main() {
   // streak length: the relative speed over a 60th of a second, times 1.5
   vec3 tail = -uRel * (1.5 / 60.0);
   float L = length(tail);
-  tail *= clamp(L, 0.35, 3.5) / max(L, 1e-3);
+  tail *= clamp(L, 0.9, 4.0) / max(L, 1e-3);
   vec3 toCam = normalize(cameraPosition - p);
   vec3 side = normalize(cross(normalize(tail), toCam) + vec3(1e-4, 0.0, 0.0));
-  vec3 w = p + tail * aCorner.y + side * aCorner.x * 0.018 * (1.0 + aRand);
+  vec3 w = p + tail * aCorner.y + side * aCorner.x * 0.03 * (1.0 + aRand) * (0.6 + 0.05 * distance(p, cameraPosition));
   float d = distance(p, cameraPosition);
   vA = (1.0 - smoothstep(18.0, 30.0, d)) * smoothstep(0.6, 2.0, d) * (1.0 - 0.6 * aCorner.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);

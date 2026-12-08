@@ -45,8 +45,10 @@ export function tepuiGeometry(low: boolean) {
       const [f, y] = prof[j];
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
-        // the rim wanders a little so the top isn't a perfect ellipse
-        const wob = j >= 1 && j <= 3 ? 1 + 0.035 * Math.sin(a * 5 + k) + 0.02 * Math.sin(a * 11 + 2 * k) : 1;
+        // the rim wanders, and the walls are cut by gullies and stand out in buttresses
+        const wob = j >= 1 && j <= 4
+          ? 1 + 0.035 * Math.sin(a * 5 + k) + 0.02 * Math.sin(a * 11 + 2 * k) + (j >= 2 ? 0.03 * Math.sin(a * 17 + 3 * k) + 0.02 * Math.sin(a * 13 + k) : 0)
+          : 1;
         const lx = Math.cos(a) * t.rx * Math.max(f, 0.001) * wob, lz = Math.sin(a) * t.rz * Math.max(f, 0.001) * wob;
         pos.push(t.x + lx * cr - lz * sr, y, t.z + lx * sr + lz * cr);
         if (j <= 2) c.copy(C.top);
@@ -135,7 +137,7 @@ void main() {
   float side = dwSunSide(dir, L);
   vec3 fogc = mix(uFog, uFogSun, side) + uSunColor * pow(max(dot(dir, L), 0.0), 8.0) * 0.12 * uGlow;
   float hh = clamp(vW.y / 400.0, 0.0, 1.0);
-  float haze = clamp(mix(0.78, 0.32, pow(hh, 0.7)) * uHaze, 0.0, 1.0);
+  float haze = clamp(mix(0.62, 0.22, pow(hh, 0.7)) * uHaze, 0.0, 1.0);
   col = mix(col, fogc, haze);
   gl_FragColor = vec4(col, uVis);
 }`;

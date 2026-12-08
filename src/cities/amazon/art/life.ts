@@ -62,8 +62,8 @@ void main() {
     p += vec3(sin(t * 0.31) * 1.6, sin(t * 0.53 + s2 * 6.0) * 0.6, cos(t * 0.27) * 1.6);
     float period = 2.0 + 3.0 * s2;
     float ph = mod(t, period);
-    on = uNight * smoothstep(0.0, 0.08, ph) * (1.0 - smoothstep(0.3, 0.45, ph));
-    on = max(on, uNight * 0.08);
+    on = uNight * smoothstep(0.0, 0.08, ph) * (1.0 - smoothstep(0.45, 0.65, ph));
+    on = max(on, uNight * 0.14);
   } else if (kind < 1.5) {
     // morpho: drifting loops at about 1.2 m/s, flapping at 4 Hz, scattering from the camera
     float a = t * 0.18;
@@ -120,7 +120,7 @@ void main() {
   if (vKind < 0.5 || vKind > 4.5) {
     // glowing: no alpha, all light (premultiplied)
     float g = exp(-d * d * 5.0) * (1.0 - smoothstep(0.7, 1.0, d));
-    col = (vKind < 0.5 ? uFly : uFox) * g * vOn * 2.2;
+    col = (vKind < 0.5 ? uFly : uFox) * g * vOn * 3.5;
     a = 0.0;
   } else if (vKind < 2.5) {
     // wings (or a leaf): squeezed across by the flap
