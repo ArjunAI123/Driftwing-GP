@@ -66,6 +66,16 @@ export interface SceneryBuild {
   dispose(): void;
 }
 
+/** Whether to draw the scenery batched, given whether the GPU has multi-draw. Cells are the default:
+ *  where the browser runs a multi-draw as a loop (ANGLE does on most backends), a batch is one real
+ *  draw per visible tree, thousands, against the cells' ~110 instanced draws, although
+ *  renderer.info counts each multi-draw as one call. `?scenery=batched` in the address turns the
+ *  batches on, to compare the two on a real GPU (docs/engine-budget/AB-REAL-GPU.md). */
+export function sceneryBatched(multiDraw: boolean, search = typeof location === 'undefined' ? '' : location.search) {
+  const mode = new URLSearchParams(search).get('scenery');
+  return multiDraw && mode === 'batched';
+}
+
 /** The layer of the shadow-casting copies: only the sun's shadow camera draws it (world.ts). */
 export const SCENERY_SHADOW_LAYER = 7;
 /** A near cell draws the simple trees once its nearest tree is this share of the scenery distance
