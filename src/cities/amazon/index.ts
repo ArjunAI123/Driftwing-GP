@@ -29,5 +29,5 @@ export const amazon: CityDef = {
   water: { colour: '#6b4a2a', wind: 0.25, calm: 0.15 },
   kit,
   audio,
-  credits: [['Sumaúma Falls', 'Rainforest, river, falls and ruins generated from the route data']],
+  credits: [['Sumaúma Falls', 'Rainforest, river, falls, ruins and creatures generated from the route data']],
 };

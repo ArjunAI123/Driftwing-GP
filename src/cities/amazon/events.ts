@@ -1,8 +1,9 @@
 // The Sumaúma Cup: five events at Sumaúma Falls. Golden Canopy leaps the gorge beside the falls at
 // golden hour, Buttress Ballet slides the roots in the morning steam, Cloudburst outruns a storm
 // that breaks on the Canopy Stair, Sun in the Crown beats the sunset into the Mother Tree's crown,
-// and Firefly Night races five laps into the dark. Race targets are GAMEPLAY.md's values; the
-// assembly package re-times them with scripts/time-events.ts. No event sets `pace`: in the career
+// and Firefly Night races five laps into the dark. The targets are re-timed on the merged build with
+// `GATES=1 npx tsx scripts/time-events.ts` (a race's par is 0.98 x the pilot's time; Sun in the
+// Crown keeps its 140 s sunset and scales the rest from the pilot's 111.8 s). No event sets `pace`: in the career
 // the contract's pace owns it, and outside it `pace` would multiply that twice.
 
 import type { EventDef } from '../../game/race';
@@ -21,7 +22,7 @@ export const EVENTS: EventDef[] = [
     id: 'amazon-golden-canopy', name: 'Golden Canopy', type: 'sprint', route: 'amazon-canopy', laps: 1,
     sweep: { from: 17.0, to: 20.0, weather: HUMID_HAZE, sunYaw: -1.0, baseCloud: 0.35 },
     classes: ALL, rivals: ['mags', 'nyx', 'dario', 'celeste', 'rook'],
-    targets: [0, 0, 0, 104500], reward: 4000,
+    targets: [0, 0, 0, 110000], reward: 4000,
     blurb: 'Golden hour at Sumaúma Falls. Slide through the buttress roots to fill your boost, climb the Canopy Stair, and leap the gorge beside the falls. Finish on the beach as the torches light.',
   },
   {
@@ -35,14 +36,14 @@ export const EVENTS: EventDef[] = [
     id: 'amazon-cloudburst', name: 'Cloudburst', type: 'sprint', route: 'amazon-canopy', laps: 1,
     sweep: { from: 14.6, to: 16.2, weather: CLOUDBURST, sunYaw: 0.4, baseCloud: 0.6 },
     classes: ALL, rivals: ['nyx', 'dario', 'celeste', 'rook', 'pia'],
-    targets: [0, 0, 0, 112500], reward: 6000,
+    targets: [0, 0, 0, 120500], reward: 6000,
     blurb: 'An afternoon storm is coming over the escarpment. It breaks on the Canopy Stair, so mind the open edges, then clears as you leap the falls.',
   },
   {
     id: 'amazon-sun-in-the-crown', name: 'Sun in the Crown', type: 'sunset', route: 'amazon-varzea', laps: 2,
     sweep: { from: CROWN.hour - 0.75, to: CROWN.hour, weather: clear(0.2), sunYaw: CROWN.yaw, baseCloud: 0.2 },
     classes: ALL, rivals: [],
-    targets: [140000, 126500, 116500, 108500], reward: 7000,
+    targets: [140000, 130000, 119500, 112000], reward: 7000,
     deadline: CROWN.hour,
     blurb: 'Two laps of the flooded forest. See the giant tree at the end of the start straight? Cross the line before the sun sinks into its crown.',
   },
@@ -50,7 +51,7 @@ export const EVENTS: EventDef[] = [
     id: 'amazon-firefly-night', name: 'Firefly Night', type: 'circuit', route: 'amazon-varzea', laps: 5,
     sweep: { from: 18.6, to: 21.4, weather: FIREFLY_NIGHT, sunYaw: 0, baseCloud: 0.25 },
     classes: ALL, rivals: ['nyx', 'mags', 'celeste', 'dario', 'pia'],
-    targets: [0, 0, 0, 266000], reward: 12000,
+    targets: [0, 0, 0, 274000], reward: 12000,
     blurb: 'Five laps from sunset into the night. Lanterns on the boardwalk, fireflies over the water, and eyes shining in the reeds.',
   },
 ];

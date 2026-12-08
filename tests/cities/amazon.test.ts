@@ -370,7 +370,7 @@ describe('P1 ground, routes and events', () => {
       ['mags', 'nyx', 'dario', 'celeste', 'rook'], [], ['nyx', 'dario', 'celeste', 'rook', 'pia'], [], ['nyx', 'mags', 'celeste', 'dario', 'pia'],
     ]);
     expect(E.map((e) => e.targets)).toEqual([
-      [0, 0, 0, 104500], [2000, 4000, 6000, 10000], [0, 0, 0, 112500], [140000, 126500, 116500, 108500], [0, 0, 0, 266000],
+      [0, 0, 0, 110000], [2000, 4000, 6000, 10000], [0, 0, 0, 120500], [140000, 130000, 119500, 112000], [0, 0, 0, 274000], // re-timed by P8
     ]);
     for (const e of E) {
       expect(e.classes).toEqual(['A', 'B', 'C', 'D']);

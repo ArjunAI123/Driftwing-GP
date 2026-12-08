@@ -5,8 +5,8 @@ Each engine change the city makes: the file, what was added, and why. A package 
 ## P1
 
 None. P1 adds no engine change: the Amazon registers with one line in `src/cities/index.ts` and one in
-`src/cities/art.ts` (each an import and the name added to the list). `ROUTE_EXTRAS.canopy.pillarGaps` is spread into
-the sprint's RouteDef for E3b and is ignored by the engine until P4 types the field.
+`src/cities/art.ts` (each an import and the name added to the list). (P1 first spread an E3b `pillarGaps` field into
+the sprint; it was dropped for the base's own `RouteDef.dressedSpans`, see P4.)
 
 
 ## P2
@@ -80,4 +80,14 @@ None. The plateau river uses the engine's own `Water` on a ribbon shape; the tep
 
 ## P8
 
-(nothing yet)
+None of its own. The checked list of the Amazon's engine changes, all additive and opt-in (no field set, no change):
+1. **E8, the gate `look`** (P3): `WingGateDef.look?` / `WingGate.look?` in `src/world/track.ts`, and the chase
+   camera's turn plus `gateLookWeight()` in `src/game/camera.ts`. Used by the Leap.
+2. **E5, scenery LOD per kind** (P6): `SceneryKit.lodAt?`, `shadowLodBeyond?`, `casters?` and the opt-in `perTree?`
+   in `src/cities/types.ts`, read by `src/world/scenery.ts`, with the tree-by-tree drawer in the new file
+   `src/world/sceneryTrees.ts`. Used by the Amazon's kit only.
+
+Fields the Amazon uses that the lead's base already had (not the city's changes): `RouteDef.dressedSpans` (the rope
+span and Brink Bridge hang free), `WingGateDef.minSpeed?` and `minApex?` (see DECISIONS.md ## P8 for the Leap).
+Dropped: E3b `pillarGaps` (replaced by `dressedSpans`). Everything else in CITY.md 2.3 (E1, E2, E3, E4, E6, E7, E8's
+`title?`, E10, E11) is the lead's and is not built; the city runs on their fallbacks.
