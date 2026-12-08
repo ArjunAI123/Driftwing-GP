@@ -45,7 +45,7 @@ export const EVENTS: EventDef[] = [
     classes: ALL, rivals: [],
     targets: [140000, 130000, 119500, 112000], reward: 7000,
     deadline: CROWN.hour,
-    blurb: 'Two laps of the flooded forest. See the giant tree at the end of the start straight? Cross the line before the sun sinks into its crown.',
+    blurb: 'Two laps of the flooded forest. See the giant tree on the plateau, right of the start straight? Cross the line before the sun sinks into its crown.',
   },
   {
     id: 'amazon-firefly-night', name: 'Firefly Night', type: 'circuit', route: 'amazon-varzea', laps: 5,
