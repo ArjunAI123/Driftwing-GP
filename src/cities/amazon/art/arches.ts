@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { Track } from '../../../world/track';
 import type { Part, Kit, Lod, DistrictId } from './core';
 import { CELL, V, hash, rng } from './core';
-import { put, COL, tubeG, cylG, blobG, cardsG, sagP, swayBy, sampleAt } from './spans';
+import { put, COL, tubeG, cylG, blobG, cardsG, sagP, sampleAt } from './spans';
 import { HOLLOW, ROOT_FINS } from '../places';
 
 // ------------------------------------------------------------------ the Hollow
@@ -220,15 +220,13 @@ export function buildLiana(kit: Kit, track: Track, site: { s: number; i: number;
     const bottom = V(track.x[i] + rx * lat + track.tx[i] * along, tipY, track.z[i] + rz * lat + track.tz[i] * along);
     const mid = top.clone().lerp(bottom, 0.5).add(V((R() - 0.5) * 0.8, 0, (R() - 0.5) * 0.8));
     const g = tubeG([top, mid, bottom], [0.12, 0.1, 0.07], 3);
-    const span = Math.max(0.5, top.y - bottom.y);
-    swayBy(g, (_x, y) => (top.y - y) / span);
-    put(kit, 'leaf', g, '#4a4a2a', CELL.leafFill, undefined, 1);
+    // the leaf material sways a whole piece alike: half way, so the top stays near the branch
+    put(kit, 'leaf', g, '#4a4a2a', CELL.leafFill, undefined, 0.5);
     if (l === 0) for (let j = 0; j < 3; j++) {
       const f = 0.25 + j * 0.3;
       const q = top.clone().lerp(bottom, f);
       for (const c of cardsG([q.x, q.y, q.z], [0.2, 0.2, 0.2], 1, 1.6, R)) {
-        swayBy(c, () => f);
-        put(kit, 'leaf', c, '#3f6a2a', CELL.leafHeart, undefined, f);
+        put(kit, 'leaf', c, '#3f6a2a', CELL.leafHeart, undefined, 0.3 + f * 0.5);
       }
     }
   }

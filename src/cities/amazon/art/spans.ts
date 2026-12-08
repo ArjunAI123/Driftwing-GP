@@ -98,15 +98,6 @@ export function cardsG(at: [number, number, number], r: [number, number, number]
   return gs;
 }
 
-/** Sets a per-vertex sway weight (0 rigid … 1 free) on a geometry, from its vertices' positions. */
-export function swayBy(g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => number) {
-  const p = g.getAttribute('position');
-  const a = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) a[i] = Math.max(0, Math.min(1, f(p.getX(i), p.getY(i), p.getZ(i))));
-  g.setAttribute('aSway', new THREE.BufferAttribute(a, 1));
-  return g;
-}
-
 // ------------------------------------------------------------------ the road's frame
 
 /** A sample's frame: the road centre at the origin, local +x to the road's right, y up and local +z
@@ -297,12 +288,12 @@ const SHIFT = new THREE.Matrix4();
 interface RopeCfg { steps: number; sides: number; hangEvery: number }
 
 /** Cross-beams under the deck (one per `every` samples) and four ropes hanging between the span's
- *  ends with a `dip`, hangers up to the beams: the stress ribbon. Ropes and hangers sway mid-span. */
+ *  ends with a `dip`, hangers up to the beams: the stress ribbon. (The solid material has no sway, so
+ *  the ropes hang still: CITY.md 8.1's rope sway waits for a sway weight in amz-solid.) */
 function ropeRibbon(kit: Kit, track: Track, from: number, to: number, dip: number, cfg: RopeCfg) {
   const i0 = sampleAt(track, from), i1 = sampleAt(track, to);
   const { steps, sides, hangEvery } = cfg;
   const half = track.halfW[i0] + track.shoulder;
-  const midSway = (t: number) => Math.sin(Math.PI * t);
   for (const f of [-1, -0.62, 0.62, 1]) {
     const lat = f * (half - 0.6);
     const path: THREE.Vector3[] = [], ts: number[] = [];
@@ -312,20 +303,12 @@ function ropeRibbon(kit: Kit, track: Track, from: number, to: number, dip: numbe
       path.push(V(p.x, p.y - 1.6 - dip * 4 * t * (1 - t), p.z));
       ts.push(t);
     }
-    const g = tubeG(path, 0.16, sides);
-    // sway: 0 at the anchors, 1 mid-span (by the vertex's ring along the rope)
-    const a = new Float32Array(g.getAttribute('position').count);
-    for (let v = 0; v < a.length; v++) a[v] = midSway(ts[Math.floor(v / sides)]);
-    g.setAttribute('aSway', new THREE.BufferAttribute(a, 1));
-    put(kit, 'solid', g, COL.rope, CELLS.rope(), undefined, 1);
+    put(kit, 'solid', tubeG(path, 0.16, sides), COL.rope, CELLS.rope());
     if (hangEvery > 0) {
       for (let k = hangEvery; k < steps; k += hangEvery) {
         const p = path[k], top = track.pointAt(Math.round(i0 + (i1 - i0) * ts[k]), lat);
         if (top.y - 1.5 - p.y < 0.3) continue;
-        const hg = tubeG([p, V(p.x, top.y - 1.5, p.z)], 0.05, 3);
-        const w = midSway(ts[k]);
-        swayBy(hg, (_x, y) => w * Math.min(1, (top.y - 1.5 - y) / Math.max(0.3, top.y - 1.5 - p.y)));
-        put(kit, 'solid', hg, COL.ropeDark, CELLS.rope(), undefined, 1);
+        put(kit, 'solid', tubeG([p, V(p.x, top.y - 1.5, p.z)], 0.05, 3), COL.ropeDark, CELLS.rope());
       }
     }
   }

@@ -78,19 +78,33 @@ export function buildDeck(kit: Kit, track: Track, d: DeckDef, lod: Lod) {
   const rows: number[] = [];
   for (let i = i0; i <= i1; i += step) rows.push(i);
   if (rows[rows.length - 1] !== i1) rows.push(i1);
+  // how many columns each of the four bands (shoulder, half asphalt, half asphalt, shoulder) splits into:
+  // fixed along the stretch, so rows always match
+  let hwMax = 0;
+  for (const i of rows) hwMax = Math.max(hwMax, track.halfW[i]);
+  const band = lod === 0 ? 2.1 : 4.2;
+  const ks = [track.shoulder, hwMax, hwMax, track.shoulder].map((w) => Math.max(1, Math.round(w / band)));
   const top = new Geo(), skirt = new Geo(), under = new Geo();
   let prev = -1;
   for (const i of rows) {
     const s = i * track.ds;
     if (inGap(skips, s)) { prev = -1; continue; }
     const hw = track.halfW[i], e = hw + track.shoulder;
-    const lats = [-e, -hw, 0, hw, e];
+    // columns at the asphalt's and shoulders' edges, split to about 2 m so a quad is about one tile
+    const lats: number[] = [];
+    const edges = [-e, -hw, 0, hw, e];
+    for (let c = 0; c < edges.length - 1; c++) {
+      const k = ks[c];
+      for (let j = 0; j < k; j++) lats.push(edges[c] + ((edges[c + 1] - edges[c]) * j) / k);
+    }
+    lats.push(e);
     const row = lats.map((lat) => {
       const p = track.pointAt(i, lat);
       return [p.x, roadSurfaceY(track, i, lat) + lift, p.z, lat, s] as const;
     });
     if (prev >= 0) {
       const pr = top.rows[top.rows.length - 1];
+      // a row's quads run from the previous row (v 0) to this one (v 1)
       for (let c = 0; c < lats.length - 1; c++) top.quad(pr[c], pr[c + 1], row[c + 1], row[c], 0, 1, 0);
       if (track.bridge[i] && track.bridge[prev]) {
         // the fascia down each edge, and the underside, 3 cm outside the engine's skirt
@@ -108,7 +122,7 @@ export function buildDeck(kit: Kit, track: Track, d: DeckDef, lod: Lod) {
         under.quad([l0.x, y0 + 0.03 * 0, l0.z, -ePrev, s - track.ds * step], [r0.x, y0, r0.z, ePrev, s - track.ds * step], [r1.x, y1, r1.z, e, s], [l1.x, y1, l1.z, -e, s], 0, -1, 0);
       }
     }
-    top.rows.push(row as unknown as number[][]);
+    top.rows.push(row);
     prev = i;
   }
   const stone = d.surface === 'stone';
@@ -120,23 +134,24 @@ export function buildDeck(kit: Kit, track: Track, d: DeckDef, lod: Lod) {
   if (un) kit.add('solid', un, { tint: stone ? '#8f8577' : COL.plankOld, cell: stone ? CELL.sandstone : CELL.oldPlank, uv: 'keep' });
 }
 
-/** A small indexed-quad builder: vertices [x, y, z, u, v], uv in metres over the 2 m tile. */
+/** A small quad builder: each quad has its own four vertices with uv 0..1 over the cell (the Kit's
+ *  'keep' mode clamps uv to the cell, so a quad spans one tile: u across, v along the road). */
 class Geo {
   pos: number[] = [];
   uv: number[] = [];
   idx: number[] = [];
-  rows: number[][][] = [];
-  private v(p: readonly number[]) {
+  rows: (readonly number[])[][] = [];
+  private v(p: readonly number[], u: number, w: number) {
     this.pos.push(p[0], p[1], p[2]);
-    this.uv.push(p[3] / 2, p[4] / 2);
+    this.uv.push(u, w);
     return this.pos.length / 3 - 1;
   }
-  /** a quad a b c d, wound so its face points along (nx, ny, nz) */
+  /** a quad a b c d (u from a to b, v from a to d), wound so its face points along (nx, ny, nz) */
   quad(a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[], nx: number, ny: number, nz: number) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2];
     const cx = uy * wz - uz * wy, cy = uz * wx - ux * wz, cz = ux * wy - uy * wx;
-    const ia = this.v(a), ib = this.v(b), ic = this.v(c), id = this.v(d);
+    const ia = this.v(a, 0, 0), ib = this.v(b, 1, 0), ic = this.v(c, 1, 1), id = this.v(d, 0, 1);
     if (cx * nx + cy * ny + cz * nz >= 0) this.idx.push(ia, ib, ic, ia, ic, id);
     else this.idx.push(ia, ic, ib, ia, id, ic);
   }
