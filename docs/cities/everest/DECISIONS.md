@@ -19,7 +19,7 @@ another package or the integrator.
 - **`places.ts`:** `LM` comes from LANDMARKS 13 with CITY.md 8.2's changes (the Snout Hairpin chorten at (215, -1374),
   the arch at (170.7, -2877.6), 34 x 25 m). Lines (compound wall, colonnade, mani wall, rails) give their middle and
   length. The yaws in `LM` are first guesses except the arch's: the owning package sets the final yaw in its kit and
-  may ask for `LM` to change. `CarveZone` is declared in `places.ts` so the skeleton doesn't need E5.
+  may ask for `LM` to change. `CarveZone` in `places.ts` is the engine's `CarveZoneDef` (E5).
 - **`land.ts`:** `height` is `terrain.ts`'s `groundHeight` (the prototype's ground without the massif);
   `fine` covers boxes round the crevasse, the Sky Rift, the cave and the Sky Ledge, and the Stairs' rib.
 - **`inTunnelFootprint`** measures from the plan's centreline (turtle metres, within 1 % of the track's); the

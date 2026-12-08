@@ -12,7 +12,7 @@ import { sprintY, STAIRS_FROM, RUNOFF_LEGS } from './profile';
 import { floorY } from './terrain';
 import { EVEREST_LAND } from './land';
 import { PLAN } from './shape';
-import { TUNNEL } from './places';
+import { CARVE_ZONES, TUNNEL } from './places';
 
 export { STAIRS_FROM, SPRINT_PROFILE, sprintY } from './profile';
 
@@ -52,6 +52,7 @@ const windhorse = (): RouteDef => ({
   ],
   runoff: { legs: RUNOFF_LEGS, stopAt: 180, bridgeAbove: 14 },
   closure: { style: 'gate', extras: ['heap', 'blocks'] },
+  carveZones: CARVE_ZONES,                         // the cave's trench and the Sky Ledge's wall (E5)
   ramps: [
     { s: 1316, kind: 'kicker', style: 'planks' },   // the Moraine Kicker
     { s: 1484, kind: 'kicker', style: 'earth' },    // the Serac Kicker: with the Moraine, the Double Kicker

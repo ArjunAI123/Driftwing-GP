@@ -5,6 +5,8 @@
 // (0 north, 90 east); `rot` is a yaw in radians, as FixedProp.rot. Heights (`y`) are given only where
 // the design fixes them; everything else takes its height from the built ground or road.
 
+import type { CarveZoneDef } from '../../world/track';
+
 /** Top of the sea of cloud (m): the cloud deck at this height replaces the sea on every horizon. */
 export const CLOUD_Y = 60;
 
@@ -137,13 +139,7 @@ export const TUNNEL = {
 
 /** A stretch where the terrain carve is shaped by the route (E5, RouteDef.carveZones): its flat
  *  half-width is at least `floor` and its cuts rise to the land over `cutFade` metres. */
-export interface CarveZone {
-  from: number;
-  to: number;
-  floor?: number;
-  cutFade?: number;
-  side?: 'left' | 'right' | 'both';
-}
+export type CarveZone = CarveZoneDef;
 
 /** The cave's floor and walls and the Sky Ledge's rock wall (CITY.md 6.2). */
 export const CARVE_ZONES: CarveZone[] = [
