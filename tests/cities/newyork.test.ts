@@ -55,6 +55,40 @@ describe('newyork P3: civil structures', () => {
     expect(near - before).toBeGreaterThan(1000);
     expect(near - before).toBeLessThan(12000);
   });
+  it('both routes show every structure: the circuit gets the bridge deck, the sprint the Flyover deck', async () => {
+    const { buildP3 } = await import('../../src/cities/newyork/audit/p3');
+    const sprint = buildP3('newyork-rainlight'), circuit = buildP3('newyork-lumen');
+    const decks = (b: ReturnType<typeof buildP3>, f: (x: number, z: number) => boolean) => b.parts.filter((p) => p.kind === 'deck' && f((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2)).length;
+    const onBridge = (x: number, z: number) => x > -200 && x < 200 && Math.abs(z) < 10;
+    const onBrooklyn = (x: number, z: number) => x > 450 && x < 780 && z > -10 && z < 140;
+    const onFlyover = (x: number, z: number) => Math.abs(x + 340) < 12 && z > 120 && z < 300;
+    expect(decks(circuit, onBridge)).toBeGreaterThan(20);
+    expect(decks(circuit, onBrooklyn)).toBeGreaterThan(20);
+    expect(decks(sprint, onFlyover)).toBeGreaterThan(20);
+    // the driven route's own road is the engine's: no slab of ours on it
+    expect(decks(sprint, onBridge)).toBe(0);
+    expect(decks(circuit, onFlyover)).toBe(0);
+    // every dressed span has its supports on both routes (the bridge's are its towers)
+    for (const b of [sprint, circuit]) {
+      const sup = (f: (x: number, z: number) => boolean) => b.parts.filter((p) => p.kind === 'support' && f((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2)).length;
+      expect(sup(onBrooklyn)).toBeGreaterThan(100);
+      expect(sup(onFlyover)).toBeGreaterThan(20);
+      expect(sup((x, z) => x < -320 && x > -600 && z > -120 && z < 15)).toBeGreaterThan(100); // Manhattan arches and the bastion
+      expect(sup((x, z) => x > 538 && x < 590 && Math.abs(z - 200) < 12)).toBeGreaterThan(5); // the bascule's pier and abutment
+      expect(b.parts.filter((p) => p.kind === 'tower').length).toBeGreaterThan(60);
+    }
+  });
+  it('the bridge stays one shared mesh pair and builds quickly', async () => {
+    const { buildP3 } = await import('../../src/cities/newyork/audit/p3');
+    const t0 = performance.now();
+    const b = buildP3('newyork-lumen');
+    expect(performance.now() - t0).toBeLessThan(1500);
+    expect(b.tris.heroNear).toBeGreaterThan(8000);
+    expect(b.tris.heroNear + b.tris.heroFar).toBeLessThan(25000 + 9000);
+    // the arch: nothing of the towers within the 26 m opening between the deck and the springing
+    const inArch = b.parts.filter((p) => p.kind === 'tower' && !p.q && p.y0 < 39 && p.y1 > 28 && p.z0 > -12.9 && p.z1 < 12.9);
+    expect(inArch).toEqual([]);
+  });
 });
 describe('newyork P4: heroes, Lumen Square, neon and screens', () => {
   it('audit', () => expect(p4()).toEqual([]));
