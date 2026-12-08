@@ -11,8 +11,8 @@ import { N } from './names';
 const ALL = ['A', 'B', 'C', 'D'];
 
 /** Tramonto sulla Cupola: the hour the sun sets behind the great dome, and the sun yaw that puts
- *  it there (ATMOSPHERE 6.2's solve, seen from lap two's Chariot Straight). */
-export const CUPOLA = { hour: 19.1, yaw: 0.681 };
+ *  it there (re-solved with tod.ts sunToward from the middle of the Chariot Straight, s 1825). */
+export const CUPOLA = { hour: 19.1, yaw: 0.587 };
 
 export const EVENTS: EventDef[] = [
   {

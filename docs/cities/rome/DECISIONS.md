@@ -38,3 +38,6 @@ records where the build differs from it or settles something it left open.
 - The in-game first 30 seconds (R0 lifting the field, the gate's glide through Ring A, R1 through
   Ring B), rivals through the gate, and whether `gate2` plays: recorded once GAMEPLAY A1-A3 are on
   the lead's branch.
+8. **The sunset event's sun yaw is 0.587, not 0.681.** Re-solved on the built route from the middle
+   of the Chariot Straight (s 1825): at 19.10 the sun's half-set disc sits under the great dome,
+   within 1 degree (verify/night). The old value left it 4.4-5.1 degrees to the side.
