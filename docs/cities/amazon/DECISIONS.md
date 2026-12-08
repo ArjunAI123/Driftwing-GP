@@ -525,3 +525,64 @@ Shots in `/home/user/shots-m3a/` (`before/`, `after/`; not in git).
 
 **Open:** the "falls foot" mist bank (`fx.ts`, P7) cuts against the gorge's bowl as a hard pale half circle when seen
 from inside the gorge (a flat billboard meeting the terrain); not seen from the road or the glide.
+
+## M3 load and rails
+
+**What "Drive → racing" measures.** With `?event=` the route's world is built at boot, before the title shows, so
+Drive → racing (Medium, maxdt 0.5, 1280 × 720, software rendering) is about 17 rendered frames: Playwright's click
+waits 7–10 s of title frames (it needs a stable element over animation frames), then the blend and countdown take
+about 7 frames. Per-frame cost on the title and grid views is the same as Japan's or lower (title ~0.65–0.75 s per
+frame vs Japan's 0.75–0.85; every 4th frame is ~1.3 s in both cities). Run to run noise is about ±1 s.
+- Alternated runs (Japan, Amazon before, Amazon after), one per event, same browser:
+
+| Event | Japan (same run) | Amazon before | Amazon after |
+|---|---|---|---|
+| golden-canopy | gates 15.7 s | 14.6 s | 15.6 s |
+| buttress-ballet | mirror-dawn 15.4 s | 15.3 s | 14.6 s |
+| cloudburst | plum-rain 14.2 s | 14.5 s | 16.2 s |
+| sun-in-the-crown | diamond 16.3 s | 14.5 s | 14.3 s |
+| firefly-night | lanterns 16.2 s | 14.3 s | 15.6 s |
+
+  Every Amazon event is within 1 s of the Japan run next to it (an earlier alternated run: Amazon 14.8–16.6 s,
+  Japan 14.8–15.8 s). The 17.7 s seen before was a non-alternated run under other agents' browser load.
+- **Where the Amazon's load really is:** the world build at boot (first frame 3.25 s before, 2.73 s after; Japan
+  2.34 s, means of the five runs) and, in the game, a career start that switches city (`startEvent` from Japan's
+  title: the synchronous build was 1.6–2.1 s for the sprint and 1.15–1.25 s for the circuit before, 1.27–1.39 s and
+  0.92–1.16 s after; Japan's lake route 0.66–0.78 s; to racing: sprint 7.7–9.6 s before, 7.0–7.9 s after, the
+  circuit ~7.1 s, Japan 6.1–6.7 s).
+
+**Changed (no visual change: every terrain, extra, prop and scenery geometry of both routes hashes the same before
+and after, Medium):**
+- `terrain.ts` `amazonHeight` is twice as fast, same values bit for bit (1.48 M points checked, with `canopyTop`,
+  `zoneAt`, `plateauRiverD`, `inGorge`): no hill ridge noise within 500 m of the rim (its weight is 0 there), no
+  ground roughness noise under −0.5 m (weight 0), the flooded forest's edge noise only near its ellipse, a channel's
+  bank-wander noise only within reach of its cut (`WANDER_MAX` 1.11 ≥ the noise's measured max 0.998 + margin), the
+  sandbars' cosines once.
+- `core.ts` `MergeKit.add`: no per-vertex arrays, colour strings parsed once (a cache), face centres from the array.
+- `trees.ts`: one `Track` per route shared by the thinning mask, the flight check and the road grid (it built four).
+- Node, sprint: the CPU world build 2.05 s → 1.72 s.
+
+**Not done (and why).**
+- Lazy LOD1/2 district merges: at the start the sprint needs LOD0 for start, creek and lagoon and LOD1 for the rest,
+  so lazy builds would save ~150 ms of ~450, but the deferred builds land in the blend and countdown frames (no net
+  gain to racing) or as mid-race hitches, the glow draw needs every district's LOD0, and P2's tests read all LODs
+  right after construction.
+- Shader programs: the Amazon compiles 55 programs to Japan's 42 (17 of its own: solid, leaf, crowd, banners, caiman,
+  macaws, lilies, eyeshine, glow, shell, tepuis, plateau river, falls curtain, spray, mist, shafts, life); each costs
+  ~45 ms on software rendering (`getProgramInfoLog` 0.92 s vs 0.43 s in a switch). Merging them means rewriting other
+  packages' shaders; engine-side levers for the lead: `renderer.debug.checkShaderErrors = false` in production,
+  `compileAsync` during the build.
+- The rest is engine work the Amazon only feeds: `Track.nearestGlobal` under `terrainHeight` (terrain carving and
+  scenery ground), `propBlocks` scanning the prop list per scenery candidate.
+
+**The rope span's rail: none, by design.** CITY.md §8.1 ("Nothing above the deck on an open stretch: no rails, hand
+ropes or posts higher than the road") and LANDMARKS §10 ("No rails, hand-ropes, towers or stays above the road
+surface"; the ropes hang under the deck as a stress ribbon) and P4's test "nothing of the spans, deck or casings
+stands above the deck on the open stretches" all say so; 1,385–1,450 is inside the Canopy Stair's `none` barrier
+zone. rope-rain.jpg is right as it is.
+
+**Night chase shot.** `shots/night-chase.jpg`: Firefly Night, Medium, chase camera, circuit s 681 on the creek road
+at 105 km/h, hour 20.4 (`hourOverride`, so the HUD clock still shows the start's 18:38). The road reads: edge lines,
+centre dashes and the posts' reflectors carry it. On the boardwalk (s 1,317, 81 km/h, not kept) the planks read only
+round the lanterns and in the near headlight pool; the deck's far left is black and its edge reads by the lantern
+posts alone. Engine lighting not changed.
