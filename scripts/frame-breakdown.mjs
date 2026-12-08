@@ -67,7 +67,7 @@ try {
         g.freeCam = { pos: new V(...c.pos), look: new V(...c.look), fov: c.fov ?? 60 };
       }, shot.cam);
     }
-    if (shot.pause) await page.evaluate(() => { window.__dw.race.paused = true; });
+    if (shot.pause) await page.evaluate(() => { const g = window.__dw; g.pause(); g.pauseMenu?.hide?.(); });
     await waitFrames(shot.frames ?? 12);
     // count the next frame's draws by pass and by part of the scene
     await page.evaluate(() => {
