@@ -131,6 +131,20 @@ describe('P2 look core and La Caldera', () => {
     expect(g.boundingBox!.max.y).toBeCloseTo(70);
   });
 
+  it('starts tiles at each face edge, so a card shows its cell once', () => {
+    for (const yaw of [0, Math.PI, 1.1]) {
+      const k = createKit();
+      k.quad(2, 1.6, { mat: 'crowd', cls: CROWD.STATIC, cell: CELL_D.TIFO }, [37.3, 4, -911.7, yaw]);
+      const g = k.geometry('crowd')!, uv = g.getAttribute('uv'), t = g.getAttribute('aTile');
+      const us = Array.from({ length: uv.count }, (_, i) => uv.getX(i)), vs = Array.from({ length: uv.count }, (_, i) => uv.getY(i));
+      expect(Math.min(...us)).toBeCloseTo(0, 5);
+      expect(Math.max(...us)).toBeCloseTo(2, 5);
+      expect(Math.min(...vs)).toBeCloseTo(0, 5);
+      expect(Math.max(...vs)).toBeCloseTo(1.6, 5);
+      expect([t.getX(0), t.getY(0)]).toEqual([2, expect.closeTo(1.6, 5)]);
+    }
+  });
+
   it('picks LODs by distance with 10 % hysteresis', () => {
     expect(lodEdges(650)).toEqual([390, 1300]);
     // Medium, Tier 1 (LOD0 and LOD2 built): LOD0 out to the LOD1 edge

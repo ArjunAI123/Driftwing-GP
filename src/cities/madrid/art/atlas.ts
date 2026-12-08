@@ -360,8 +360,8 @@ const SKIN = ['#e0b48c', '#c58c62', '#8e5a3a', '#f0c9a4', '#a86c48'];
 const HAIR = ['#2a1d14', '#4a3020', '#1a1410', '#7a5a3a', '#9a9a96'];
 
 /** figures: pose 0 seated, 1 standing, 2 arms up; drawn in a 224-unit box at (x0, width w) */
-function figure(c: Cell, x0: number, w: number, pose: number, shirt: string, skin: string, hair: string) {
-  const cx = x0 + w / 2, head = w * 0.2, top = pose === 1 ? 40 : 70;
+function figure(c: Cell, x0: number, w: number, pose: number, shirt: string, skin: string, hair: string, y0 = 0) {
+  const cx = x0 + w / 2, head = w * 0.2, top = y0 + (pose === 1 ? 40 : 70);
   rect(c, cx - w * 0.38, top + head * 2.2, w * 0.76, 224, shirt);
   disc(c, cx - w * 0.38 + w * 0.12, top + head * 2.2 + w * 0.12, w * 0.12, shirt);
   disc(c, cx + w * 0.38 - w * 0.12, top + head * 2.2 + w * 0.12, w * 0.12, shirt);
@@ -376,17 +376,27 @@ function figure(c: Cell, x0: number, w: number, pose: number, shirt: string, ski
     disc(c, cx + w * 0.39, top - 32, w * 0.09, skin);
   }
 }
+/** a strip: two staggered rows of about ten figures across a 448 x 224 box (painted at a uniform scale) */
 function strip(c: Cell, pose: number, way: number) {
-  const n = 10, w = 224 / n, rng = mulberry32(17 + way * 31);
-  for (let i = 0; i < n; i++) {
-    const shirt = rng() < 0.12 ? PAL.gpCream : CROWD[(Math.floor(rng() * CROWD.length) + way * 3) % CROWD.length];
-    figure(c, i * w + (rng() - 0.5) * 2, w, pose, shirt, SKIN[Math.floor(rng() * SKIN.length)], HAIR[Math.floor(rng() * HAIR.length)]);
+  const n = 10, w = c.w / n, rng = mulberry32(17 + way * 31);
+  for (const [row, y0] of [[0, -50], [1, 30]] as const) {
+    for (let i = -1; i <= n; i++) {
+      const shirt = rng() < 0.12 ? PAL.gpCream : CROWD[(Math.floor(rng() * CROWD.length) + way * 3) % CROWD.length];
+      const x = i * w + (row ? 0 : w / 2) + (rng() - 0.5) * 4;
+      figure(c, x + w * 0.06, w * 0.88, pose, shirt, SKIN[Math.floor(rng() * SKIN.length)], HAIR[Math.floor(rng() * HAIR.length)], y0 + (rng() - 0.5) * 8);
+    }
   }
 }
 
 const PAINT_D: Record<number, Painter> = {};
+/** cells painted at a uniform scale in a (224 x aspect) x 224 box instead of a stretched 224 square */
+const UNIFORM = new Set<Painter>();
 const strips = [CELL_D.STRIP_SEATED_A, CELL_D.STRIP_STANDING_A, CELL_D.STRIP_ARMS_A];
-for (let pose = 0; pose < 3; pose++) for (let way = 0; way < 3; way++) PAINT_D[strips[pose] + way] = (c) => strip(c, pose, way);
+for (let pose = 0; pose < 3; pose++) for (let way = 0; way < 3; way++) {
+  const p: Painter = (c) => strip(c, pose, way);
+  UNIFORM.add(p);
+  PAINT_D[strips[pose] + way] = p;
+}
 for (let k = 0; k < 8; k++) {
   const shirt = CROWD[k], skin = SKIN[k % SKIN.length], hair = HAIR[(k * 3) % HAIR.length];
   PAINT_D[CELL_D.FIGURE_0 + k] = (c) => figure(c, 40, 144, 0, shirt, skin, hair);
@@ -436,8 +446,9 @@ function paintCells(ctx: Ctx, size: number, atlas: AtlasId, painters: Record<num
     ctx.clip();
     // painters work in a 224-unit square; wide cells get a horizontal stretch via a transform
     ctx.translate(x, y);
-    ctx.scale(w / 224, h / 224);
-    const c: Cell = { ctx, x: 0, y: 0, w: 224, h: 224, s: 1, r: mulberry32(seed + id * 7919) };
+    const uni = UNIFORM.has(paint);
+    ctx.scale(uni ? h / 224 : w / 224, h / 224);
+    const c: Cell = { ctx, x: 0, y: 0, w: uni ? (224 * w) / h : 224, h: 224, s: 1, r: mulberry32(seed + id * 7919) };
     paint(c);
     ctx.restore();
     ctx.globalAlpha = 1;
