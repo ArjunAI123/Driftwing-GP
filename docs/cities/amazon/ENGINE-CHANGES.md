@@ -31,7 +31,11 @@ the sprint's RouteDef for E3b and is ignored by the engine until P4 types the fi
 
 ## P4
 
-(nothing yet)
+None. E3b (`pillarGaps`) was built and then withdrawn on the lead's decision: the base's own
+`RouteDef.dressedSpans` already makes the road mesh skip pillars inside a span. The sprint's
+`ROUTE_EXTRAS.canopy` carries `dressedSpans` for the rope span (1,385-1,450, `rope-span`) and Brink Bridge
+(2,076-2,112, `brink`), so both hang free; the casings read the same field. Japan's pillar counts (2 and 4)
+stay pinned in P4's test block.
 
 
 ## P5
