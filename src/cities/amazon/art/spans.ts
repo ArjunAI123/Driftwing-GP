@@ -164,19 +164,18 @@ export function put(kit: Kit, mat: 'solid' | 'leaf', g: THREE.BufferGeometry, ti
 // ------------------------------------------------------------------ the span modules (lm/arch.ts)
 
 /** Two stringer logs under a 2 m row of deck (plankRow's), local to the sample's frame. */
-function stringers(kit: Kit, half: number, len: number, lod: Lod, m: THREE.Matrix4) {
-  const sides = lod === 0 ? 6 : 4;
+function stringers(kit: Kit, half: number, len: number, sides: number, m: THREE.Matrix4) {
   for (const s of [-1, 1]) put(kit, 'solid', tubeG([V(s * (half - 1.2), -1.0, -len / 2), V(s * (half - 1.2), -1.0, len / 2)], 0.32, sides), COL.log, CELLS.log(), m);
 }
 
 /** A log trestle bent (trestleBent): four posts from y -h to the deck's underside (y -1.3), a cap
  *  log, X-braces in tiers of about 6 m with a waler at each tier line. Local to the sample. */
-export function trestleBent(kit: Kit, h: number, w: number, lod: Lod, m: THREE.Matrix4) {
+export function trestleBent(kit: Kit, h: number, w: number, lod: Lod, m: THREE.Matrix4, walers = true) {
   const xs = [-w / 2 + 1.0, -w / 6, w / 6, w / 2 - 1.0];
   const top = -1.3, foot = top - h;
   const log = CELLS.log();
-  for (const x of xs) put(kit, 'solid', cylG(0.28, 0.34, h, lod === 0 ? 7 : 5, x, foot, 0), COL.log, log, m);
-  put(kit, 'solid', tubeG([V(-w / 2 - 0.4, top - 0.35, 0), V(w / 2 + 0.4, top - 0.35, 0)], 0.34, lod === 0 ? 7 : 5), COL.log, log, m);
+  for (const x of xs) put(kit, 'solid', cylG(0.28, 0.34, h, lod === 0 ? 7 : 4, x, foot, 0), COL.log, log, m);
+  put(kit, 'solid', tubeG([V(-w / 2 - 0.4, top - 0.35, 0), V(w / 2 + 0.4, top - 0.35, 0)], 0.34, lod === 0 ? 7 : 4), COL.log, log, m);
   const tiers = Math.max(1, Math.floor(h / 6));
   for (let t = 0; t < tiers; t++) {
     const y0 = foot + t * (h / tiers), y1 = y0 + h / tiers;
@@ -184,7 +183,7 @@ export function trestleBent(kit: Kit, h: number, w: number, lod: Lod, m: THREE.M
       put(kit, 'solid', tubeG([V(xs[p], y0 + 0.4, 0), V(xs[p + 1], y1 - 0.6, 0)], 0.16, 4), COL.log, log, m);
       if (lod === 0) put(kit, 'solid', tubeG([V(xs[p + 1], y0 + 0.4, 0), V(xs[p], y1 - 0.6, 0)], 0.16, 4), COL.log, log, m);
     }
-    if (t > 0) put(kit, 'solid', tubeG([V(xs[0] - 0.3, y0, 0), V(xs[3] + 0.3, y0, 0)], 0.2, 4), COL.log, log, m);
+    if (t > 0 && walers) put(kit, 'solid', tubeG([V(xs[0] - 0.3, y0, 0), V(xs[3] + 0.3, y0, 0)], 0.2, 4), COL.log, log, m);
   }
 }
 
@@ -259,7 +258,7 @@ const deckW = (track: Track, i: number) => 2 * (track.halfW[i] + track.shoulder)
 
 /** Bents every `step` m from a span's start; the bent stands on the lowest ground across the deck and
  *  never in the river (ground under 0.3 m). */
-function bents(kit: Kit, track: Track, from: number, to: number, step: number, lod: Lod, off = step / 2) {
+function bents(kit: Kit, track: Track, from: number, to: number, step: number, lod: Lod, off = step / 2, walers = true) {
   const m = new THREE.Matrix4();
   for (let s = from + off; s < to; s += step) {
     const i = sampleAt(track, s);
@@ -268,25 +267,41 @@ function bents(kit: Kit, track: Track, from: number, to: number, step: number, l
     if (g < 0.3) continue;
     const h = track.y[i] - 1.3 - g + 0.4;
     if (h < 1.2) continue;
-    trestleBent(kit, h, w, lod, frameAt(track, i, m));
+    trestleBent(kit, h, w, lod, frameAt(track, i, m), walers);
   }
 }
 
 /** Stringer logs along a span, one pair per `every` samples. */
-function deckStringers(kit: Kit, track: Track, from: number, to: number, lod: Lod, every: number) {
+function deckStringers(kit: Kit, track: Track, from: number, to: number, every: number, sides: number) {
   const m = new THREE.Matrix4();
   const i0 = sampleAt(track, from), i1 = sampleAt(track, to);
-  for (let i = i0; i < i1; i += every) stringers(kit, track.halfW[i] + track.shoulder, track.ds * every, lod, frameAt(track, i + (every - 1) / 2, m));
+  for (let i = i0; i < i1; i += every) {
+    const n = Math.min(every, i1 - i);
+    stringers(kit, track.halfW[i] + track.shoulder, track.ds * n, sides, frameAt(track, i, m).multiply(SHIFT.makeTranslation(0, 0, -track.ds * n / 2)));
+  }
 }
+
+/** Cross-beams under the deck, one per `every` samples. */
+function crossBeams(kit: Kit, track: Track, from: number, to: number, every: number) {
+  const m = new THREE.Matrix4();
+  const i0 = sampleAt(track, from), i1 = sampleAt(track, to);
+  for (let i = i0; i <= i1; i += every) {
+    const half = track.halfW[i] + track.shoulder;
+    put(kit, 'solid', boxG(2 * half + 0.3, 0.22, 0.28, 0, -1.45, 0), COL.log, CELLS.log(), frameAt(track, i, m));
+  }
+}
+const SHIFT = new THREE.Matrix4();
+
+/** How a span's ropes are drawn at a LOD: points along each rope, its sides, a hanger every n points
+ *  (0 for none). */
+interface RopeCfg { steps: number; sides: number; hangEvery: number }
 
 /** Cross-beams under the deck (one per `every` samples) and four ropes hanging between the span's
  *  ends with a `dip`, hangers up to the beams: the stress ribbon. Ropes and hangers sway mid-span. */
-function ropeRibbon(kit: Kit, track: Track, from: number, to: number, dip: number, lod: Lod, every: number) {
+function ropeRibbon(kit: Kit, track: Track, from: number, to: number, dip: number, cfg: RopeCfg) {
   const i0 = sampleAt(track, from), i1 = sampleAt(track, to);
-  const m = new THREE.Matrix4();
-  const steps = lod === 0 ? 16 : 8;
+  const { steps, sides, hangEvery } = cfg;
   const half = track.halfW[i0] + track.shoulder;
-  for (let i = i0; i <= i1; i += every) put(kit, 'solid', boxG(2 * half + 0.3, 0.22, 0.28, 0, -1.45, 0), COL.log, CELLS.log(), frameAt(track, i, m));
   const midSway = (t: number) => Math.sin(Math.PI * t);
   for (const f of [-1, -0.62, 0.62, 1]) {
     const lat = f * (half - 0.6);
@@ -297,15 +312,14 @@ function ropeRibbon(kit: Kit, track: Track, from: number, to: number, dip: numbe
       path.push(V(p.x, p.y - 1.6 - dip * 4 * t * (1 - t), p.z));
       ts.push(t);
     }
-    const g = tubeG(path, 0.16, lod === 0 ? 5 : 3);
+    const g = tubeG(path, 0.16, sides);
     // sway: 0 at the anchors, 1 mid-span (by the vertex's ring along the rope)
-    const sides = lod === 0 ? 5 : 3;
     const a = new Float32Array(g.getAttribute('position').count);
     for (let v = 0; v < a.length; v++) a[v] = midSway(ts[Math.floor(v / sides)]);
     g.setAttribute('aSway', new THREE.BufferAttribute(a, 1));
     put(kit, 'solid', g, COL.rope, CELLS.rope(), undefined, 1);
-    if (lod === 0) {
-      for (let k = 2; k < steps; k += 2) {
+    if (hangEvery > 0) {
+      for (let k = hangEvery; k < steps; k += hangEvery) {
         const p = path[k], top = track.pointAt(Math.round(i0 + (i1 - i0) * ts[k]), lat);
         if (top.y - 1.5 - p.y < 0.3) continue;
         const hg = tubeG([p, V(p.x, top.y - 1.5, p.z)], 0.05, 3);
@@ -337,7 +351,7 @@ function anchor(kit: Kit, track: Track, s: number, dir: 1 | -1, lod: Lod) {
 /** A canopy tree standing beside a span: a kapok-bark lathe trunk, small buttress fins, a crown of
  *  blobs; for the tree platforms a ring platform 1.8 m under the deck; for Brink Bridge a log collar
  *  1 m under it, where the ropes tie on. World coordinates. */
-function spanTree(kit: Kit, x: number, gy: number, z: number, r: number, h: number, deckY: number, lod: Lod, ring: boolean, seed: number) {
+function spanTree(kit: Kit, x: number, gy: number, z: number, r: number, h: number, deckY: number, lod: Lod, ring: boolean, seed: number, away: [number, number]) {
   const R = rng(seed);
   const seg = lod === 0 ? 10 : 6;
   const trunk = new THREE.LatheGeometry([
@@ -357,19 +371,26 @@ function spanTree(kit: Kit, x: number, gy: number, z: number, r: number, h: numb
     const y = deckY - 1.8;
     const plat = new THREE.CylinderGeometry(5.5, 5.5, 0.3, 8, 1, false).translate(x, y - 0.15, z);
     put(kit, 'solid', plat, COL.plank, CELLS.plank());
-    if (lod === 0) for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
+    if (lod === 0) for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + 0.4;
       put(kit, 'solid', tubeG([V(x + Math.cos(a) * r, y - 2.2, z + Math.sin(a) * r), V(x + Math.cos(a) * 5.3, y - 0.35, z + Math.sin(a) * 5.3)], 0.14, 4), COL.log, CELLS.log());
     }
   } else {
     put(kit, 'solid', new THREE.TorusGeometry(r + 0.25, 0.35, 4, seg).rotateX(Math.PI / 2).translate(x, deckY - 1.0, z), COL.log, CELLS.log());
   }
-  // the crown: a cluster of blobs above the trunk
-  const n = lod === 0 ? 4 : 2;
+  // the crown: a cluster of blobs above the trunk, leaning away from the road so none hangs over it
+  const cx = x + away[0] * 4, cz = z + away[1] * 4;
+  const n = lod === 0 ? 3 : 2;
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2 + R(), d = k === 0 ? 0 : 3 + R() * 2;
-    put(kit, 'leaf', blobG(1, [5 + R() * 2, 3 + R(), 5 + R() * 2], [x + Math.cos(a) * d, gy + h + 1 + R() * 2, z + Math.sin(a) * d], 0.3), k === 0 ? COL.crownTop : COL.crown, CELLS.crownFill(), undefined, 0.3);
+    put(kit, 'leaf', blobG(lod === 0 ? 1 : 0, [5 + R() * 2, 3 + R(), 5 + R() * 2], [cx + Math.cos(a) * d, gy + h + 1 + R() * 2, cz + Math.sin(a) * d], 0.3), k === 0 ? COL.crownTop : COL.crown, CELLS.crownFill(), undefined, 0.3);
   }
+}
+
+/** The unit direction in plan from a road sample out to (x, z). */
+function awayFrom(track: Track, i: number, x: number, z: number): [number, number] {
+  const dx = x - track.x[i], dz = z - track.z[i], l = Math.hypot(dx, dz) || 1;
+  return [dx / l, dz / l];
 }
 
 /** Two raking struts from a platform ring to the deck's cross-beams. */
@@ -385,44 +406,49 @@ function struts(kit: Kit, track: Track, x: number, z: number, deckY: number, lod
   }
 }
 
-/** Builds one span's dress at a LOD. */
+/** Builds one span's dress at a LOD (LOD 2 is LOD 1: the spans keep it). The knobs hold each span to
+ *  8.1's measured triangles (SPAN_TRIS). */
 export function buildSpan(kit: Kit, track: Track, sp: SpanDef, lod: Lod) {
   const l = (lod === 2 ? 1 : lod) as Lod;
+  const near = l === 0;
   switch (sp.dress) {
     case 'rope-plank': {
-      deckStringers(kit, track, sp.from, sp.to, l, l === 0 ? 1 : 3);
       if (sp.from < 2000) {
         // Caiman Crossing: two log trestles at the banks, ropes hanging under the deck between them
+        deckStringers(kit, track, sp.from, sp.to, near ? 1 : 4, near ? 6 : 4);
+        crossBeams(kit, track, sp.from, sp.to, near ? 2 : 4);
         bents(kit, track, sp.from, sp.to, sp.to - sp.from - 6, l, 3);
-        ropeRibbon(kit, track, sp.from + 3, sp.to - 3, 1.2, l, l === 0 ? 1 : 3);
-        anchor(kit, track, sp.from, -1, l); anchor(kit, track, sp.to, 1, l);
+        ropeRibbon(kit, track, sp.from + 3, sp.to - 3, 1.2, near ? { steps: 8, sides: 5, hangEvery: 2 } : { steps: 4, sides: 3, hangEvery: 0 });
+        if (near) { anchor(kit, track, sp.from, -1, l); anchor(kit, track, sp.to, 1, l); }
       } else {
-        // Brink Bridge: between the two anchor trees
-        ropeRibbon(kit, track, sp.from, sp.to, 1.2, l, l === 0 ? 1 : 3);
-        const deckY = track.y[sampleAt(track, (sp.from + sp.to) / 2)];
-        BRINK_ANCHORS.forEach((a, k) => spanTree(kit, a.x, a.y, a.z, a.r, a.height, deckY, l, false, 40 + k));
+        // Brink Bridge: between the two anchor trees (their own part), ropes tied to their collars
+        deckStringers(kit, track, sp.from, sp.to, near ? 1 : 3, near ? 6 : 4);
+        crossBeams(kit, track, sp.from, sp.to, near ? 1 : 3);
+        ropeRibbon(kit, track, sp.from, sp.to, 1.2, near ? { steps: 8, sides: 5, hangEvery: 2 } : { steps: 4, sides: 3, hangEvery: 0 });
       }
       break;
     }
     case 'trestle':
-      deckStringers(kit, track, sp.from, sp.to, l, l === 0 ? 1 : 2);
+      deckStringers(kit, track, sp.from, sp.to, near ? 1 : 2, near ? 8 : 4);
+      if (near) crossBeams(kit, track, sp.from, sp.to, 2);
       bents(kit, track, sp.from, sp.to, 8, l);
       break;
     case 'tree-platforms': {
-      deckStringers(kit, track, sp.from, sp.to, l, l === 0 ? 1 : 2);
-      bents(kit, track, sp.from, sp.to, 8, l);
+      deckStringers(kit, track, sp.from, sp.to, near ? 2 : 4, near ? 6 : 4);
+      bents(kit, track, sp.from, sp.to, 8, l, 4, near);
       PLATFORM_TRUNKS.forEach((t, k) => {
         const i = track.nearestGlobal(t.x, t.z);
         const deckY = track.y[i];
         const gy = track.def.land.height(t.x, t.z);
-        spanTree(kit, t.x, gy, t.z, t.r, 35 + 5 * k, deckY, l, true, 20 + k);
+        spanTree(kit, t.x, gy, t.z, t.r, 35 + 5 * k, deckY, l, true, 20 + k, awayFrom(track, i, t.x, t.z));
         struts(kit, track, t.x, t.z, deckY, l);
       });
       break;
     }
     case 'rope-span':
-      deckStringers(kit, track, sp.from, sp.to, l, l === 0 ? 2 : 4);
-      ropeRibbon(kit, track, sp.from, sp.to, 4.5, l, l === 0 ? 1 : 2);
+      deckStringers(kit, track, sp.from, sp.to, near ? 1 : 2, near ? 6 : 4);
+      crossBeams(kit, track, sp.from, sp.to, near ? 1 : 2);
+      ropeRibbon(kit, track, sp.from, sp.to, 4.5, near ? { steps: 24, sides: 5, hangEvery: 2 } : { steps: 8, sides: 3, hangEvery: 0 });
       anchor(kit, track, sp.to, 1, l);
       break;
     case 'stone-viaduct': {
@@ -443,7 +469,7 @@ export function buildSpan(kit: Kit, track: Track, sp: SpanDef, lod: Lod) {
     case 'boardwalk': {
       const i0 = sampleAt(track, sp.from), i1 = sampleAt(track, sp.to);
       const m = new THREE.Matrix4();
-      const step = l === 0 ? 2 : 4; // a row every 4 m (2 samples), every 8 m at LOD 1
+      const step = near ? 2 : 4; // a row every 4 m (2 samples), every 8 m at LOD 1
       for (let i = i0; i <= i1; i += step) {
         frameAt(track, i, m);
         const half = track.halfW[i] + track.shoulder;
@@ -455,14 +481,15 @@ export function buildSpan(kit: Kit, track: Track, sp: SpanDef, lod: Lod) {
           if (h < 0.3) continue;
           put(kit, 'solid', cylG(0.17, 0.2, h + 0.4, 4, lat, -1.3 - h - 0.4, 0), COL.log, CELLS.log(), m);
         }
-        put(kit, 'solid', boxG(2 * half + 0.4, 0.25, 0.3, 0, -1.45, 0), COL.log, CELLS.log(), m);
+        if (near) put(kit, 'solid', boxG(2 * half + 0.4, 0.25, 0.3, 0, -1.45, 0), COL.log, CELLS.log(), m);
       }
-      // fascia beams down both edges, one per 16 m
-      for (let i = i0; i < i1; i += 8) {
-        const n = Math.min(8, i1 - i);
-        frameAt(track, i + n / 2, m);
+      // fascia beams down both edges, one per 16 m (32 m at LOD 1)
+      const fStep = near ? 8 : 16;
+      for (let i = i0; i < i1; i += fStep) {
+        const n = Math.min(fStep, i1 - i);
+        frameAt(track, i + Math.floor(n / 2), m);
         const half = track.halfW[i] + track.shoulder;
-        for (const s of [-1, 1]) put(kit, 'solid', boxG(0.3, 0.35, n * track.ds + 0.4, s * (half + 0.1), -1.2, 0), COL.plankOld, CELLS.log(), m);
+        for (const s of [-1, 1]) put(kit, 'solid', boxG(0.3, 0.35, n * track.ds + 0.4, s * (half + 0.1), -1.2, (n % 2) * track.ds / 2), COL.plankOld, CELLS.log(), m);
       }
       break;
     }
@@ -471,7 +498,20 @@ export function buildSpan(kit: Kit, track: Track, sp: SpanDef, lod: Lod) {
 
 /** The dressed spans as district parts (one per span, kept at LOD 1 in the distance). */
 export function spans(): Part[] {
-  return spanDefs().map((sp) => ({
+  const brink = spanDefs().find((d) => d.dress === 'rope-plank' && d.from >= 2000);
+  const anchors: Part[] = brink ? [{
+    id: 'brink-anchors',
+    district: 'plateau',
+    cls: 'large',
+    routes: [brink.route],
+    keepLod1: true,
+    build(lod: Lod, kit: Kit, track: Track) {
+      if (track.def.id !== brink.route) return;
+      const deckY = track.y[sampleAt(track, (brink.from + brink.to) / 2)];
+      BRINK_ANCHORS.forEach((a, k) => spanTree(kit, a.x, a.y, a.z, a.r, a.height, deckY, (lod === 2 ? 1 : lod) as Lod, false, 40 + k, awayFrom(track, track.nearestGlobal(a.x, a.z), a.x, a.z)));
+    },
+  }] : [];
+  return [...anchors, ...spanDefs().map((sp): Part => ({
     id: `span-${sp.route}-${sp.from}`,
     district: spanDistrict(sp),
     cls: 'large',
@@ -481,5 +521,5 @@ export function spans(): Part[] {
       if (track.def.id !== sp.route) return;
       buildSpan(kit, track, sp, lod);
     },
-  }));
+  }))];
 }

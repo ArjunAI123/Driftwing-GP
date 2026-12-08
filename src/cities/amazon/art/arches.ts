@@ -17,7 +17,9 @@ import { HOLLOW, ROOT_FINS } from '../places';
 
 /** The Hollow's frame (CITY.md 8.4). */
 export const HOLLOW_GEO = {
-  x0: HOLLOW.x0, x1: HOLLOW.x1, cx: HOLLOW.x, axisY: HOLLOW.y, cz: HOLLOW.z, rIn: HOLLOW.inner, rOut: HOLLOW.outer,
+  // the axis stands 0.4 m over places.ts's 8: the circuit banks its road up to 5.56 m on its right edge
+  // at 616-620, which leaves 15.74 m under r 15 round y 8 (CITY.md 8.4 asks 16)
+  x0: HOLLOW.x0, x1: HOLLOW.x1, cx: HOLLOW.x, axisY: HOLLOW.y + 0.4, cz: HOLLOW.z, rIn: HOLLOW.inner, rOut: HOLLOW.outer,
   /** the shells' arc: from just under the horizontal on each side, over the top (rad) */
   a0: -0.42,
   a1: Math.PI + 0.42,
@@ -87,7 +89,8 @@ function shellG(r: number, inside: boolean, segA: number, segL: number, holes: S
   const pos: number[] = [], idx: number[] = [];
   for (let i = 0; i <= segL; i++) for (let j = 0; j <= segA; j++) {
     const a = H.a0 + (H.a1 - H.a0) * (j / segA), x = H.x0 + (L * i) / segL;
-    const bump = inside ? 1 : 1 + 0.035 * Math.sin(j * 1.7 + i * 2.3) + 0.02 * Math.sin(j * 5.1);
+    // the inner shell's vertices sit out by 1/cos(half a segment), so its flat panels never dip inside r
+    const bump = inside ? 1 / Math.cos((H.a1 - H.a0) / segA / 2) : 1 + 0.035 * Math.sin(j * 1.7 + i * 2.3) + 0.02 * Math.sin(j * 5.1);
     pos.push(x, H.axisY + Math.sin(a) * r * bump, H.cz + Math.cos(a) * r * bump);
   }
   for (let i = 0; i < segL; i++) for (let j = 0; j < segA; j++) {

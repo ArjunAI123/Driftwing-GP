@@ -19,7 +19,14 @@ Each engine change the city makes: the file, what was added, and why. A package 
 
 ## P4
 
-(nothing yet)
+**E3b, pillar gaps.**
+- `src/world/track.ts`: a new optional `RouteDef.pillarGaps?: [number, number][]` (road metres; default
+  none).
+- `src/world/roadMesh.ts`: the bridge pillar loop skips a sample whose `i · ds` lies inside a gap (3 lines).
+- Why: the sprint's rope span (1,385-1,450) and Brink Bridge (2,076-2,112) hang free instead of standing
+  on concrete pillars (CITY.md 8.3). The sprint sets it through `ROUTE_EXTRAS.canopy`.
+- No change for other cities: no other route sets the field. Japan's pillar count, measured before and
+  after: japan-gates 2, japan-lake 4 (pinned in the P4 test block).
 
 
 ## P5
