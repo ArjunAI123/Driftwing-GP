@@ -59,6 +59,8 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, name: string, shadows:
 }
 
 export function buildExtras(track: Track, ctx: ExtrasContext): CityExtra[] {
+  // measuring New York's own share: a build with VITE_NY_OFF=1 draws none of its extras
+  if ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_NY_OFF === '1') return [];
   const mats = makeMaterials();
   const r = radii(ctx.preset);
   const c: NyCtx = {
