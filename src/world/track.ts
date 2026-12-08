@@ -4,6 +4,7 @@
 import type { Land } from '../cities/types';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { rampAt, type CrowdSite, type RampHit, type RampSite, type RingSite } from './placements';
+import { humpParts, humpProfile, type HumpDef } from './humps';
 
 export type BarrierKind = 'guardrail' | 'stone' | 'concrete' | 'wood' | 'none';
 /** A city's tag for the look of a route ('shrine', 'lake', 'cliff'...); the city's kit reads it. */
@@ -74,6 +75,12 @@ export interface RouteDef {
   closure?: { style: 'trestle' | 'gate'; extras: ('blocks' | 'logs' | 'heap')[] };
   /** stretches where the terrain carve is shaped by the route (absent: the carve is unchanged) */
   carveZones?: CarveZoneDef[];
+  /** humped bridges laid on the road after its heights are smoothed and grade-limited (src/world/
+   *  humps.ts; default none: the heights are unchanged) */
+  humps?: HumpDef[];
+  /** stretches (m along the road) whose bridge the city dresses itself (an arch, an arcade): the
+   *  road mesh draws no pillars inside them (default none) */
+  dressedSpans?: { from: number; to: number; dress: string }[];
 }
 
 /**
@@ -227,8 +234,9 @@ export class Track {
   /** the route's drift zones, and the one each sample lies in (-1 for none) */
   zones: DriftZoneDef[] = [];
   zoneAt = new Int8Array(0);
-  /** carve zones per sample and side (index 2i left, 2i + 1 right): the flat half-width, and the
-   *  cut fade with its weight (0: the usual fade). Empty without RouteDef.carveZones. */
+  /** carve zones per sample and side (index 2i left, 2i + 1 right): how far the level ground
+   *  reaches past the usual edge, and the cut fade with its weight (0: the usual fade). Empty
+   *  without RouteDef.carveZones. */
   private carveEdge = new Float32Array(0);
   private carveFade = new Float32Array(0);
   private carveW = new Float32Array(0);
@@ -335,7 +343,7 @@ export class Track {
           if (z.floor !== undefined) e = Math.max(e, lerp(edge, Math.max(edge, z.floor), zw));
           if (z.cutFade !== undefined && zw > w) { w = zw; fade = z.cutFade; }
         }
-        this.carveEdge[2 * i + k] = e; this.carveW[2 * i + k] = w; this.carveFade[2 * i + k] = fade;
+        this.carveEdge[2 * i + k] = e - edge; this.carveW[2 * i + k] = w; this.carveFade[2 * i + k] = fade;
       }
     }
   }
@@ -421,6 +429,15 @@ export class Track {
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 1; i < n; i++) this.y[i] = clamp(this.y[i], this.y[i - 1] - maxStep, this.y[i - 1] + maxStep);
       for (let i = n - 2; i >= 0; i--) this.y[i] = clamp(this.y[i], this.y[i + 1] - maxStep, this.y[i + 1] + maxStep);
+    }
+    for (const h of this.def.humps ?? []) {
+      const i0 = this.nearestGlobal(h.at[0], h.at[1]);
+      const w = Math.ceil(humpParts(h).half / this.ds);
+      for (let k = -w; k <= w; k++) {
+        const i = i0 + k;
+        if (!this.closed && (i < 0 || i >= n)) continue;
+        this.y[this.idx(i)] += humpProfile(Math.abs(k * this.ds), h);
+      }
     }
     this.bridge = new Uint8Array(n);
     const bank = this.def.bridgeAbove ?? 7;
@@ -905,7 +922,7 @@ export class Track {
     const roadY = this.roadY(p.a, p.b, p.f, clamp(p.lat, -road, road)) - 0.25;
     // a carve zone widens the level ground and steepens the cut beside it
     const c = this.carveEdge.length > 2 * p.a + 1 ? 2 * p.a + (p.lat > 0 ? 1 : 0) : -1;
-    const edge = c >= 0 ? this.carveEdge[c] : road;
+    const edge = c >= 0 ? road + this.carveEdge[c] : road;
     const isBridge = this.bridge[p.a] || this.bridge[p.b];
     if (dist <= edge) {
       if (isBridge && nat < roadY - 1.5) return nat; // leave the valley under bridges
