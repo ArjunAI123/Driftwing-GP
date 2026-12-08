@@ -113,7 +113,7 @@ export const bascule: ArtModule = (c) => {
   for (const k of [hutK, hutF.kit]) {
     const hide = k === hutF.kit ? hutF.hide : undefined;
     tbox(k, 'hut', H.w - 2, 6.5, H.d - 2, H.x, hg - 0.3, H.z, 0, { colour: P3C.brick, rough: 0.85, windows: k === hutK ? 2 : 0, hide });
-    tbox(k, 'hut', H.w - 1, 3.0, H.d - 1, H.x, hg + 6.2, H.z, 0, { colour: '#f0c27a', rough: 0.2, glow: 1.2, hide });
+    tbox(k, 'hut', H.w - 1, 3.0, H.d - 1, H.x, hg + 6.2, H.z, 0, { colour: '#b88a4e', rough: 0.2, glow: 0.45, hide });
     tbox(k, 'hut', H.w - 0.4, 0.5, H.d - 0.4, H.x, hg + 9.2, H.z, 0, { colour: P3C.granitePale, rough: 0.7, hide });
     const roof = new THREE.ConeGeometry(H.w / Math.SQRT2, H.h - 9.7, 4);
     roof.rotateY(Math.PI / 4);
