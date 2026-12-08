@@ -20,3 +20,6 @@
 | the Leap | 224 | 525 k |
 The base alone tops 115 draws at the grid and the Leap (cars bunched): New York's share there must stay near its CITY.md line; totals are held to Japan's for the same view (lead, 8 Dec).
 M1 runs: Rainlight Run reached racing in 9.5 s, autopilot finished in 110.4 s; Lumen Nights finished 3 laps in 285.6 s; no page errors.
+
+## Load time (lead's request, 8 Dec)
+`scripts/load-cost.ts`, Medium terrain: before rainlight 2.58 µs/tri (1.66× Japan), lumen 2.70 (1.73×); after rainlight 1.84 (1.25×), lumen 1.77 (1.20×). Exact speed-ups only (heights unchanged): shore-distance segments skipped by bounding box, and the last point's height remembered (terrain, ground paint and zone ask for the same point in turn).

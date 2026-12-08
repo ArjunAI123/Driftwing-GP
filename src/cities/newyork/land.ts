@@ -31,11 +31,15 @@ export const BROOKLYN_SHORE: [number, number][] = [
   [900, 1000], [1300, 1060], [1800, 1180], [2400, 1260], [3200, 1240], [4200, 1150], [5600, 1100],
 ];
 
-/** Signed distance from a shore polyline (positive on the land side). */
+/** Signed distance from a shore polyline (positive on the land side). Segments whose bounding box
+ *  is farther than the best distance so far are skipped (exact). */
 function shoreDistance(pl: [number, number][], landOnRight: boolean, x: number, z: number): number {
   let best = Infinity, sign = 1;
   for (let i = 1; i < pl.length; i++) {
-    const [ax, az] = pl[i - 1], [bx, bz] = pl[i];
+    const ax = pl[i - 1][0], az = pl[i - 1][1], bx = pl[i][0], bz = pl[i][1];
+    const ox = x < Math.min(ax, bx) ? Math.min(ax, bx) - x : x > Math.max(ax, bx) ? x - Math.max(ax, bx) : 0;
+    const oz = z < Math.min(az, bz) ? Math.min(az, bz) - z : z > Math.max(az, bz) ? z - Math.max(az, bz) : 0;
+    if (ox * ox + oz * oz >= best * best) continue;
     const dx = bx - ax, dz = bz - az;
     const l2 = dx * dx + dz * dz;
     const t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1);
@@ -74,7 +78,16 @@ export function farShore(x: number, z: number) {
 export const START_WHARF = { x0: 560, x1: 840, z0: -520, z1: -440, y: 5.3 };
 
 /** Natural height before any road is carved (m). */
+let lastX = NaN, lastZ = NaN, lastH = 0;
 export function nyNaturalHeight(x: number, z: number): number {
+  // the terrain, the ground paint and the zone ask for the same point in turn: remember the last
+  if (x === lastX && z === lastZ) return lastH;
+  lastH = naturalHeight(x, z);
+  lastX = x; lastZ = z;
+  return lastH;
+}
+
+function naturalHeight(x: number, z: number): number {
   const dm = manhattanLand(x, z);
   const db = brooklynLand(x, z);
   const d = Math.max(dm, db);
