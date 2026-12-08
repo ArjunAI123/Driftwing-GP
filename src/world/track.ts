@@ -29,8 +29,8 @@ export interface GateRivals {
   stream?: boolean;
   /** with `stream`: least spacing between lined-up rivals (m, default 15) */
   queue?: number;
-  /** rivals not committed to the gate leave the kicker's lane this far before the lip (m,
-   *  default 70) */
+  /** rivals not committed to the gate leave the kicker's lane this far before the kicker's foot
+   *  (kickFrom, GLIDE.kickLen before the lip; m, default 70, as gateWeight measures today) */
   clearLane?: number;
 }
 
@@ -45,8 +45,8 @@ export interface WingGateDef {
   /** how far the glide turns onto the landing road's heading over its last quarter (0..1,
    *  default 0). Read from Stage 1 (W11). */
   flare?: number;
-  /** how far before the lip the gate starts judging a car's line for "Bad angle" (m, default 70).
-   *  Read from Stage 1 (W12). */
+  /** how far before the lip the gate starts judging a car's line and speed ("Bad angle",
+   *  "Too slow"; m, default 70). Read from Stage 1 (W12), which replaces that window. */
   judge?: number;
   /** how rivals take this gate (default: today's rules). Read from Stage 1 (W7, W8). */
   rivals?: GateRivals;

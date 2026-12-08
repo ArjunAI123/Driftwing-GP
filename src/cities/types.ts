@@ -69,8 +69,8 @@ export interface CitySky {
   keys: KeyTint[];
   /** scales the fog density (humid cities > 1) */
   fogScale?: number;
-  /** road lamps' default colour (sRGB hex; default today's amber, about '#ff9e4c',
-   *  roadMesh.ts:137). Read from Stage 2 (W23). */
+  /** road lamps' default colour (sRGB hex; default today's amber, about '#ffce95', the road
+   *  shader's linear lamp-pool colour vec3(1.0, 0.62, 0.3)). Read from Stage 2 (W23). */
   lamp?: string;
 }
 
@@ -191,10 +191,10 @@ export interface CityAudio {
 /** How the title screen frames the car when this city has the Drive event (CityDef.title).
  *  Read from Stage 2 (W25). */
 export interface TitleShot {
-  /** the camera's side: +1 the road's right, -1 its left (default: the car's open side,
-   *  main.ts:1370-1373) */
+  /** the camera's side: +1 the road's right, -1 its left (default: the car's open side, as
+   *  main.ts's heroSide picks it) */
   side?: 1 | -1;
-  /** how far above the car's root the camera aims (m, default 0.7: HERO_LOOK_UP, camera.ts:201) */
+  /** how far above the car's root the camera aims (m, default 0.7: camera.ts's HERO_LOOK_UP) */
   lookUp?: number;
   /** use this shot only when the Drive event is on this route (default: on every route of
    *  the city) */

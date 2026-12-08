@@ -120,8 +120,9 @@ describe('the gameplay contract: placements', () => {
   });
 });
 
-// Stage 0's contract fields, which nothing reads yet: a route with every one of them set builds
-// exactly the same road. A work item that starts reading one changes it here (W11 sets landLat 0).
+// Stage 0's route-level contract fields, which nothing reads yet: a route with every one of them
+// set builds exactly the same road (CitySky.lamp and CityDef.title aren't on a route). A work
+// item that starts reading one changes it here (W11 sets landLat 0).
 describe('the gameplay contract: optional fields', () => {
   it.each(ids)('%s: new optional fields change nothing', (id) => {
     const base = ROUTES[id]();
