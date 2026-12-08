@@ -122,12 +122,13 @@ export function ponteLungo(): RouteDef {
       { from: 204, to: 1058, dress: 'venice-causeway-arcade' }, { from: 2408, to: 2428, dress: 'venice-stone-arch' },
       { from: 2548, to: 2568, dress: 'venice-stone-arch' }, { from: 2816, to: 2834, dress: 'venice-stone-arch' },
       { from: 3142, to: 3210, dress: 'venice-timber-bridge' },
+      // the run-off's crossing of the Rio di Palazzo
+      { from: 3698, to: 3724, dress: 'venice-stone-arch' },
     ],
     closure: { style: 'trestle', extras: ['blocks'] },
-    // past the line: 118 m on along the Molo, a 25 m radius left between the columns, up the Piazzetta
-    runoff: { stopAt: 200, barrier: 'stone', legs: [
-      { len: 88, curv: 0, grade: 0 }, { len: 6, curv: -40 }, { len: 33, curv: -40 }, { len: 6, curv: 0 }, { len: 60, curv: 0 },
-    ] },
+    // past the line: straight on along the Molo and over the Rio di Palazzo onto the Riva, long enough
+    // for a finisher crossing at full speed (77 m/s) to stop without a bend (DECISIONS.md)
+    runoff: { stopAt: 320, barrier: 'stone', legs: [{ len: 420, curv: 0, grade: 0 }] },
   };
 }
 

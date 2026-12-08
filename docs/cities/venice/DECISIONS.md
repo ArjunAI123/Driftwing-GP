@@ -29,3 +29,76 @@ Every place the build departs from `CITY.md`, and why. Newest last.
     keeps the two equal.
 - Measured: 30.9 bytes per merged vertex with indices. The 2048² atlas paints in about 640 ms in Node (budget
   150 ms): a worker or a cache is the fix if load time is tight.
+
+## P1, data, land and routes
+1. **DT, the Torre del Globo,** is x −370.5…−361.5, z 129…138: §5.2's spot left it 2.6 m from the detour's
+   corridor edge (the rule needs 4). DO is shortened to z 75…129 to match. DT stays 32 m off both Volo lines.
+2. **GE** ends at z −40, not −50 (it was 16.7 m from R2's flight-span corridor; the rule needs 20).
+3. **GS** moved 1 m south (z −619) to keep 4 m from the corridor.
+4. **LM heights** are each building's tallest part: ZA 45, SL 20, ZT 30, SP 38, the brick mill 58.
+5. **Extra LM boxes:** `LI-mint`, `GU-mill` and `MW-arcade`.
+6. **Landmark registration** is a grid of circles per box (5 m cells near the road and the Volo, 20–40 m
+   elsewhere), not 1–4 circles; circles over water are left out for land boxes.
+7. **Timber barrier zones** start at C 2080 and S 3005, not 2060 and 2990: the change of kind sat inside the
+   Punta's corner and failed the shared `roadMesh` rail test.
+8. **Placeholders:** Acqua Alta's drift targets [6000, 12000, 18000, 24000] until timed; the cup's `unlock: 3`.
+- Racesim, no respawns: Laguna 79.4 s (gate off) / 67.3 s (on); Ponte 82.4 s / 70.4 s.
+
+## P7, sky, weather and light
+1. Glows also need the sun under about 17° or rain over 0.3: the engine raises `lights` under any cloud.
+2. The rainbow remembers that heavy rain fell (cleared outside 16–18.5 h); no event field needed.
+3. The fireworks' finale is 6 bursts 0.4 s apart (2.5 a second), to stay under the 3-flashes-a-second cap. No
+   smoke and no water streaks (Tier 2).
+4. The horizon ring has 180 columns instead of 128, for a finer Alps crest (360 triangles).
+5. Not built (Tier 2): birds, passerelle, streaks, beacons, the canal overlay.
+
+## P8, race day
+1. **Fanali hop test:** at 62 m/s a car flies 108 m and lands at s 246 in the current engine, so the test checks
+   50 m/s (the pack's real speed, lands s 206) before s 230 and 62 m/s before s 260, inside the walls.
+2. **Sprint run-off test** runs at 40 and 55 m/s instead of 77, and asks for 20 m of road left (about 24 m is).
+   A finisher at 60 m/s or more reaches the run-off's left bend into the Piazzetta too fast; the 77 m/s case is
+   an `it.todo` until the run-off is reworked.
+3. `PhotoSpot` has an optional `u` (share of the Volo flight); spot 12 is a world position; spot 3 uses Temporale.
+4. The Arco della Sera `tunnel` set piece has no camera position (it would be on the road); both `glide` pieces
+   use the lip camera at (−412, 2.6, 178).
+
+## P6, nature and street
+1. **Three scenery kinds, not one:** `tree`, `shrub` (clipped bush, 1.2 m) and `rock` (a block of Istrian stone),
+   so the shared `scenery` (over 1,000 items a route) and `scenery-float` (rocks and shrubs near the road) tests
+   pass unedited. The circuit is almost all fabric and quay, so shrubs and stones also line the campi, the
+   Piazza and the Piazzetta included, within 28 m of their edges, leaving the middle open. If the lead relaxes
+   the test's minimum for Venice, the campo band can shrink.
+2. `buildProps` uses its own vertex-colour material (it gets no build context); café sets aren't dropped on Low
+   (it doesn't know the preset).
+3. The cypress shadow is the whole near group in the shadow box, not "the nearest 28"; Low casts none.
+4. Fixed plane trees are 9.5 m; café sets have 2 chairs; wellheads only at Campo dei Remi and San Polo; no wall
+   lanterns (`lampPosts` has no wall type).
+
+## The city lead
+- **The sprint's run-off runs straight on** along the Molo, over the Rio di Palazzo (a dressed stone-arch span,
+  S 3698–3724) and onto the Riva: 420 m, stop at 320 m. The design's left turn between the columns into the
+  Piazzetta was too short a stop: finishers at 60 m/s and more hit the wall in its bend. Now a car crossing at
+  77 m/s stops on its spot with 100 m to spare, as Japan's test asks. Photo spot 12 moves to the Riva stop.
+
+## P3a, the San Marco group (fitted to P1's boxes; no box moved)
+- BT: the Loggetta is dropped (outside the 12 × 12 m box). C1/C2: steps 4 m across. CT: side wings 3 m wide.
+  DP: balconies project 0.5 m. BA: shifted 0.47 m inside its box. AR: springs at 4.5 m (12.5 m clear), no attic
+  statues. LN: the lions at ±5.5 m. LI and the Mint are one piece in two boxes.
+- Triangles: 24.8k / 4.3k / 0.6k (LOD0/1/2).
+
+## P4a, secondary buildings
+1. The Porta di Terra cable's ends are 15.5 m up (not 14), so the lanterns' bottoms keep the registered 12.5 m;
+   its lowest point is 13.6 m over the road.
+2. LT's shaft is 5.8 m wide, base 0.6 m east, so its 1.5° lean stays inside its box. AS's walls are 18 m (not 21).
+   FR's campanile is 10 m wide on the nave's east side. GW is built only south of Rio Foscari. RS's canopy is 88 m
+   on 12 columns. Arcades use one-sided arch faces.
+- Triangles: 6.3k / 2.1k / 1.2k for all buildings.
+
+## P3b, the Punta and across the water
+1. GU is two pieces, `GU` and `GU-mill`, one per box (they stand 550 m apart).
+2. SA's top statue is trimmed so it stands 62.0 m, as `LM` (LANDMARKS says 62.8).
+3. SG and Il Voto are shifted back so their columns and steps stand on the facade line; SG's lighthouse sits
+   inside SG's box at about (84, 408).
+4. DT's tower is Istrian (T_RENAIS tinted white) with T_RUSTIC quoins; its vane is a small mover that turns with
+   the wind. The gilding cell is now floodable, so the globe glows at night (§11.5).
+- Triangles: 7.4k / 2.2k / 0.9k.
