@@ -169,7 +169,7 @@ export function twinGlobe(k: Kit, x: number, y: number, z: number, yaw: number, 
   tbox(k, 'lamp', 0.55, 1.0, 0.55, x, y, z, yaw, o);
   tbox(k, 'lamp', 0.22, 4.3, 0.22, x, y + 1.0, z, yaw, o);
   tbox(k, 'lamp', 0.12, 0.12, 1.9, x, y + 5.05, z, yaw, o);
-  const g = new THREE.OctahedronGeometry(0.3, 0);
+  const g = new THREE.SphereGeometry(0.3, 6, 4);
   for (const [gx, gy, gz] of globes) tgeo(k, 'lamp', g, new THREE.Matrix4().makeTranslation(gx, gy, gz), { colour: P3C.lamp, glow: 2.2, rough: 0.3, hide });
   g.dispose();
   return globes;
