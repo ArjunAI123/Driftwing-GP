@@ -78,7 +78,11 @@ describe('terrain index uploads', () => {
         ms.forEach((m, k) => {
           mirrors[k].draw();
           const n = Math.min(m.geometry.drawRange.count, m.geometry.index!.count);
-          expect(Array.from(mirrors[k].gpu.subarray(0, n))).toEqual(Array.from(m.geometry.index!.array.subarray(0, n)));
+          // a plain loop: Array.from + toEqual over every index took about 90 s of CPU
+          const gpu = mirrors[k].gpu, cpu = m.geometry.index!.array;
+          let bad = -1;
+          for (let q = 0; q < n; q++) if (gpu[q] !== cpu[q]) { bad = q; break; }
+          expect(bad, `mesh ${k}, frame ${frames}: first index the GPU has wrong`).toBe(-1);
         });
       }
     }
