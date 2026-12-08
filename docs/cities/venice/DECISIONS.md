@@ -102,3 +102,16 @@ Every place the build departs from `CITY.md`, and why. Newest last.
 4. DT's tower is Istrian (T_RENAIS tinted white) with T_RUSTIC quoins; its vane is a small mover that turns with
    the wind. The gilding cell is now floodable, so the globe glows at night (§11.5).
 - Triangles: 7.4k / 2.2k / 0.9k.
+- **The Piazza stays bare** (the lead's call, 8 December): the shared scenery test now takes a city's
+  `minItems`. The paved squares and quays grow nothing; only Campo dei Remi and Campo San Polo have planters and
+  stone blocks at their edges. `SCENERY.minItems` is 400 (the circuit places about 490 at full density).
+- **The Giardini del Molo registers only its pavilion** as a building footprint; the rest of its box is garden,
+  so shrubs grow there (none under the pergola).
+- EC1 and EC2 are taken into the base (f165044); ENGINE-CHANGES.md keeps the record.
+
+## P4b, the fabric, the campanili and the skyline
+- The layout is per route (lots within 720 m of that route's road); lots go only on the city's `fabric` biome
+  (the city, the Giudecca, San Giorgio); the far fill is thinned beyond 120 m of the road to about 2,250 lots a
+  route. `FabricLot` has an optional `front` field. Layout 60–260 ms, art build 270–340 ms under load.
+- Triangles: fabric LOD0 107k/116k, LOD1 32k/35k (circuit/sprint, whole route); campanili 2k/0.7k/0.2k;
+  skyline 26.7k.

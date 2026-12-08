@@ -3,6 +3,8 @@
 Venice changes the shared engine in two places, each a new optional field whose absence changes nothing for
 other cities. It also asks the lead for two ambience beds.
 
+
+**Status (8 December): EC1 and EC2 are taken into the base** (commit f165044 on the lead's branch, byte-identical); the lead also added `SceneryKit.minItems`, which Venice sets. The two beds are noted by the lead.
 ## EC1: humped bridges
 
 - **Files:** new `src/world/humps.ts` (`HumpDef`, `humpParts`, `humpProfile`, copied from the design's

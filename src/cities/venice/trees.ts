@@ -33,7 +33,7 @@ export const inGrove = (x: number, z: number) => Math.sin(x * 0.011 + 1.3) * Mat
 /** Footprint radius of a shrub and of a stone block at scale 1. */
 export const SHRUB_RADIUS = 0.9, ROCK_RADIUS = 0.6;
 /** The open squares' edge band where shrubs and stone blocks stand (m from the zone's edge). */
-export const CAMPO_EDGE = 28;
+export const CAMPO_EDGE = 6;
 
 /** Keep the scatter well clear of every Volo line (CLEAR's 12.6 m plus the largest crown). */
 const VOLO_KEEP = 12.6 + TREE_RADIUS * 1.45 + 0.5;
@@ -51,7 +51,7 @@ export function pickTree(biome: string, x: number, z: number, _h: number, _slope
   switch (biome) {
     case 'garden':
       // the Giardini del Molo's rows are exact props: only shrubs between them
-      if (inLm(LM.GR, x, z, 2)) return by(r, 0, 0.9, 0.95);
+      if (inLm(LM.GR, x, z, 2)) return z > LM.GR.z + 12 ? null : by(r, 0, 0.9, 0.95); // not under the pergola
       return by(r, 0.6, 0.97, 1);
     case 'park': return by(r, 0.18, 0.4, 0.42);
     case 'mainland': return by(r, inGrove(x, z) ? 0.3 : 0.03, 0.2, 0.23);
@@ -62,9 +62,11 @@ export function pickTree(biome: string, x: number, z: number, _h: number, _slope
       const edge = edgeDist(o, x, z);
       // Campo San Polo's trees at its edges; Campo dei Remi's planes are exact props
       if (o === SAN_POLO && edge < 5 && r < 0.5) return 'tree';
-      // clipped bushes in planters and stone blocks along the squares' edges, never in the middle
+      // the paved squares and quays stay bare (the Piazza, the Piazzetta, the Riva, the Zattere, the
+      // Punta); only the two neighbourhood campi have a few planters and stone blocks at their edges
+      if (o !== SAN_POLO && o !== REMI) return null;
       if (edge >= CAMPO_EDGE) return null;
-      return by(r, 0, o === REMI ? 0.6 : 0.85, o === REMI ? 0.7 : 1);
+      return by(r, 0, o === REMI ? 0.3 : 0.4, o === REMI ? 0.35 : 0.45);
     }
     default: return null;
   }
@@ -85,6 +87,8 @@ export function treeScale(v: number): number {
 }
 
 export const SCENERY: SceneryKit = {
+  // a city of stone squares and canals: the circuit places about 490 at full density, the sprint 2,200
+  minItems: 400,
   kinds: ['tree', 'shrub', 'rock'],
   radius: { tree: TREE_RADIUS, shrub: SHRUB_RADIUS, rock: ROCK_RADIUS },
   shadowless: ['shrub', 'rock'],

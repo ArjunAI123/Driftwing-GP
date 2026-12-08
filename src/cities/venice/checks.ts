@@ -117,10 +117,15 @@ function cableArch(track: Track): FixedProp {
 /** Check-only props for every LM box (circles of kind lm-<tag>, those of a land box over water
  *  left out; the Arco della Sera as an arch)
  *  and the Porta di Terra's cable (an arch). */
+/** The Giardini del Molo's pavilion (art/cityscape/recipes.ts giardini(): 14 × 10 m, 8.6 m). */
+const GR_PAVILION: LmBox = { x: LM.GR.x, z: LM.GR.z - 6, w: 15, d: 11, h: 8.6 };
+
 export function landmarkChecks(track: Track): FixedProp[] {
   const out: FixedProp[] = [];
-  for (const [tag, b] of Object.entries(LM)) {
+  for (const [tag, box] of Object.entries(LM)) {
     if (tag === 'AR') continue;
+    // the Giardini del Molo is a garden: only its pavilion is a building (the scatter grows round it)
+    const b = tag === 'GR' ? GR_PAVILION : box;
     const cell = cellFor(track, b);
     for (const c of lmCircles(b, cell, (x, z, r) => nearHazard(track, x, z, r))) {
       // a land box that overhangs a rio (GW straddles Rio Foscari): its circles on the water are
