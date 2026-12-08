@@ -1,7 +1,7 @@
 // Madrid's props (P4): the street lamps, bollards, benches, bins and planters, kiosks, metro mouths
 // and bus shelters, the GP pennants, the tribunas and the twelve crowd groups. Everything is
 // instanced: one InstancedMesh per shape family (Madrid's instanced materials collapse the
-// variants an instance doesn't use), so the whole furniture is ten draws. The lanterns are one
+// variants an instance doesn't use), so the whole furniture is eight draws (and two shadow casters). The lanterns are one
 // instanced glow mesh (one box per lantern, lit with the night); the crowd figures are cards in one
 // M_CROWD draw with the material's cheering bounce. No lettering anywhere: the metro disc carries
 // a plain train-front shape, the posters and pennants colour blocks and the game's wing.
@@ -83,14 +83,11 @@ function glass(k: MadridKit) {
   k.box(1, 1, 1, { mat: 'glow', cls: GLOW.NIGHT, cell: CELL_C.WHITE }, [0, -0.5, 0]);
 }
 
-function bench(k: MadridKit) {
-  k.box(1.8, 0.07, 0.46, { cls: MAT.TIMBER, cell: CELL_A.TIMBER_DECK, tint: '#b08560', tile: [2, 2] }, [0, 0.4, 0]);
-  k.box(1.8, 0.4, 0.05, { cls: MAT.TIMBER, cell: CELL_A.TIMBER_DECK, tint: '#b08560', tile: [2, 2] }, [0, 0.5, -0.22]);
-  k.box(1.5, 0.4, 0.06, iron('#2b2f2c'), [0, 0, 0]);
-}
-
-/** A bin (variant 0) and a planter with its clipped shrub (variant 1). */
-function binPlanter(k: MadridKit) {
+/** A bin (variant 0), a planter with its clipped shrub (variant 1) and a bench (variant 2). */
+function furniture(k: MadridKit) {
+  k.box(1.8, 0.07, 0.46, { cls: MAT.TIMBER, cell: CELL_A.TIMBER_DECK, tint: '#b08560', tile: [2, 2], variant: 2 }, [0, 0.4, 0]);
+  k.box(1.8, 0.4, 0.05, { cls: MAT.TIMBER, cell: CELL_A.TIMBER_DECK, tint: '#b08560', tile: [2, 2], variant: 2 }, [0, 0.5, -0.22]);
+  k.box(1.5, 0.4, 0.06, v(iron('#2b2f2c'), 2), [0, 0, 0]);
   k.cylinder(0.24, 0.21, 0.95, 6, v(iron('#3b4a3f'), 0), [0, 0, 0], true);
   k.box(1.1, 0.62, 1.1, v({ cls: MAT.STONE, cell: CELL_A.LIMESTONE, tint: '#d6cdbb' }, 1), [0, 0, 0]);
   k.add('city', pyramid(0.6, 0.75), MAT.STUCCO, FLAT, at(0, 0.6, 0), { tint: '#4f6b34', variant: 1 });
@@ -123,27 +120,27 @@ function kiosks(k: MadridKit) {
   });
 }
 
-/** Variant 0: a metro mouth (an iron balustrade round the stair, a canopy on four posts, a teal
- *  disc with a plain train-front shape). Variant 1: a bus shelter with colour-block posters. */
+/** Variant 2: a metro mouth (an iron balustrade round the stair, a canopy on four posts, a teal
+ *  disc with a plain train-front shape). Variant 3: a bus shelter with colour-block posters. */
 function metroShelter(k: MadridKit) {
-  const rail: Paint = { cls: MAT.IRON, cell: CELL_A.RAILING, tint: '#3a4440', tile: [1.2, 1], variant: 0 };
-  k.box(4.8, 0.06, 2.4, v(flat('#2a2724', MAT.PAVING), 0), [0, 0.0, 0]);
+  const rail: Paint = { cls: MAT.IRON, cell: CELL_A.RAILING, tint: '#3a4440', tile: [1.2, 1], variant: 2 };
+  k.box(4.8, 0.06, 2.4, v(flat('#2a2724', MAT.PAVING), 2), [0, 0.0, 0]);
   for (const z of [-1.25, 1.25]) k.box(5, 1.0, 0.06, rail, [0, 0, z]);
   k.box(0.06, 1.0, 2.5, rail, [-2.5, 0, 0]);
-  for (const [x, z] of [[-2.4, -1.2], [-2.4, 1.2], [2.4, -1.2], [2.4, 1.2]]) k.cylinder(0.05, 0.07, 2.9, 4, v(iron(BACULO), 0), [x, 0, z], true);
-  k.box(5.4, 0.14, 2.9, v({ cls: MAT.GLASS_OFFICE, cell: CELL_A.GLASS_ROOF, tint: '#b8c8c4' }, 0), [0, 2.9, 0]);
-  k.cylinder(0.05, 0.06, 2.6, 4, v(iron(BACULO), 0), [2.75, 0, 1.45], true);
-  for (const back of [false, true]) k.add('city', disc(0.36, 10, back), MAT.STUCCO, FLAT, at(2.75, 2.85, 1.45 + (back ? -0.03 : 0.03)), { tint: '#1f9d93', variant: 0 });
-  k.box(0.32, 0.26, 0.1, v(flat('#efe6cf'), 0), [2.75, 2.72, 1.45]);
-  k.box(0.22, 0.08, 0.12, v({ cls: MAT.GLASS_OFFICE, cell: CELL_A.DARK_GLASS }, 0), [2.75, 2.86, 1.45]);
+  for (const [x, z] of [[-2.4, -1.2], [-2.4, 1.2], [2.4, -1.2], [2.4, 1.2]]) k.cylinder(0.05, 0.07, 2.9, 4, v(iron(BACULO), 2), [x, 0, z], true);
+  k.box(5.4, 0.14, 2.9, v({ cls: MAT.GLASS_OFFICE, cell: CELL_A.GLASS_ROOF, tint: '#b8c8c4' }, 2), [0, 2.9, 0]);
+  k.cylinder(0.05, 0.06, 2.6, 4, v(iron(BACULO), 2), [2.75, 0, 1.45], true);
+  for (const back of [false, true]) k.add('city', disc(0.36, 10, back), MAT.STUCCO, FLAT, at(2.75, 2.85, 1.45 + (back ? -0.03 : 0.03)), { tint: '#1f9d93', variant: 2 });
+  k.box(0.32, 0.26, 0.1, v(flat('#efe6cf'), 2), [2.75, 2.72, 1.45]);
+  k.box(0.22, 0.08, 0.12, v({ cls: MAT.GLASS_OFFICE, cell: CELL_A.DARK_GLASS }, 2), [2.75, 2.86, 1.45]);
   // the shelter
-  k.box(4, 0.1, 1.7, v(flat('#d8dcd8', MAT.ZINC), 1), [0, 2.5, 0]);
-  k.box(4, 2.25, 0.05, v({ cls: MAT.GLASS_OFFICE, cell: CELL_A.DARK_GLASS, tint: '#a9b9bc' }, 1), [0, 0.25, -0.72]);
-  k.box(0.05, 2.25, 1.3, v({ cls: MAT.GLASS_OFFICE, cell: CELL_A.DARK_GLASS, tint: '#a9b9bc' }, 1), [-1.98, 0.25, -0.1]);
-  for (const x of [-1.95, 1.95]) k.box(0.08, 2.5, 0.08, v(iron('#3c4246'), 1), [x, 0, 0.75]);
-  k.box(1.2, 0.85, 0.05, v(flat('#e0a030'), 1), [1.2, 1.25, -0.67]);
-  k.box(1.2, 0.85, 0.05, v(flat('#1f9d93'), 1), [1.2, 0.4, -0.67]);
-  k.box(2.2, 0.07, 0.4, v(flat('#8b8f8c', MAT.ZINC), 1), [-0.6, 0.45, -0.45]);
+  k.box(4, 0.1, 1.7, v(flat('#d8dcd8', MAT.ZINC), 3), [0, 2.5, 0]);
+  k.box(4, 2.25, 0.05, v({ cls: MAT.GLASS_OFFICE, cell: CELL_A.DARK_GLASS, tint: '#a9b9bc' }, 3), [0, 0.25, -0.72]);
+  k.box(0.05, 2.25, 1.3, v({ cls: MAT.GLASS_OFFICE, cell: CELL_A.DARK_GLASS, tint: '#a9b9bc' }, 3), [-1.98, 0.25, -0.1]);
+  for (const x of [-1.95, 1.95]) k.box(0.08, 2.5, 0.08, v(iron('#3c4246'), 3), [x, 0, 0.75]);
+  k.box(1.2, 0.85, 0.05, v(flat('#e0a030'), 3), [1.2, 1.25, -0.67]);
+  k.box(1.2, 0.85, 0.05, v(flat('#1f9d93'), 3), [1.2, 0.4, -0.67]);
+  k.box(2.2, 0.07, 0.4, v(flat('#8b8f8c', MAT.ZINC), 3), [-0.6, 0.45, -0.45]);
 }
 
 /** A tribuna module: four timber tiers on a stepped scaffold, chevron banners on the back, a
@@ -182,13 +179,11 @@ interface Family {
 
 const FAMILIES: Family[] = [
   { name: 'baculo', mat: 'city', build: baculo, shadow: true },
-  { name: 'villa', mat: 'city', build: villa, shadow: true },
+  { name: 'villa', mat: 'city', build: villa },
   { name: 'posts', mat: 'city', build: smallPosts },
   { name: 'lanterns', mat: 'glow', build: glass },
-  { name: 'benches', mat: 'city', build: bench },
-  { name: 'bins', mat: 'city', build: binPlanter },
-  { name: 'kiosks', mat: 'city', build: kiosks, shadow: true },
-  { name: 'metro', mat: 'city', build: metroShelter, shadow: true },
+  { name: 'furniture', mat: 'city', build: furniture },
+  { name: 'kiosks', mat: 'city', build: (k) => { kiosks(k); metroShelter(k); } },
   { name: 'tribunas', mat: 'city', build: tribuna, shadow: true },
   { name: 'crowd', mat: 'crowd', build: crowd },
 ];
@@ -231,12 +226,12 @@ function instancesOf(it: PropItem, out: Inst[]) {
       out.push({ fam: 'posts', m: frame(it), kind: 2 });
       out.push({ fam: 'crowd', m: frame(it, 0.04), kind: 4, colour: FLAGS[h(1) % FLAGS.length] });
       break;
-    case 'bench': out.push({ fam: 'benches', m: frame(it), kind: 0 }); break;
-    case 'bin': out.push({ fam: 'bins', m: frame(it), kind: 0 }); break;
-    case 'planter': out.push({ fam: 'bins', m: frame(it), kind: 1 }); break;
+    case 'bench': out.push({ fam: 'furniture', m: frame(it), kind: 2 }); break;
+    case 'bin': out.push({ fam: 'furniture', m: frame(it), kind: 0 }); break;
+    case 'planter': out.push({ fam: 'furniture', m: frame(it), kind: 1 }); break;
     case 'kiosk': out.push({ fam: 'kiosks', m: frame(it), kind: it.variant < 0.5 ? 0 : 1 }); break;
-    case 'metro': out.push({ fam: 'metro', m: frame(it), kind: 0 }); break;
-    case 'shelter': out.push({ fam: 'metro', m: frame(it), kind: 1 }); break;
+    case 'metro': out.push({ fam: 'kiosks', m: frame(it), kind: 2 }); break;
+    case 'shelter': out.push({ fam: 'kiosks', m: frame(it), kind: 3 }); break;
     case 'tribuna': out.push({ fam: 'tribunas', m: frame(it), kind: 0 }); break;
     case 'crowd': case 'crowd-5': case 'crowd-row': case 'crowd-deck': {
       const lift = it.kind === 'crowd-row' || it.kind === 'crowd-deck' ? 0 : 0.1;

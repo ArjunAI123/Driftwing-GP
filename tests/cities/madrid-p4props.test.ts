@@ -86,11 +86,11 @@ describe('P4 props: furniture, lamps, crowds and tribunas', () => {
     }
   });
 
-  it('draws everything instanced in ten draws, skipping the check-only kinds', () => {
+  it('draws everything instanced in eight draws, skipping the check-only kinds', () => {
     const items = placeProps(tracks[0]);
     const build = buildProps(items, true);
     const meshes = build.group.children as THREE.InstancedMesh[];
-    expect(meshes.length).toBeLessThanOrEqual(10);
+    expect(meshes.length).toBeLessThanOrEqual(8);
     let tris = 0;
     for (const m of meshes) {
       expect(m).toBeInstanceOf(THREE.InstancedMesh);
