@@ -48,8 +48,8 @@ export interface WheelState {
   hint: number;
 }
 
-const SURFACE_GRIP: Record<GroundHit['surface'], number> = { asphalt: 1, ramp: 1, gravel: 0.74, grass: 0.62, water: 0.3 };
-const SURFACE_DRAG: Record<GroundHit['surface'], number> = { asphalt: 0, ramp: 0, gravel: 0.9, grass: 1.6, water: 6 };
+const SURFACE_GRIP: Record<GroundHit['surface'], number> = { asphalt: 1.08, ramp: 1.08, gravel: 0.84, grass: 0.74, water: 0.35 };
+const SURFACE_DRAG: Record<GroundHit['surface'], number> = { asphalt: 0, ramp: 0, gravel: 0.85, grass: 1.45, water: 6 };
 
 export function tyreCurve(alpha: number, peak: number, falloff: number) {
   const a = Math.abs(alpha);
@@ -414,16 +414,16 @@ export class Vehicle {
     let Nf = weight * (this.b / wb) - transfer;
     let Nr = weight * (this.a / wb) + transfer;
     Nf *= contactFrac; Nr *= contactFrac;
-    const wetGrip = lerp(1, 0.72, this.wetness);
+    const wetGrip = lerp(1, 0.78, this.wetness);
     const mu = this.grip * surfaceGrip * (this.surface === 'gravel' || this.surface === 'grass' ? 1 : wetGrip);
     // drive split
     let driveF = 0, driveR = drive;
     if (p.drive === 'AWD') { driveF = drive * 0.4; driveR = drive * 0.6; }
     else if (p.drive === 'FWD') { driveF = drive; driveR = 0; }
-    // traction control: cap drive to what the tyre can carry
+    // traction control: cap drive to what the tyre can carry (with extra headroom for F1 launch grip)
     if (this.assists.tcs && !this.drifting) {
-      driveR = clamp(driveR, -mu * Nr * 0.95, mu * Nr * 0.95);
-      driveF = clamp(driveF, -mu * Nf * 0.95, mu * Nf * 0.95);
+      driveR = clamp(driveR, -mu * Nr * 1.04, mu * Nr * 1.04);
+      driveF = clamp(driveF, -mu * Nf * 1.04, mu * Nf * 1.04);
     }
     // brakes with ABS: never more than each axle can carry, so the car still steers
     const brakeForce = brakeF * p.brake * m;
@@ -444,24 +444,24 @@ export class Vehicle {
     const steerSign = u >= -0.5 ? 1 : -1;
     const alphaF = Math.atan2(w + this.a * this.yawRate, vden) - this.steer * steerSign;
     const alphaR = Math.atan2(w - this.b * this.yawRate, vden);
-    // rear grip: handbrake, power oversteer, and smoothly blended sliding rubber while drifting
+    // rear grip: planted when gripping, smoothly loose once intentionally drifting
     let rearMu = mu;
-    if (input.handbrake) rearMu *= this.driftEnabled ? 0.34 : 0.45;
-    if (this.driftBlend > 0) rearMu *= lerp(1, 0.84, this.driftBlend);
+    if (input.handbrake) rearMu *= this.driftEnabled ? 0.3 : 0.45;
+    if (this.driftBlend > 0) rearMu *= lerp(1, 0.8, this.driftBlend);
     const powerOver = p.drive !== 'FWD' ? p.driftiness * this.diff * input.throttle * clamp(Math.abs(this.steerInput) + Math.abs(this.slip) * 2, 0, 1) : 0;
-    rearMu *= 1 - 0.18 * powerOver;
-    let FyF = -mu * Nf * tyreCurve(alphaF, 0.105, 0.07);
-    let FyR = -rearMu * Nr * tyreCurve(alphaR, 0.098, lerp(0.05, 0.2, this.driftBlend));
+    rearMu *= 1 - 0.14 * powerOver;
+    let FyF = -mu * Nf * tyreCurve(alphaF, 0.088, 0.05);
+    let FyR = -rearMu * Nr * tyreCurve(alphaR, 0.086, lerp(0.03, 0.22, this.driftBlend));
     let FxF = driveF + brakeFront;
     let FxR = driveR + brakeRear;
-    // friction circles
+    // friction circles (extra lateral-longitudinal grip headroom for planted F1 cornering)
     const circle = (fx: number, fy: number, lim: number) => {
       const mag = Math.hypot(fx, fy);
       return mag > lim && mag > 0 ? lim / mag : 1;
     };
-    const sF = circle(FxF, FyF, mu * Nf * 1.05);
+    const sF = circle(FxF, FyF, mu * Nf * 1.12);
     FxF *= sF; FyF *= sF;
-    const sR = circle(FxR, FyR, rearMu * Nr * 1.05);
+    const sR = circle(FxR, FyR, rearMu * Nr * 1.12);
     FxR *= sR; FyR *= sR;
     this.dbg.aF = alphaF; this.dbg.aR = alphaR; this.dbg.FyF = FyF; this.dbg.FyR = FyR; this.dbg.Nf = Nf; this.dbg.Nr = Nr; this.dbg.FxR = FxR; this.dbg.sR = sR;
     const cs = Math.cos(this.steer), sn = Math.sin(this.steer);
@@ -503,7 +503,7 @@ export class Vehicle {
       if (this.driftBlend > 0.01) {
         const dir = this.driftDir;
         const into = clamp(-input.steer * dir, -1, 1); // +1 = steering into the corner
-        const target = dir * clamp(0.32 + 0.24 * into + 0.06 * input.throttle - 0.14 * input.brake, 0.06, 0.62);
+        const target = dir * clamp(0.36 + 0.23 * into + 0.06 * input.throttle - 0.14 * input.brake, 0.06, 0.64);
         const k = (this.assists.stability ? 1 : 0.6) * this.driftBlend;
         torque += (-(target - this.slip) * 12.5 + slipRate * 2.5) * I * k;
         // soft ceiling above 0.66 rad keeps aggressive slides controllable instead of spinning out

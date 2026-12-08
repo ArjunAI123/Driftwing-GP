@@ -34,6 +34,10 @@ export interface FxCar {
   /** true while drifting hard (adds golden drift sparks) or firing nitro/boost (adds cyan embers) */
   drifting?: boolean;
   boosting?: boolean;
+  /** 0..1 road wetness for wet-weather F1 roostertail spray */
+  wetness?: number;
+  /** enable aerodynamic rear-diffuser road dust & wake turbulence behind moving cars */
+  wake?: boolean;
 }
 
 // ---------------------------------------------------------------- skid marks
@@ -303,6 +307,12 @@ varying float vAlpha; varying vec3 vCol;`)
         const drag = Math.exp(-p[o + 16] * dt);
         p[o + 3] *= drag; p[o + 5] *= drag;
         p[o + 4] = p[o + 4] * drag + p[o + 17] * dt;
+        // gentle turbulent curl for non-streak clouds (dust/smoke/wake)
+        if (!this.look.stretch) {
+          const curl = 0.42 * dt;
+          p[o + 3] += Math.cos(p[o + 11]) * curl;
+          p[o + 5] += Math.sin(p[o + 11]) * curl;
+        }
         p[o] += p[o + 3] * dt; p[o + 1] += p[o + 4] * dt; p[o + 2] += p[o + 5] * dt;
         p[o + 11] += p[o + 12] * dt;
       }
@@ -356,6 +366,7 @@ export class TyreFx {
   readonly group = new THREE.Group();
   readonly marks: SkidMarks;
   private smoke: Particles;
+  private wake: Particles;
   private sparks: Particles;
   private acc = new Map<number, number>();
   private markS: number[] = [];
@@ -365,14 +376,16 @@ export class TyreFx {
   constructor(density: number, sprites: { puff: THREE.Texture; soft: THREE.Texture } = getTextures()) {
     this.marks = new SkidMarks(MARK_PIECES);
     this.smoke = new Particles({ max: 1200, additive: false, stretch: 0 }, sprites.puff);
-    this.sparks = new Particles({ max: 260, additive: true, stretch: 0.03 }, sprites.soft);
-    this.group.add(this.marks.mesh, this.smoke.mesh, this.sparks.mesh);
+    this.wake = new Particles({ max: 900, additive: false, stretch: 0 }, sprites.puff);
+    this.sparks = new Particles({ max: 320, additive: true, stretch: 0.03 }, sprites.soft);
+    this.group.add(this.marks.mesh, this.smoke.mesh, this.wake.mesh, this.sparks.mesh);
     this.group.name = 'tyre-fx';
     this.setDensity(density);
   }
 
-  /** puffs of smoke and dust in the air, and sparks */
+  /** puffs of smoke and dust in the air, aerodynamic wake puffs, and sparks */
   get puffs() { return this.smoke.count; }
+  get wakeCount() { return this.wake.count; }
   get sparkCount() { return this.sparks.count; }
 
   /** The quality preset's particle budget (1 = High). */
@@ -419,9 +432,21 @@ export class TyreFx {
         const x = wh.x + (Math.random() - 0.5) * j, z = wh.z + (Math.random() - 0.5) * j;
         const vx = car.vx * 0.12 + (Math.random() - 0.5) * 2.2, vz = car.vz * 0.12 + (Math.random() - 0.5) * 2.2;
         if (dust) {
-          const tone = wh.surface === 'gravel' ? [0.62, 0.56, 0.47] : [0.5, 0.45, 0.34];
-          this.smoke.spawn(x, wh.y + 0.25, z, vx, 0.5 + Math.random() * 0.6, vz, 1.1 + Math.random() * 0.8,
-            0.5, 2.6, 0.32, tone[0], tone[1], tone[2], 1.6, 0.05);
+          // realistic multi-toned off-road gravel/earth dust with outward tyre vortex & kicked-up grit
+          const v = 0.88 + Math.random() * 0.24;
+          const tone = wh.surface === 'gravel' ? [0.72 * v, 0.63 * v, 0.50 * v] : [0.58 * v, 0.51 * v, 0.37 * v];
+          const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+          const rx = -fz, rz = fx;
+          const outSide = (w % 2 === 0 ? -1 : 1) * (0.9 + Math.random() * 1.4);
+          this.smoke.spawn(x, wh.y + 0.22 + Math.random() * 0.14, z,
+            car.vx * 0.24 + rx * outSide + (Math.random() - 0.5) * 1.6, 0.75 + Math.random() * 1.15, car.vz * 0.24 + rz * outSide + (Math.random() - 0.5) * 1.6,
+            1.35 + Math.random() * 1.05, (0.55 + Math.random() * 0.25) * big, (2.7 + Math.random() * 1.1) * big,
+            0.34 + Math.random() * 0.12, tone[0], tone[1], tone[2], 1.35, 0.18);
+          if (w >= 2 && car.speed > 12 && Math.random() < 0.24 * d) {
+            this.sparks.spawn(x, wh.y + 0.18, z,
+              car.vx * 0.32 - fx * 3.5 + rx * outSide * 0.7, 1.4 + Math.random() * 2.2, car.vz * 0.32 - fz * 3.5 + rz * outSide * 0.7,
+              0.22 + Math.random() * 0.2, 0.032, 0, 0.65, 1.4, 1.15, 0.85, 0.9, -9.8);
+          }
         } else {
           // a harder slide: thicker, bigger smoke
           const g = 0.88 + Math.random() * 0.1;
@@ -437,6 +462,44 @@ export class TyreFx {
         }
       }
       this.acc.set(id, a);
+    }
+    // aerodynamic rear-diffuser road dust & wet-weather F1 roostertail spray behind moving cars
+    if (car.wake && car.speed > 16) {
+      const rearOnGround = car.wheels[2]?.contact || car.wheels[3]?.contact;
+      if (rearOnGround) {
+        const wet = car.wetness ?? 0;
+        const speed01 = Math.min(1, Math.max(0, (car.speed - 16) / 48));
+        const wid = -2000 - k;
+        const rate = (wet > 0.18 ? 14 + 26 * speed01 * wet : 7 + 16 * speed01) * Math.max(0.4, d);
+        let wa = (this.acc.get(wid) ?? Math.random()) + rate * dt;
+        const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+        const rx = -fz, rz = fx;
+        while (wa >= 1) {
+          wa -= 1;
+          const sideSign = Math.random() < 0.5 ? -1 : 1;
+          const across = sideSign * (0.25 + Math.random() * 0.75) * car.halfWidth;
+          const x = car.x - fx * (car.halfLength + 0.2) + rx * across;
+          const z = car.z - fz * (car.halfLength + 0.2) + rz * across;
+          const outV = sideSign * (0.8 + Math.random() * 1.4) * (0.5 + 0.5 * speed01);
+          const dragBack = 0.28 + Math.random() * 0.12;
+          if (wet > 0.18) {
+            // F1 wet-track roostertail spray arching behind rear wheels & wing
+            const s = 0.84 + Math.random() * 0.12;
+            this.wake.spawn(x, car.y + 0.28 + Math.random() * 0.32, z,
+              car.vx * dragBack + rx * outV, 1.3 + Math.random() * 1.7 * speed01, car.vz * dragBack + rz * outV,
+              0.85 + Math.random() * 0.65, (0.55 + 0.35 * speed01) * big, (2.4 + 1.1 * speed01) * big,
+              Math.min(0.36, (0.14 + 0.22 * wet) * (0.45 + 0.55 * speed01)), s * 0.94, s * 0.98, s * 1.04, 1.5, 0.35);
+          } else {
+            // subtle ground-hugging backlit road-dust & diffuser wake vortex
+            const v = 0.86 + Math.random() * 0.22;
+            this.wake.spawn(x, car.y + 0.2 + Math.random() * 0.18, z,
+              car.vx * dragBack + rx * outV + (Math.random() - 0.5) * 0.8, 0.32 + Math.random() * 0.55 * speed01, car.vz * dragBack + rz * outV + (Math.random() - 0.5) * 0.8,
+              0.95 + Math.random() * 0.75, (0.48 + 0.28 * speed01) * big, (2.1 + 1.15 * speed01) * big,
+              (0.11 + 0.12 * speed01) * (0.8 + Math.random() * 0.35), 0.76 * v, 0.71 * v, 0.62 * v, 1.45, 0.16);
+          }
+        }
+        this.acc.set(wid, wa);
+      }
     }
     // electric cyan nitro boost embers streaming behind the car
     if (car.boosting && car.speed > 6) {
@@ -477,7 +540,9 @@ export class TyreFx {
    * colour of daylight on the smoke. time: the race time the skid marks show up to. */
   update(dt: number, light: THREE.Color, time: number) {
     this.smoke.material.color.copy(light);
+    this.wake.material.color.copy(light);
     this.smoke.update(dt);
+    this.wake.update(dt);
     this.sparks.update(dt);
     this.marks.uTime.value = time;
     this.marks.flush();
@@ -486,6 +551,7 @@ export class TyreFx {
   /** A seek or a cut: puffs in the air belong to another moment. */
   clearAir() {
     this.smoke.clear();
+    this.wake.clear();
     this.sparks.clear();
     this.acc.clear();
     this.markS.length = 0;
@@ -507,6 +573,7 @@ export class TyreFx {
   dispose() {
     this.marks.dispose();
     this.smoke.dispose();
+    this.wake.dispose();
     this.sparks.dispose();
   }
 }

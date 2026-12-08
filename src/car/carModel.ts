@@ -262,9 +262,30 @@ function mergeParts(parts: CarPart[], plain: THREE.Material, into: THREE.Object3
   }
 }
 
-function paintLivery(g: CanvasRenderingContext2D, W: number, H: number, setup: CarSetup, num: number, intakeU: number | null) {
+function paintLivery(g: CanvasRenderingContext2D, W: number, H: number, setup: CarSetup, num: number, intakeU: number | null, f1 = false) {
   g.fillStyle = setup.paint;
   g.fillRect(0, 0, W, H);
+  const acc = setup.accent;
+  if (f1) {
+    // bold modern Formula One nose tip colour flash, airbox engine-cover chevron & sidepod racing slashes
+    g.fillStyle = acc;
+    g.fillRect(0, H * 0.34, W * 0.16, H * 0.32);
+    // airbox / engine cover accent flash behind the cockpit
+    g.beginPath();
+    g.moveTo(W * 0.48, H * 0.42); g.lineTo(W * 0.74, H * 0.44); g.lineTo(W * 0.68, H * 0.5); g.lineTo(W * 0.74, H * 0.56); g.lineTo(W * 0.48, H * 0.58);
+    g.closePath();
+    g.fill();
+    // crisp sidepod racing slash (symmetrical left & right)
+    g.fillStyle = acc;
+    g.beginPath();
+    g.moveTo(W * 0.34, H * 0.24); g.lineTo(W * 0.72, H * 0.21); g.lineTo(W * 0.78, H * 0.25); g.lineTo(W * 0.4, H * 0.28); g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(W * 0.34, H * 0.76); g.lineTo(W * 0.72, H * 0.79); g.lineTo(W * 0.78, H * 0.75); g.lineTo(W * 0.4, H * 0.72); g.closePath(); g.fill();
+    // sleek carbon floor undercut shading along lower sides
+    g.fillStyle = 'rgba(10,12,16,0.62)';
+    g.fillRect(W * 0.24, 0, W * 0.76, H * 0.15);
+    g.fillRect(W * 0.24, H * 0.85, W * 0.76, H * 0.15);
+  }
   if (intakeU !== null) {
     // side intakes ahead of the rear wheels (v 0..0.5 is the left side, upside down)
     for (const [v0, flip] of [[0.255, -1], [0.745, 1]] as const) {
@@ -285,7 +306,6 @@ function paintLivery(g: CanvasRenderingContext2D, W: number, H: number, setup: C
       g.restore();
     }
   }
-  const acc = setup.accent;
   const d = setup.decal;
   if (d === 1 || d === 3) {
     // twin stripes over the top centre line (v = 0.5)
@@ -817,26 +837,62 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     add(g, 'chrome', false);
   };
   badge(def.lights === 'bar' || def.lights === 'y' ? hlY + 0.08 : hlY, true);
-  // front splitter / F1 multi-element front wing
+  // front splitter / F1 multi-element curved front wing + floor plank + bargeboards
   if (def.f1) {
-    const fwSpan = def.width * 0.96;
-    const fwZ = zOf(0.02);
-    const mainPlane = new THREE.BoxGeometry(fwSpan, 0.028, 0.34);
-    mainPlane.translate(0, 0.13, fwZ);
+    const fwSpan = def.width * 0.98;
+    const fwZ = zOf(0.015);
+    // primary carbon lower wing plane
+    const mainPlane = new THREE.BoxGeometry(fwSpan, 0.026, 0.36);
+    mainPlane.translate(0, 0.125, fwZ);
     add(mainPlane, carbon);
-    const upperFlap = new THREE.BoxGeometry(fwSpan * 0.92, 0.024, 0.18);
-    upperFlap.rotateX(0.24);
-    upperFlap.translate(0, 0.19, fwZ - 0.1);
-    add(upperFlap, carbon);
+    // 2nd aero flap (angled up for downforce)
+    const midFlap = new THREE.BoxGeometry(fwSpan * 0.94, 0.022, 0.16);
+    midFlap.rotateX(0.2);
+    midFlap.translate(0, 0.175, fwZ - 0.11);
+    add(midFlap, carbon);
+    // 3rd upper accent aero flap (pops in the car's accent colour like modern F1 front wings)
+    const topFlap = new THREE.BoxGeometry(fwSpan * 0.88, 0.02, 0.12);
+    topFlap.rotateX(0.32);
+    topFlap.translate(0, 0.225, fwZ - 0.19);
+    add(topFlap, caliperMat);
     for (const sd of [-1, 1]) {
-      // front wing endplates
-      const ep = new THREE.BoxGeometry(0.024, 0.24, 0.44);
-      ep.translate(sd * (fwSpan * 0.5), 0.22, fwZ - 0.03);
+      // swept front-wing endplates with outer diveplane strakes
+      const ep = new THREE.BoxGeometry(0.026, 0.26, 0.48);
+      ep.rotateY(sd * -0.05);
+      ep.translate(sd * (fwSpan * 0.5), 0.23, fwZ - 0.04);
       add(ep, carbon);
-      // nose pylons
-      const py = new THREE.BoxGeometry(0.024, 0.12, 0.16);
-      py.translate(sd * 0.13, 0.19, fwZ - 0.02);
+      const dive = new THREE.BoxGeometry(0.06, 0.018, 0.26);
+      dive.rotateZ(sd * 0.15);
+      dive.translate(sd * (fwSpan * 0.5 + 0.028), 0.24, fwZ - 0.06);
+      add(dive, caliperMat);
+      // nose-cone wing pylons
+      const py = new THREE.BoxGeometry(0.024, 0.14, 0.18);
+      py.translate(sd * 0.13, 0.2, fwZ - 0.02);
       add(py, carbon);
+    }
+    // full-length carbon Venturi floor plank & bargeboard fences between front and rear axles
+    const floorLen = (def.axleR - def.axleF) * def.length * 0.84;
+    const floorZ = zOf((def.axleF + def.axleR) * 0.52);
+    const floor = new THREE.BoxGeometry(def.width * 0.88, 0.028, floorLen);
+    floor.translate(0, 0.095, floorZ);
+    add(floor, carbon);
+    for (const sd of [-1, 1]) {
+      // raised floor-edge wing & bargeboard fence ahead of sidepod
+      const edge = new THREE.BoxGeometry(0.035, 0.065, floorLen * 0.88);
+      edge.translate(sd * (def.width * 0.44), 0.13, floorZ - 0.05);
+      add(edge, carbon);
+      const barge = new THREE.BoxGeometry(0.028, 0.22, 0.46);
+      barge.rotateY(sd * 0.18);
+      barge.translate(sd * (def.width * 0.36), 0.22, zOf(0.36));
+      add(barge, carbon);
+      // dark recessed sidepod radiator intake mouth & carbon lip cowl
+      const podY = 0.42, podZ = zOf(0.415);
+      const mouth = new THREE.BoxGeometry(0.34, 0.22, 0.06);
+      mouth.translate(sd * (def.width * 0.3), podY, podZ);
+      add(mouth, 'interior', false);
+      const cowl = new THREE.BoxGeometry(0.38, 0.03, 0.18);
+      cowl.translate(sd * (def.width * 0.3), podY + 0.11, podZ + 0.05);
+      add(cowl, carbon);
     }
   } else {
     const spW = HW * (def.aero ? 1.98 : 1.9) * nose[6];
@@ -947,48 +1003,70 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     mouth.translate(0, rs[5] + 0.035, zOf(ru) - 0.1 + 0.181);
     add(mouth, 'interior', false);
   }
-  // F1 open-wheel cockpit halo, dorsal shark fin, side-pod mouths & exposed double-wishbone suspension
+  // F1 open-wheel cockpit halo, overhead airbox + T-cam, dorsal shark fin & exposed suspension + pushrods
   if (def.f1) {
-    const cz = zOf(0.47);
-    const haloRing = new THREE.TorusGeometry(0.32, 0.028, 8, 20, Math.PI);
+    const cz = zOf(0.46);
+    const haloRing = new THREE.TorusGeometry(0.33, 0.03, 8, 22, Math.PI);
     haloRing.rotateX(Math.PI / 2);
     haloRing.rotateZ(Math.PI);
-    haloRing.scale(1.0, 1, 1.45);
-    haloRing.translate(0, 0.82, cz + 0.08);
+    haloRing.scale(1.0, 1, 1.5);
+    haloRing.translate(0, 0.84, cz + 0.08);
     add(haloRing, carbon);
     // central front halo pillar
-    const pillar = new THREE.BoxGeometry(0.035, 0.24, 0.06);
-    pillar.rotateX(-0.45);
-    pillar.translate(0, 0.72, cz + 0.44);
+    const pillar = new THREE.BoxGeometry(0.036, 0.26, 0.065);
+    pillar.rotateX(-0.46);
+    pillar.translate(0, 0.73, cz + 0.45);
     add(pillar, carbon);
-    // driver helmet in the open cockpit (uses accent colour like a racing helmet)
-    const helmet = new THREE.SphereGeometry(0.145, 14, 10);
-    helmet.translate(0, 0.78, cz - 0.04);
+    // driver helmet in the open cockpit (accent colour) + dark visor strip
+    const helmet = new THREE.SphereGeometry(0.148, 14, 10);
+    helmet.translate(0, 0.79, cz - 0.03);
     add(helmet, caliperMat);
+    const visor = new THREE.BoxGeometry(0.22, 0.065, 0.11);
+    visor.translate(0, 0.81, cz + 0.07);
+    add(visor, 'interior', false);
+    // prominent overhead roll-hoop airbox intake behind the driver + T-cam on top
+    const abZ = zOf(0.56);
+    const airbox = new THREE.BoxGeometry(0.28, 0.22, 0.44);
+    airbox.translate(0, 0.99, abZ - 0.04);
+    add(airbox, carbon);
+    const abMouth = new THREE.BoxGeometry(0.2, 0.14, 0.04);
+    abMouth.translate(0, 1.0, abZ + 0.17);
+    add(abMouth, 'interior', false);
+    const tStem = new THREE.BoxGeometry(0.028, 0.11, 0.06);
+    tStem.translate(0, 1.14, abZ + 0.02);
+    add(tStem, carbon);
+    const tBar = new THREE.BoxGeometry(0.24, 0.026, 0.045);
+    tBar.translate(0, 1.19, abZ + 0.02);
+    add(tBar, caliperMat);
     // dorsal shark fin along the engine cover
-    const fin = new THREE.BoxGeometry(0.022, 0.26, 1.05);
-    fin.translate(0, 0.85, zOf(0.73));
+    const fin = new THREE.BoxGeometry(0.024, 0.3, 1.15);
+    fin.translate(0, 0.88, zOf(0.74));
     add(fin, carbon);
-    // exposed upper & lower double-wishbone suspension arms to all 4 wheels
+    // exposed upper & lower double-wishbone suspension arms + diagonal pushrods to all 4 wheels
     for (const [au, bodyHalf] of [[def.axleF, 0.22], [def.axleR, 0.24]] as const) {
       const wz = zOf(au);
       const hubX = HW - def.tyreW * 0.55;
-      const armLen = Math.max(0.25, hubX - bodyHalf);
+      const armLen = Math.max(0.26, hubX - bodyHalf);
       for (const sd of [-1, 1]) {
-        for (const [ay, azOff] of [[def.wheelR + 0.09, 0.1], [def.wheelR + 0.09, -0.1], [def.wheelR - 0.08, 0.08], [def.wheelR - 0.08, -0.08]] as const) {
-          const arm = new THREE.BoxGeometry(armLen, 0.022, 0.03);
-          arm.rotateY(sd * azOff * 1.1);
+        for (const [ay, azOff] of [[def.wheelR + 0.1, 0.11], [def.wheelR + 0.1, -0.11], [def.wheelR - 0.08, 0.09], [def.wheelR - 0.08, -0.09]] as const) {
+          const arm = new THREE.BoxGeometry(armLen, 0.024, 0.032);
+          arm.rotateY(sd * azOff * 1.15);
           arm.translate(sd * (bodyHalf + armLen * 0.5), ay, wz + azOff * 0.5);
           add(arm, carbon);
         }
+        // diagonal pushrod strut from lower hub up to monocoque top
+        const rod = new THREE.BoxGeometry(armLen * 1.08, 0.02, 0.024);
+        rod.rotateZ(sd * -0.44);
+        rod.translate(sd * (bodyHalf + armLen * 0.5), def.wheelR + 0.04, wz);
+        add(rod, carbon);
       }
     }
   }
-  // rear wing
+  // rear wing (tall twin-element DRS wing with vertical F1 endplate LED strips on F1 cars)
   if (def.wing === 'big' || def.wing === 'swan') {
-    const wu = 0.93;
+    const wu = 0.935;
     const ws = sampleAt(wu);
-    const span = def.width * (def.f1 ? 0.76 : def.wing === 'big' ? 0.92 : 0.82);
+    const span = def.width * (def.f1 ? 0.78 : def.wing === 'big' ? 0.92 : 0.82);
     const shape = new THREE.Shape();
     const chord = def.wing === 'big' ? 0.36 : 0.3;
     shape.moveTo(0, 0);
@@ -998,23 +1076,40 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     const wg = new THREE.ExtrudeGeometry(shape, { depth: span, bevelEnabled: false, steps: 1 });
     wg.translate(0, 0, -span / 2);
     wg.rotateY(Math.PI / 2); // chord along -z (leading edge forward), span along x
-    const wy = ws[4] + (def.wing === 'big' ? 0.34 : 0.27);
+    const wy = ws[4] + (def.f1 ? 0.36 : def.wing === 'big' ? 0.34 : 0.27);
     wg.translate(0, wy, zOf(wu) + chord * 0.5);
     add(wg, carbon);
+    if (def.f1) {
+      // upper DRS flap (accent-tinted top plane)
+      const drs = new THREE.BoxGeometry(span * 0.98, 0.026, 0.16);
+      drs.rotateX(0.32);
+      drs.translate(0, wy + 0.11, zOf(wu) - 0.05);
+      add(drs, caliperMat);
+    }
     for (const s of [-1, 1]) {
       // endplates: a swept plate at each tip
       const ep = new THREE.Shape();
-      ep.moveTo(-chord * 0.62, -0.07); ep.lineTo(chord * 0.5, -0.05); ep.lineTo(chord * 0.58, 0.075); ep.lineTo(-chord * 0.45, 0.09); ep.closePath();
-      const epg = new THREE.ExtrudeGeometry(ep, { depth: 0.012, bevelEnabled: false });
+      ep.moveTo(-chord * 0.65, def.f1 ? -0.24 : -0.07);
+      ep.lineTo(chord * 0.52, def.f1 ? -0.18 : -0.05);
+      ep.lineTo(chord * 0.6, def.f1 ? 0.18 : 0.075);
+      ep.lineTo(-chord * 0.48, def.f1 ? 0.19 : 0.09);
+      ep.closePath();
+      const epg = new THREE.ExtrudeGeometry(ep, { depth: 0.014, bevelEnabled: false });
       epg.rotateY(Math.PI / 2);
-      epg.translate(s * span / 2 - (s > 0 ? 0.012 : 0), wy, zOf(wu));
+      epg.translate(s * span / 2 - (s > 0 ? 0.014 : 0), wy, zOf(wu));
       add(epg, carbon);
+      if (def.f1) {
+        // vertical red LED marker strip on the trailing edge of each F1 rear wing endplate
+        const led = new THREE.BoxGeometry(0.018, 0.22, 0.022);
+        led.translate(s * (span * 0.5), wy - 0.02, zOf(wu) - chord * 0.62);
+        add(led, tailMat, false);
+      }
       // swan-neck uprights from the deck up to the plane
       const h = wy - ws[4] + 0.02;
-      const up = new THREE.BoxGeometry(0.022, h, 0.07);
+      const up = new THREE.BoxGeometry(0.024, h, 0.075);
       up.translate(0, h / 2, 0);
       up.rotateX(-0.22);
-      up.translate(s * span * 0.3, ws[4] - 0.02, zOf(wu) - 0.08);
+      up.translate(s * span * (def.f1 ? 0.16 : 0.3), ws[4] - 0.02, zOf(wu) - 0.08);
       add(up, carbon);
     }
   } else if (def.wing === 'duck') {
@@ -1141,7 +1236,7 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     headLightPos, tailLightPos, wingTipL: wl.tip, wingTipR: wr.tip, exhaustPos, mirrorPos, contact,
     setSetup(s: CarSetup, num = number) {
       const g = liveryCanvas.getContext('2d')!;
-      paintLivery(g, liveryCanvas.width, liveryCanvas.height, s, num, intakeU);
+      paintLivery(g, liveryCanvas.width, liveryCanvas.height, s, num, intakeU, !!def.f1);
       livery.needsUpdate = true;
       const fin = s.finish;
       paint.metalness = fin === 'matte' ? 0.15 : fin === 'gloss' ? 0.05 : 0.6;

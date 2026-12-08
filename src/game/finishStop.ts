@@ -289,31 +289,33 @@ export class FinishStop {
     // brake once the spot asks for most of the planned deceleration, and from then on follow the
     // plan to it; until then roll on with a light brake, as a driver lifting after the line would
     let want = 0;
+    const perBrake = Math.max(STOP.perBrake, car.def.physics.brake);
     const grav = -9.81 * Math.sin(car.groundPitch ?? 0); // + when the road falls ahead
     if (this.committed) {
-      want = (aSpot + Math.max(0, grav)) / STOP.perBrake;
+      want = (aSpot + Math.max(0, grav)) / perBrake;
       // feedback: too fast for the planned stop
       const vRef = Math.sqrt(2 * this.plan * Math.max(0, toSpot - 0.5));
       if (v > vRef) want += (v - vRef) * 0.08;
     }
-    if (aReq > 0) want = Math.max(want, (aReq + Math.max(0, grav)) / STOP.perBrake);
+    if (aReq > 0) want = Math.max(want, (aReq + Math.max(0, grav)) / perBrake);
     // friction circle: braking and cornering share the grip (about 1 g dry; keep within 80 %)
     const aLat = v * v * Math.abs(kappa);
     const grip = 8 * lerp(1, 0.8, this.wet);
     const aLong = Math.sqrt(Math.max(1, grip * grip - aLat * aLat));
-    if (!emergency) want = Math.min(want, (aLong + Math.max(0, grav)) / STOP.perBrake);
+    if (!emergency) want = Math.min(want, (aLong + Math.max(0, grav)) / perBrake);
     if (car.drifting || Math.abs(car.slip) > 0.15) want = Math.min(want, 0.25); // let a slide straighten first
     const cap = emergency ? STOP.brakeEmergency : STOP.brakeMax;
     want = clamp(want, 0, cap);
     // well short of the planned speed for the spot (after a hold, a yield or a stop behind a car that
     // has since moved on) and nothing close ahead: roll back up towards it, never above 20 m/s
     if (Math.abs(eHead) > Math.PI / 2 && !this.resting) this.backwards = true;
-    if (!this.resting && !this.backwards && !emergency && toSpot > 20 && (!lead || leadGap > 40)) {
+    const offRoad = Math.abs(car.lat) > t.halfW[car.index] + 3;
+    if (!this.resting && !this.backwards && !emergency && !offRoad && toSpot > 20 && (!lead || leadGap > 40)) {
       const vRef = Math.min(STOP.resumeMax, Math.sqrt(2 * this.plan * 0.7 * Math.max(0, toSpot - 0.5)));
       if (v < vRef - 3) { want = 0; this.brake = Math.min(this.brake, 0.05); inp.throttle = clamp(0.06 * (vRef - v), 0, 0.5); }
     }
     // short of the spot and nearly stopped: creep up to it
-    if (!this.resting && !this.backwards && v < 1.5 && toSpot > 3 && (!lead || leadGap > STOP.standstill + 2)) {
+    if (!this.resting && !this.backwards && !offRoad && v < 1.5 && toSpot > 3 && (!lead || leadGap > STOP.standstill + 2)) {
       want = 0;
       inp.throttle = clamp(0.12 + 0.03 * toSpot, 0.12, 0.35);
     }
