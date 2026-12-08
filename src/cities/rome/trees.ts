@@ -112,7 +112,7 @@ function weights(biome: string, x: number, z: number, slope: number, rd: number)
     case 'campagna': return { pine: 0.1 + 0.6 * smoothstep(0.35, 0.7, grove(x, z)), cypress: 0.05 + 0.2 * smoothstep(0.6, 0.85, clump(x, z)), none: 1.6 };
     case 'lungotevere': return null; // planes only, and they come as rows
     // fallen drums and column stubs on the paving, pines further from the road
-    case 'piazza': return rd > 14 ? { pine: rd > 25 ? 0.12 : 0, rock: 0.35, none: 2.6 } : null;
+    case 'piazza': return rd > 14 ? { pine: rd > 25 ? 0.3 : 0, rock: 1.0, none: 1.5 } : null;
     default: return null; // the quays
   }
 }

@@ -90,3 +90,9 @@ cut scenery mix gave back more draws than the landmarks cost.
   (expected at least 4 of 5), R1's take-offs and landings at Porta Capena, whether `gate2` plays.
 - Not Rome's: `roadUniforms.uLampSpacing` is shared by every road; Rome sets it (reference-counted)
   while a Rome world is alive. Harmless while the game holds one world at a time.
+
+## M3 measurements (Medium; calls / triangles; Japan measured on the same build)
+grid 315 / 701k (Japan's golden-gates grid 372 / 1.01M, mirror-dawn grid 340 / 922k); mid-race
+200 / 733k; sprint grid 303 / 784k; title 175 / 515k; glide 102 / 490k; giro 130 / 521k;
+aqueduct 109 / 461k; circus 264 / 728k; quay 247 / 588k; capitol 116 / 430k; hairpin 106 / 412k;
+sprint R2 135 / 573k; R0 205 / 646k. Low grid 273 / 487k. High grid 579 / 1.78M (Japan 732 / 2.75M).
