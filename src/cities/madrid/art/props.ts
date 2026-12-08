@@ -144,17 +144,18 @@ function metroShelter(k: MadridKit) {
   k.box(2.2, 0.07, 0.4, v(flat('#8b8f8c', MAT.ZINC), 3), [-0.6, 0.45, -0.45]);
 }
 
-/** A tribuna module: four timber tiers on a stepped scaffold, chevron banners on the back, a
+/** A tribuna module: four timber tiers on a stepped scaffold, a chevron banner along the back, a
  *  chequer band along the front. */
 function tribuna(k: MadridKit) {
   const L = TRIBUNA.length, D = TRIBUNA.depth;
   for (let t = 0; t < TRIBUNA.tiers; t++) {
     const { z, y } = tribunaTier(t);
     k.box(L, 0.12, TRIBUNA.step, { cls: MAT.TIMBER, cell: CELL_A.TIMBER_DECK, tint: '#a98a68' }, [0, y - 0.12, z]);
-    k.box(L, y - 0.12, 0.06, { cls: MAT.ZINC, cell: CELL_A.RAILING, tint: '#8e969b', tile: [1.5, 1.2] }, [0, 0, z + TRIBUNA.step / 2]);
+    k.box(L, y - 0.12, 0.06, flat('#a7adb2', MAT.ZINC), [0, 0, z + TRIBUNA.step / 2]);
   }
-  k.box(L, TRIBUNA.height, 0.1, { cls: MAT.STUCCO, cell: CELL_A.GP_CHEVRONS, tile: [5, 3] }, [0, 0, -D / 2]);
-  for (const x of [-L / 2, L / 2]) k.box(0.08, TRIBUNA.height - 0.4, D, { cls: MAT.ZINC, cell: CELL_A.RAILING, tint: '#8e969b', tile: [1.5, 1.2] }, [x, 0, 0]);
+  k.box(L, TRIBUNA.height, 0.1, flat('#d8cdb4'), [0, 0, -D / 2]);
+  k.box(L, 1.2, 0.04, { cls: MAT.STUCCO, cell: CELL_A.GP_CHEVRONS, tile: [2.4, 1.2] }, [0, TRIBUNA.height - 1.5, -D / 2 + 0.07]);
+  for (const x of [-L / 2, L / 2]) k.box(0.08, TRIBUNA.height - 0.4, D, flat('#b9bec2', MAT.ZINC), [x, 0, 0]);
   k.box(L, 0.6, 0.05, { cls: MAT.STUCCO, cell: CELL_A.GP_CHEQUER, tile: [1.2, 0.6] }, [0, 0, D / 2 + 0.03]);
 }
 
@@ -212,7 +213,7 @@ function instancesOf(it: PropItem, out: Inst[]) {
   switch (it.kind) {
     case 'lamp-baculo':
       out.push({ fam: 'baculo', m: frame(it), kind: 0 });
-      out.push({ fam: 'lanterns', m: frame(it, 0, 8.55, 0.4, 0.26, 0.08, 0.36), kind: 0, colour: LAMP });
+      out.push({ fam: 'lanterns', m: frame(it, 0, 8.54, 0.4, 0.3, 0.14, 0.4), kind: 0, colour: LAMP });
       break;
     case 'lamp-villa':
       out.push({ fam: 'villa', m: frame(it), kind: 0 });
