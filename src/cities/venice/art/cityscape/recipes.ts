@@ -421,6 +421,7 @@ export function villa(lod: number) {
     if (lod === 0) {
       k.add(combFace(6, 2.5, 6.4, 'round', 1.8, 2.8, 0.9).translate(-7.5, 0, 0).applyMatrix4(M(x, 0, -2, Math.PI)), 'T_ISTRIAN');
       k.add(sbox(15, 0.3, 3, x, 6.1, -0.5), 'SW_DARK');
+      k.add(box(15, 6.1, 0.05, x, 3.05, 0.97), 'SW_DARK');
     }
     k.add(gable(8.6, 1.6, 15.4, x, 6.4, 2, Math.PI / 2), lod === 2 ? 'SW_ROOF' : 'T_ROOF');
   }
