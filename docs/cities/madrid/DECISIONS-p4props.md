@@ -15,3 +15,13 @@
 - Churches: art/blocks.ts draws them; furniture.ts emits them as check-only `church` props (r 22, h 48.6) from `fabricLayout()` and buildProps skips them. Furniture keeps out of `fabricOccupied`. no Low-preset crowd culling beyond 150 m (needs a per-frame camera).
 - Draws: 8 instanced meshes (baculo, villa, small posts, lanterns, furniture, kiosks/metro/shelters, tribunas, crowd
   + pennant flags); shadows only from the Báculos and tribunas.
+- **The Paseo's boulevard** (grid to La Caldera, after the lead's review): plane trees as fixed props
+  (`avenue-plane`), not scenery rows, so the rows are exact (level pairs every 12 m, 14 m on the tower plazas) and cost one instanced
+  draw (plus one shadow caster) whatever their number; drawn with the scenery's own plane (LOD0) and its
+  swaying material. Trunks at 24 m on the tower plazas (behind the pennants and the start's stands), 18.6 m
+  south of them (the crowns 4.5 m and more off both corridors); scale 0.9-1.0 keeps them under 10 m, so the
+  12.6 m glide rule holds. No trees beside either ramp's flight (10 m spare): R1's s 255-375 and the
+  Anillo's z -1531 to -1411 over the rail cutting, nor in the Glorieta's no-tree circle. The road has no
+  median, so no median row. The scatter's own avenue planes (s 710-840) stay; the props' footprints keep
+  them out of the new rows. A bench under every other gap, two more kiosks, two fountains (a granite basin,
+  pedestal and bowl as `basin` props; 14 jets in fx.ts's merged jets, from Medium up) at (+-44, -1738).

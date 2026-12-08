@@ -31,3 +31,6 @@
   Anillo 1,382 items at density 1, Paseo 3,161.
 - **Centre lines from the Tracks' own samples** (every 4 m, run-off included; 0.25 m spare for the chords).
 - **Fabric:** nothing grows where `fabricOccupied(x, z, r)` says a building or church stands.
+- **Verge stretches after the boulevard's trees** (furniture.ts's `avenue-plane` rows over Paseo s 690-834
+  keep most of that stretch's box and stones out): the Paseo gets a second verge (s 1,300-1,400) and the
+  Anillo's runs s 100-440, so the shared floating test still finds over 20 flat-based items on each route.

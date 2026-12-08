@@ -10,7 +10,8 @@ import type { Atmosphere } from '../../../render/tod';
 import type { CityExtra, ExtrasContext } from '../../artTypes';
 import type { FixedProp } from '../../types';
 import { LM, PROMENADE, PUENTE, UNDERPASS } from '../places';
-import { furnitureFixed } from '../furniture';
+import { BASINS, furnitureFixed } from '../furniture';
+import { BASIN_BOWL, BASIN_WATER } from './props';
 
 const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
@@ -21,7 +22,7 @@ const smooth = (e0: number, e1: number, x: number) => {
 
 /** One jet: a nozzle, how high it plays, and its arc (reach 0: straight up). */
 export interface Jet {
-  site: 'curtain' | 'beach' | 'diosa' | 'jinetes' | 'glorieta' | 'columna';
+  site: 'curtain' | 'beach' | 'diosa' | 'jinetes' | 'glorieta' | 'columna' | 'paseo';
   x: number; y: number; z: number;
   /** height h0 + amp sin(freq t + phase) (m) */
   h0: number; amp: number; freq: number; phase: number;
@@ -87,6 +88,18 @@ export function jetList(height: (x: number, z: number) => number, low: boolean):
     // the track smooths the road under the lid, so civic.ts lays the plaza 0.3 m over plazaY: start the jets on it
     const y = UNDERPASS.lid.plazaY + 0.3;
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) out.push(v('columna', LM.columna.x + sx * 10, y, LM.columna.z + sz * 30, 2.4, 0.2, 1.0, sx + sz, 0.12, GOLD, 0.9));
+    // the boulevard's two fountains on the tower plazas: a plume from the bowl and six arcs from the
+    // kerb falling short of the pedestal (the basins are fixed props, drawn by art/props.ts)
+    BASINS.forEach(([bx, bz], f) => {
+      const g = height(bx, bz) - 0.12;
+      out.push(v('paseo', bx, g + BASIN_BOWL - 0.1, bz, 2.6, 0.25, 0.8, f * 1.7, 0.1, GOLD, 1));
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + f * 0.5;
+        const j = v('paseo', bx + Math.cos(a) * 3.7, g + BASIN_WATER + 0.2, bz + Math.sin(a) * 3.7, 1.3, 0.12, 1.2, k * 0.9 + f, 0.07, GOLD, 1);
+        j.dx = -Math.cos(a); j.dz = -Math.sin(a); j.reach = 2.1;
+        out.push(j);
+      }
+    });
   }
   return out;
 }

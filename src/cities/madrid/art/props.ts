@@ -1,7 +1,8 @@
 // Madrid's props (P4): the street lamps, bollards, benches, bins and planters, kiosks, metro mouths
-// and bus shelters, the GP pennants, the tribunas and the twelve crowd groups. Everything is
-// instanced: one InstancedMesh per shape family (Madrid's instanced materials collapse the
-// variants an instance doesn't use), so the whole furniture is eight draws (and two shadow casters). The lanterns are one
+// and bus shelters, the GP pennants, the tribunas, the twelve crowd groups, and the boulevard's
+// plane trees and fountain basins. Everything is instanced: one InstancedMesh per shape family
+// (Madrid's instanced materials collapse the variants an instance doesn't use), so the whole
+// furniture is ten draws (and three shadow casters). The lanterns are one
 // instanced glow mesh (one box per lantern, lit with the night); the crowd figures are cards in one
 // M_CROWD draw with the material's cheering bounce. No lettering anywhere: the metro disc carries
 // a plain train-front shape, the posters and pennants colour blocks and the game's wing.
@@ -16,6 +17,8 @@ import { figureOffsets, TRIBUNA, tribunaTier } from '../furniture';
 import { createKit, type MadridKit, type MatId, type Paint } from './core';
 import { CELL_A, CELL_C, CELL_D } from './atlas';
 import { CROWD, GLOW, MAT, M_CITY_I, M_CROWD_I, M_GLOW_I } from './materials';
+import { madridColour, madridTree } from './trees';
+import { createSceneryMaterial } from '../../../world/scenery';
 
 const FLAT = CELL_A.FLAT;
 const iron = (tint: string): Paint => ({ cls: MAT.IRON, cell: FLAT, tint });
@@ -159,6 +162,17 @@ function tribuna(k: MadridKit) {
   k.box(L, 0.6, 0.05, { cls: MAT.STUCCO, cell: CELL_A.GP_CHEQUER, tile: [1.2, 0.6] }, [0, 0, D / 2 + 0.03]);
 }
 
+/** A fountain's basin: a granite kerb r 4.4 round still water, a fluted pedestal and a bowl the
+ *  plume rises from (its jets are art/fx.ts's). The water's surface at 0.42 m, the bowl's at 1.5. */
+export const BASIN_WATER = 0.42, BASIN_BOWL = 1.5;
+function basin(k: MadridKit) {
+  const granite: Paint = { cls: MAT.STONE, cell: CELL_A.GRANITE_ASHLAR, tint: '#d8cfbf' };
+  k.lathe([[4.4, -0.2], [4.4, 0.5], [4.2, 0.62], [3.9, 0.55], [3.9, 0.2]], 16, granite);
+  k.cylinder(3.92, 3.92, 0.02, 16, { cls: MAT.GLASS_OFFICE, cell: FLAT, tint: '#3d6a6c', ao: 0 }, [0, BASIN_WATER - 0.02, 0]);
+  k.lathe([[0.62, 0.2], [0.42, 0.5], [0.34, 1.05], [0.5, 1.2], [1.35, 1.38], [1.4, BASIN_BOWL], [1.2, BASIN_BOWL - 0.04]], 10, granite);
+  k.cylinder(1.22, 1.22, 0.02, 10, { cls: MAT.GLASS_OFFICE, cell: FLAT, tint: '#3d6a6c', ao: 0 }, [0, BASIN_BOWL - 0.08, 0]);
+}
+
 /** Crowd figures (variants 0-3: four standing figures, each its own bounce phase) and the
  *  pennant's flag (variant 4: the game's wing). Cards start at x 0, so instances shift them. */
 const FIG_W = 0.62, FIG_H = 1.75;
@@ -173,7 +187,8 @@ function crowd(k: MadridKit) {
 
 interface Family {
   name: string;
-  mat: MatId;
+  /** a Madrid material, or 'tree': the scenery's own swaying material on the plane's shape */
+  mat: MatId | 'tree';
   build(k: MadridKit): void;
   /** casts sun shadows (when shadows are on) */
   shadow?: boolean;
@@ -188,6 +203,10 @@ const FAMILIES: Family[] = [
   { name: 'kiosks', mat: 'city', build: (k) => { kiosks(k); metroShelter(k); } },
   { name: 'tribunas', mat: 'city', build: tribuna, shadow: true },
   { name: 'crowd', mat: 'crowd', build: crowd },
+  { name: 'basins', mat: 'city', build: basin },
+  // the boulevard's plane trees: the scenery's own shape (LOD0) and material, so they sway and glow
+  // against the low sun like the planes the scatter grows
+  { name: 'trees', mat: 'tree', build: () => {}, shadow: true },
 ];
 
 /** One instance: its family, matrix, variant and optional colour (linear, may exceed 1). */
@@ -235,6 +254,13 @@ function instancesOf(it: PropItem, out: Inst[]) {
     case 'metro': out.push({ fam: 'kiosks', m: frame(it), kind: 2 }); break;
     case 'shelter': out.push({ fam: 'kiosks', m: frame(it), kind: 3 }); break;
     case 'tribuna': out.push({ fam: 'tribunas', m: frame(it), kind: 0 }); break;
+    case 'basin': out.push({ fam: 'basins', m: frame(it), kind: 0 }); break;
+    case 'avenue-plane': {
+      // the scenery's plane sinks 0.25 m; a little taller or squatter per tree
+      const s = it.scale ?? 1, st = 0.94 + (h(5) % 7) / 100; // never over its 9.5 m
+      out.push({ fam: 'trees', m: frame(it, 0, -0.13, 0, s, s * st, s), kind: 0, colour: madridColour('plane', it.variant, new THREE.Color()) });
+      break;
+    }
     case 'crowd': case 'crowd-5': case 'crowd-row': case 'crowd-deck': {
       const lift = it.kind === 'crowd-row' || it.kind === 'crowd-deck' ? 0 : 0.1;
       figureOffsets(it.kind, it.arch?.half).forEach(([lx, lz], n) => {
@@ -260,15 +286,23 @@ export function buildProps(items: PropItem[], shadows: boolean): PropsBuild {
   const all = propInstances(items);
   const geos: THREE.BufferGeometry[] = [];
   const casters: THREE.InstancedMesh[] = [];
+  let treeMat: THREE.MeshStandardMaterial | null = null;
   for (const fam of FAMILIES) {
     const list = all.filter((i) => i.fam === fam.name);
     if (!list.length) continue;
-    const kit = createKit();
-    fam.build(kit);
-    const geo = kit.geometry(fam.mat);
+    let geo: THREE.BufferGeometry | null;
+    let mat: THREE.Material;
+    if (fam.mat === 'tree') {
+      geo = madridTree('plane', 0);
+      mat = treeMat ??= createSceneryMaterial();
+    } else {
+      const kit = createKit();
+      fam.build(kit);
+      geo = kit.geometry(fam.mat);
+      mat = fam.mat === 'city' ? M_CITY_I : fam.mat === 'glow' ? M_GLOW_I : M_CROWD_I;
+    }
     if (!geo) continue;
     geos.push(geo);
-    const mat = fam.mat === 'city' ? M_CITY_I : fam.mat === 'glow' ? M_GLOW_I : M_CROWD_I;
     const mesh = new THREE.InstancedMesh(geo, mat, list.length);
     mesh.name = `madrid-props-${fam.name}`;
     const kinds = new Float32Array(list.length);
@@ -279,11 +313,11 @@ export function buildProps(items: PropItem[], shadows: boolean): PropsBuild {
       kinds[n] = i.kind;
       if (coloured) mesh.setColorAt(n, i.colour ?? white);
     });
-    geo.setAttribute('iKind', new THREE.InstancedBufferAttribute(kinds, 1));
+    if (fam.mat !== 'tree') geo.setAttribute('iKind', new THREE.InstancedBufferAttribute(kinds, 1));
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-    mesh.receiveShadow = fam.mat === 'city';
+    mesh.receiveShadow = fam.mat === 'city' || fam.mat === 'tree';
     mesh.castShadow = !!fam.shadow && shadows;
     if (fam.shadow) casters.push(mesh);
     group.add(mesh);
@@ -296,6 +330,7 @@ export function buildProps(items: PropItem[], shadows: boolean): PropsBuild {
     loadBaked: () => Promise.resolve(),
     dispose() {
       for (const g of geos) g.dispose();
+      treeMat?.dispose();
       for (const c of group.children) (c as THREE.InstancedMesh).dispose?.();
       group.clear();
     },

@@ -147,9 +147,10 @@ export const STREET_WEST = -450;
 /** The verge between the road and the planes: clipped box, and a few granite guard stones. */
 export const VERGE_BAND: [number, number] = [16, 18];
 const VERGE_SHRUB = 0.75, VERGE_ROCK = 0.12;
-/** The stretches whose verges get the box and the guard stones ([route, from, to]: one short one per
- *  route, as every kind in a cell is a draw call). */
-export const VERGE_ROWS: [number, number, number][] = [[0, 710, 840], [1, 120, 420]];
+/** The stretches whose verges get the box and the guard stones ([route, from, to]: short ones, as
+ *  every kind in a cell is a draw call). The boulevard's plane trees (furniture.ts) now stand over most
+ *  of the Paseo's first, so it has a second south of the Diosa and the Anillo's is 100 m longer. */
+export const VERGE_ROWS: [number, number, number][] = [[0, 710, 840], [0, 1300, 1400], [1, 100, 440]];
 
 /** No-tree areas (ATMOSPHERE 3.2): circles [x, z, r] and boxes. */
 const NO_CIRCLES: [number, number, number][] = [
