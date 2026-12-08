@@ -79,3 +79,17 @@ Every place the build departs from `CITY.md`, and why. Newest last.
   S 3698–3724) and onto the Riva: 420 m, stop at 320 m. The design's left turn between the columns into the
   Piazzetta was too short a stop: finishers at 60 m/s and more hit the wall in its bend. Now a car crossing at
   77 m/s stops on its spot with 100 m to spare, as Japan's test asks. Photo spot 12 moves to the Riva stop.
+
+## P3a, the San Marco group (fitted to P1's boxes; no box moved)
+- BT: the Loggetta is dropped (outside the 12 × 12 m box). C1/C2: steps 4 m across. CT: side wings 3 m wide.
+  DP: balconies project 0.5 m. BA: shifted 0.47 m inside its box. AR: springs at 4.5 m (12.5 m clear), no attic
+  statues. LN: the lions at ±5.5 m. LI and the Mint are one piece in two boxes.
+- Triangles: 24.8k / 4.3k / 0.6k (LOD0/1/2).
+
+## P4a, secondary buildings
+1. The Porta di Terra cable's ends are 15.5 m up (not 14), so the lanterns' bottoms keep the registered 12.5 m;
+   its lowest point is 13.6 m over the road.
+2. LT's shaft is 5.8 m wide, base 0.6 m east, so its 1.5° lean stays inside its box. AS's walls are 18 m (not 21).
+   FR's campanile is 10 m wide on the nave's east side. GW is built only south of Rio Foscari. RS's canopy is 88 m
+   on 12 columns. Arcades use one-sided arch faces.
+- Triangles: 6.3k / 2.1k / 1.2k for all buildings.
