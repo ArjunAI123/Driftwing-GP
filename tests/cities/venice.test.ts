@@ -803,14 +803,6 @@ describe('Venice P4: cityscape', () => {
       expect(bands.length).toBe(2);
     });
   });
-  it.todo('fabricLayout is deterministic, and no two lots overlap');
-  it.todo('the exclusions: LM + 6 m, OPEN_ZONES, water, gardens and parks, the corridor + 4 m, GATE_DRESS + 3 m');
-  it.todo('the height rules near the Volo lines and the flight zones');
-  it.todo('2,000-2,600 lots within 650 m of the routes');
-  it.todo('the campanili keep 120 m from the Campanile d\'Oro and every clearance');
-  it.todo('fabricChecks registers every lot within 40 m of a corridor, and nothing farther');
-  it.todo('canal fronts stand within 0.1 m of the quay wall line');
-  it.todo('the Porta di Terra cable\'s lowest point is at least 12.5 m over the road');
 
   describe('P4b fabric', () => {
     let F: typeof import('../../src/cities/venice/fabricLayout');
@@ -1559,7 +1551,34 @@ describe('Venice P8: race day and the whole city', () => {
     }
   });
 
-  it.todo('the TV bands include GAMEPLAY\'s five, and no TvPlanner camera spot lies inside a band (needs P3 and P4 merged)');
+  it('the TV bands include GAMEPLAY\'s five, and no TvPlanner camera spot lies inside a band', async () => {
+    const { art } = await import('../../src/cities/venice/art');
+    const { PRESETS } = await import('../../src/render/quality');
+    const { TvPlanner, buildBlockers } = await import('../../src/game/tvCams');
+    const { placeProps } = await import('../../src/world/propsLayout');
+    const { placeScenery } = await import('../../src/world/sceneryLayout');
+    const { cityOf } = await import('../../src/cities');
+    const LM = places.LM;
+    const want: Record<string, [string, number, number][]> = {
+      'venice-laguna': [['BT', LM.BT.x, LM.BT.z], ['C1', LM.C1.x, LM.C1.z], ['C2', LM.C2.x, LM.C2.z], ['DT', LM.DT.x, LM.DT.z]],
+      'venice-ponte': [['PT1', LM.PT1.x, LM.PT1.z], ['PT2', LM.PT2.x, LM.PT2.z]],
+    };
+    for (const [id, t] of Object.entries(tracks)) {
+      const xs = art.extras(t, { preset: PRESETS.medium, shadows: false, renderer: null });
+      const bands = xs.flatMap((e) => e.bands ?? []);
+      for (const e of xs) e.dispose();
+      for (const [tag, x, z] of want[id]) expect(bands.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + 3), `${tag} band on ${id}`).toBe(true);
+      if (id === 'venice-laguna') expect(bands.filter((b) => Math.hypot(b.x - LM.AR.x, b.z - LM.AR.z) < 30).length, 'AR piers').toBeGreaterThanOrEqual(2);
+      const props = placeProps(t);
+      const planner = new TvPlanner(t, buildBlockers(placeScenery(t, 1, props), props, bands, cityOf(t.def.city).kit.scenery.bands));
+      planner.finish();
+      for (const sp of planner.spots) {
+        if (!sp) continue;
+        const inside = bands.find((b) => Math.hypot(b.x - sp.x, b.z - sp.z) < b.r && sp.y >= b.y0 && sp.y <= b.y1);
+        expect(inside, `camera at (${sp.x.toFixed(0)}, ${sp.z.toFixed(0)}) on ${id}`).toBeUndefined();
+      }
+    }
+  }, 60_000);
 
   it('SET_PIECES and PHOTO_SPOTS: every s on its route, every camera spot off the road and out of the bands', () => {
     const inBand = (x: number, y: number, z: number) => bands.find((b) => Math.hypot(b.x - x, b.z - z) < b.r && y < b.y1);
