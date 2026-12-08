@@ -20,3 +20,7 @@
 - Glow modes `SCREEN` and `NEON` added to the LED/flood/chase set.
 - Atlases are cached per size for the whole session (painted once, shared by both routes); materials and textures
   are never disposed by an extra.
+- Atlas cells are painted on a small scratch canvas and stamped 3 x 3 times (clipped) into the atlas so the gutters
+  wrap; copying inside the big atlas snapshotted the whole canvas per copy (1.2 s → 77 ms for A at 2048² in headless
+  software rendering; A 1024² 22 ms, C 10 ms, D 12 ms). Speckle is one pre-made dot field per colour set.
+- The atlas is read with v flipped (v runs up the wall, the canvas down), and tiles start at each face's own edge.

@@ -12,3 +12,9 @@
 - **Placeholder medal targets** (P5 re-times): Hora Dorada 97 s, Tormenta 101 s, Noche 216 s, Calima the coast drift
   targets, Último Sol `[1.25, 1.125, 1.04, 0.97] × 100 s`.
 - **Cup unlock 0** until the lead sets the tour's order.
+- **Underpass grade:** the steepest 2 m sample on the underpass ramps is 8.9 % (CITY.md's 8.4 % came from a coarser
+  probe); the test holds it under 9.2 % and every grade under 10 %.
+- **Shared tests that name the tour** (not Madrid's to edit): `tests/career.test.ts` (23 events / 5 championships, the
+  last open event, the weather labels, and the "no event ends before the one before it" rule, which exempts only
+  `japan-cup`'s golden opener: `madrid-cup` opens the same way with Hora Dorada) and `tests/drift-zone.test.ts`
+  (`others.length` 5) fail once Madrid is registered. The lead updates them.

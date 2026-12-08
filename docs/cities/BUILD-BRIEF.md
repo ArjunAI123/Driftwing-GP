@@ -40,7 +40,7 @@ Large binary outputs (renders, dumps) were left out, so some scripts may need a 
 - `src/cities/index.ts`;
 - `src/cities/art.ts`.
 
-A merge conflict there is two added lines; keep both.
+Add your city **at the end** of `CITIES` in `src/cities/index.ts`; the lead sets the final career order. A merge conflict there is two added lines; keep both.
 
 **The engine is shared.** Avoid changing it. If your city truly needs something the engine lacks (rain on a city street, a cave, a rope bridge's sway, an animated animal, a tumbleweed), then:
 - prefer a **new file**, named for the feature, not the city: for example `src/world/ropeBridge.ts` or `src/render/caveLight.ts`;
@@ -163,7 +163,8 @@ node scripts/measure.mjs --dist dist --out <dir> --plan <plan.json>   # draw cal
 ```
 
 - `scripts/measure.mjs` takes a plan, a list of shots like `{ "name": "grid-medium", "quality": "medium", "event": "<id>", "at": "race", "s": 0 }`. Read the top of the file for the fields.
-- `tests/cities/<key>.test.ts` pins your city's numbers as ranges: lengths, gate spans and apexes, steepest grade (≤ 10 %), arch clearances, and ramp and ring rules. `tests/cities.test.ts` must pass for your city.
+- **Don't edit the shared tests** in `tests/` (outside `tests/cities/`). They check every city's routes and events where a rule applies to all, and count only the lead's cities where they list events or labels. If one fails just because your city is registered, tell the lead rather than changing it.
+- `tests/cities/<key>.test.ts` pins your city's numbers as ranges: lengths, gate spans and apexes, steepest grade (≤ 10 %), arch clearances, and ramp and ring rules. Pin your own events, your cup's order through the day, weather labels and drift zones there too. `tests/cities.test.ts` must pass for your city.
 - `npx tsx scripts/map.ts <route id>` draws a top-down map.
 
 ## 7. Commits, pushes and reports

@@ -53,9 +53,10 @@ quad(w, h, p, at?)                                                     // card f
 tris(mat?): number
 ```
 
-Texture coordinates are written for you: on walls, `u` runs along the wall and `v` is the height above the piece's
-lowest point (so storeys line up from each piece's base, and uplights fade with it); on flat faces (|n.y| > 0.7) they
-are plan `x, z`. All geometry ends up non-indexed, merged per material.
+Texture coordinates are written for you: on walls, `u` runs along the wall (to the right as you face it) and `v` is the
+height above the piece's lowest point (so storeys line up from each piece's base, and uplights fade with it); on flat
+faces (|n.y| > 0.7) they are plan `x, z`. Tiles start at each face's own left edge (per face direction within one
+call), so a `quad` with the default tile shows its cell exactly once, upright. All geometry ends up non-indexed, merged per material.
 
 ### How a landmark package builds a district
 

@@ -16,3 +16,10 @@ Choices made while building, in plain language. Package agents write their own n
 - **One headless browser at a time** across all agents (a shared lock file), and one `npm run build` at a time:
   the container has 4 CPUs, and the brief caps browsers at two.
 - **The `sim/` prototypes are missing** from the docs folder; `critic/madridTerrain.ts` and `critic/madrid.ts` stand in.
+
+## Usage cap (8 December 2026)
+
+- The lead asked for at most 3 agents at a time (the owner's weekly usage is near its limit). Seven wave-2 agents were
+  stopped mid-work, their files kept in their worktrees: towers, civic, Avenida, river, props, trees and ponds, sky and
+  effects. Kept running: the look core, La Caldera and the building fabric. Each stopped one is resumed when a slot
+  frees, in the milestone's order (core look first): towers, trees, props, sky, river, civic, Avenida.
