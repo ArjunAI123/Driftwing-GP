@@ -24,6 +24,10 @@ describe('newyork P4: heroes, Lumen Square, neon and screens', () => {
 });
 describe('newyork P5: ground, trees, boats and the skyline', () => {
   it('audit', () => expect(p5()).toEqual([]));
+  it('the far skyline: one mesh under 25 k triangles, clear of both roads, the lighthouse on its fort', async () => {
+    const { audit } = await import('../../src/cities/newyork/audit/skyline');
+    expect(audit()).toEqual([]);
+  });
 });
 describe('newyork P6: rain, steam, light and the El train', () => {
   it('audit', () => expect(p6()).toEqual([]));
