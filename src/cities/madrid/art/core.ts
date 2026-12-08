@@ -131,6 +131,9 @@ export class MadridKit implements Kit {
       if (_a.y < y0) y0 = _a.y;
     }
     const seed = paint.seed ?? seedAt(ch.pos[start], ch.pos[start + 2]);
+    // tiles start at each face's own edge: per face direction, the least u (and plan v) of this piece
+    const uvStart = ch.uv.length;
+    const faceKey: string[] = [];
     for (let t = 0; t < n; t += 3) {
       const o = start + t * 3;
       _a.fromArray(ch.pos, o); _b.fromArray(ch.pos, o + 3); _d.fromArray(ch.pos, o + 6);
@@ -141,6 +144,7 @@ export class MadridKit implements Kit {
       let tx = _f.z, tz = -_f.x;
       const tl = Math.hypot(tx, tz) || 1;
       tx /= tl; tz /= tl;
+      faceKey.push(flat ? 'flat' : `${Math.round(tx * 50)},${Math.round(tz * 50)}`);
       for (let k = 0; k < 3; k++) {
         const x = ch.pos[o + k * 3], y = ch.pos[o + k * 3 + 1], z = ch.pos[o + k * 3 + 2];
         if (flat) ch.uv.push(x, z);
@@ -156,6 +160,23 @@ export class MadridKit implements Kit {
         ch.mat.push(cls);
         ch.seed.push(seed);
         ch.vari.push(variant);
+      }
+    }
+    const lo = new Map<string, [number, number]>();
+    for (let f = 0; f < faceKey.length; f++) {
+      const m0 = lo.get(faceKey[f]) ?? [Infinity, Infinity];
+      for (let k = 0; k < 3; k++) {
+        const i = uvStart + (f * 3 + k) * 2;
+        m0[0] = Math.min(m0[0], ch.uv[i]); m0[1] = Math.min(m0[1], ch.uv[i + 1]);
+      }
+      lo.set(faceKey[f], m0);
+    }
+    for (let f = 0; f < faceKey.length; f++) {
+      const key = faceKey[f], m0 = lo.get(key)!;
+      for (let k = 0; k < 3; k++) {
+        const i = uvStart + (f * 3 + k) * 2;
+        ch.uv[i] -= m0[0];
+        if (key === 'flat') ch.uv[i + 1] -= m0[1];
       }
     }
     if (g !== geo) g.dispose();
