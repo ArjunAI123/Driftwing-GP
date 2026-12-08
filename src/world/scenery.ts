@@ -66,6 +66,14 @@ export interface SceneryBuild {
   dispose(): void;
 }
 
+/** Whether to draw the scenery batched, given whether the GPU has multi-draw: `?scenery=cells` or
+ *  `?scenery=batched` in the address overrides the default (batched wherever multi-draw exists), to
+ *  compare the two on a real GPU. Batched still needs multi-draw. */
+export function sceneryBatched(multiDraw: boolean, search = typeof location === 'undefined' ? '' : location.search) {
+  const mode = new URLSearchParams(search).get('scenery');
+  return multiDraw && mode !== 'cells';
+}
+
 /** The layer of the shadow-casting copies: only the sun's shadow camera draws it (world.ts). */
 export const SCENERY_SHADOW_LAYER = 7;
 /** A near cell draws the simple trees once its nearest tree is this share of the scenery distance
