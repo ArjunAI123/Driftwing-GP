@@ -98,6 +98,31 @@ describe('newyork P6: rain, steam, light and the El train', () => {
     const { audit: p6train } = await import('../../src/cities/newyork/audit/p6train');
     expect(p6train()).toEqual([]);
   });
+  it('no drop falls inside a shelter', async () => {
+    const { sheltered } = await import('../../src/cities/newyork/art/rain');
+    expect(sheltered(-640, 8, 0)).toBe(true); // Iron Avenue under the El
+    expect(sheltered(-640, 12, 0)).toBe(false);
+    expect(sheltered(300, 20, 0)).toBe(true); // the Quay under the Granite deck
+    expect(sheltered(0, 6, 600)).toBe(false);
+  });
+  it('counts by preset', async () => {
+    const { RAIN_COUNTS } = await import('../../src/cities/newyork/art/rain');
+    const { steamPlan } = await import('../../src/cities/newyork/art/steam');
+    const { STREAK_COUNTS } = await import('../../src/cities/newyork/art/lights');
+    expect(RAIN_COUNTS).toEqual({ low: 1000, medium: 2400, high: 4000, ultra: 6000 });
+    expect(STREAK_COUNTS).toEqual({ low: 48, medium: 96, high: 128, ultra: 160 });
+    const puffs = (p: string) => steamPlan(p).reduce((a, v) => a + v.puffs, 0);
+    expect([puffs('low'), puffs('medium'), puffs('high'), puffs('ultra')]).toEqual([16, 11 * 12 + 24, 13 * 16 + 24, 13 * 20 + 24]);
+  });
+  it('road lamp pools are on while the lights extra lives and off after', async () => {
+    const { roadUniforms } = await import('../../src/world/roadMesh');
+    const { lights } = await import('../../src/cities/newyork/art/lights');
+    const { fakeCtx } = await import('../../src/cities/newyork/audit/p6');
+    const x = lights(fakeCtx('medium'));
+    expect(roadUniforms.uLampSpacing.value).toBe(30);
+    for (const e of x) e.dispose();
+    expect(roadUniforms.uLampSpacing.value).toBe(0);
+  });
 });
 describe('newyork P7: crowds, targets and the finish', () => {
   it('audit', () => expect(p7()).toEqual([]));
