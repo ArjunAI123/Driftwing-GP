@@ -105,6 +105,10 @@ export class Vehicle {
   wetness = 0;
   boost = 0; // seconds of boost left
   boostPower = 0.35;
+  /** drift-charged nitro tank (0..1) and active burn state (N / LB / touch) */
+  nitro = 0;
+  nitroActive = false;
+  nitroPower = 0.58;
   // glide
   glideGate: WingGate | null = null;
   glideGateIndex = -1;
@@ -118,6 +122,7 @@ export class Vehicle {
   driftEnabled = true; // false for AI cars
   driftMode = false;
   driftDir = 1;
+  private driftBlend = 0;
   private driftCalm = 0;
   dbg = { aF: 0, aR: 0, FyF: 0, FyR: 0, Nf: 0, Nr: 0, FxR: 0, sR: 1 };
   events: VehicleEvents = { impact: 0, scrape: 0, landed: 0, glideStart: 0, glideEnd: 0, splash: false, backfire: false, shift: 0 };
@@ -206,6 +211,9 @@ export class Vehicle {
     this.glideGateIndex = -1;
     this.wingDeploy = 0;
     this.boost = 0;
+    this.nitroActive = false;
+    this.driftMode = false;
+    this.driftBlend = 0;
     this.index = k;
     this.lat = lat;
     this.gear = speed > 20 ? 3 : 1;
@@ -246,12 +254,12 @@ export class Vehicle {
     let maxSteer = this.maxSteerAt(speed) * lerp(0.75, 1.2, (sens - 0.5));
     if (this.drifting) maxSteer = Math.max(maxSteer, p.steerLock * 0.7);
     let target = input.steer * maxSteer;
-    // countersteer assist: point the front wheels along the slide
-    if (this.assists.stability && this.drifting && !this.airborne) {
-      const counter = clamp(this.slip * 0.85, -p.steerLock, p.steerLock);
-      target = clamp(target + counter * (input.analogSteer ? 0.55 : 0.8), -p.steerLock, p.steerLock);
+    // countersteer assist: gently point the front wheels along the slide without fighting the driver
+    if (this.assists.stability && this.driftBlend > 0.01 && !this.airborne) {
+      const counter = clamp(this.slip * 0.78, -p.steerLock, p.steerLock);
+      target = clamp(target + counter * (input.analogSteer ? 0.5 : 0.58) * this.driftBlend, -p.steerLock, p.steerLock);
     }
-    const rate = (input.analogSteer ? 7 : Math.abs(target) < Math.abs(this.steer) || Math.sign(target) !== Math.sign(this.steer) ? 5.2 : 2.6) * this.steerRate * (input.analogSteer ? 1 : this.assists.steerRate ?? 1) * lerp(1.4, 0.75, speedFactor);
+    const rate = (input.analogSteer ? 7 : Math.abs(target) < Math.abs(this.steer) || Math.sign(target) !== Math.sign(this.steer) ? 5.8 : 3.2) * this.steerRate * (input.analogSteer ? 1 : this.assists.steerRate ?? 1) * lerp(1.4, 0.75, speedFactor);
     this.steer += clamp(target - this.steer, -rate * DT, rate * DT);
     this.steerInput = input.steer;
 
@@ -371,12 +379,14 @@ export class Vehicle {
     const rpmFrac = this.rpm / p.redline;
     let drive = 0;
     if (this.shiftTimer > 0) this.shiftTimer -= DT;
-    else if (input.throttle > 0 && contactFrac > 0) {
+    else if ((input.throttle > 0 || this.nitroActive) && contactFrac > 0) {
+      const thr = this.nitroActive ? Math.max(input.throttle, 1) : input.throttle;
       const torqueE = this.peakTorque * this.torqueShape(rpmFrac) * (rpmFrac > 1.005 ? 0.1 : 1);
-      drive = (torqueE * Math.abs(ratio) * 0.92) / wheelR * input.throttle;
+      drive = (torqueE * Math.abs(ratio) * 0.92) / wheelR * thr;
       // power limit at low speed so first gear is not silly
       drive = Math.min(drive, (this.power * 1.25) / Math.max(4, Math.abs(u)));
-      if (this.boost > 0) drive += (this.power * this.boostPower) / Math.max(10, Math.abs(u));
+      if (this.nitroActive) drive += (this.power * this.nitroPower) / Math.max(8, Math.abs(u));
+      else if (this.boost > 0) drive += (this.power * this.boostPower) / Math.max(10, Math.abs(u));
       if (reversing) drive = -Math.min(drive, 4500);
     }
     // automatic gearbox
@@ -434,14 +444,14 @@ export class Vehicle {
     const steerSign = u >= -0.5 ? 1 : -1;
     const alphaF = Math.atan2(w + this.a * this.yawRate, vden) - this.steer * steerSign;
     const alphaR = Math.atan2(w - this.b * this.yawRate, vden);
-    // rear grip: handbrake, power oversteer, and sliding rubber while drifting
+    // rear grip: handbrake, power oversteer, and smoothly blended sliding rubber while drifting
     let rearMu = mu;
-    if (input.handbrake) rearMu *= 0.45;
-    if (this.driftMode) rearMu *= 0.84;
+    if (input.handbrake) rearMu *= this.driftEnabled ? 0.34 : 0.45;
+    if (this.driftBlend > 0) rearMu *= lerp(1, 0.84, this.driftBlend);
     const powerOver = p.drive !== 'FWD' ? p.driftiness * this.diff * input.throttle * clamp(Math.abs(this.steerInput) + Math.abs(this.slip) * 2, 0, 1) : 0;
     rearMu *= 1 - 0.18 * powerOver;
-    let FyF = -mu * Nf * tyreCurve(alphaF, 0.1, 0.08);
-    let FyR = -rearMu * Nr * tyreCurve(alphaR, 0.095, this.driftMode ? 0.22 : 0.05);
+    let FyF = -mu * Nf * tyreCurve(alphaF, 0.105, 0.07);
+    let FyR = -rearMu * Nr * tyreCurve(alphaR, 0.098, lerp(0.05, 0.2, this.driftBlend));
     let FxF = driveF + brakeFront;
     let FxR = driveR + brakeRear;
     // friction circles
@@ -458,50 +468,60 @@ export class Vehicle {
     Fx = FxF * cs - FyF * sn + FxR + roll;
     Fy = FyF * cs + FxF * sn + FyR;
     torque = this.a * (FyF * cs + FxF * sn) - this.b * FyR;
-    // aero drag
-    const drag = p.drag * speed * speed;
+    // direct nitro thrust: bypasses TCS / tyre saturation so pressing N always surges forward cleanly
+    if (this.nitroActive && contactFrac > 0 && !reversing) {
+      const taper = 1 / (1 + Math.max(0, speed - 55) * 0.012);
+      Fx += m * 8.5 * contactFrac * taper;
+    }
+    // aero drag (slightly cut while nitro is firing so top speed genuinely surges)
+    const drag = p.drag * (this.nitroActive ? 0.82 : 1) * speed * speed;
     Fx -= (u / (speed || 1)) * drag;
     Fy -= (w / (speed || 1)) * drag;
 
-    // ---------- drift mode: steering sets the angle, throttle holds the speed ----------
+    // ---------- drift mode: smooth entry/exit, controllable counter-steer, slip ceiling ----------
     const prevSlip = this.slip;
     this.slip = speed > 3 ? Math.atan2(w, Math.abs(u)) : 0;
     const slipRate = (this.slip - prevSlip) / DT;
     const slipAbs = Math.abs(this.slip);
     if (!this.driftMode) {
-      if (this.driftEnabled && !this.airborne && speed > 12 && slipAbs > 0.17 && (input.handbrake || input.throttle > 0.4)) {
+      const enterSlip = input.handbrake ? 0.08 : 0.14;
+      if (this.driftEnabled && !this.airborne && speed > 10 && slipAbs > enterSlip && (input.handbrake || input.throttle > 0.35)) {
         this.driftMode = true;
         this.driftDir = Math.sign(this.slip) || 1;
         this.driftCalm = 0;
       }
     } else {
-      const calm = slipAbs < 0.1 || Math.sign(this.slip) !== this.driftDir;
+      const calm = slipAbs < 0.085 || Math.sign(this.slip) !== this.driftDir;
       this.driftCalm = calm ? this.driftCalm + DT : 0;
-      if (this.driftCalm > 0.22 || speed < 9 || (this.airborne && this.airTime > 0.6)) this.driftMode = false;
+      if (this.driftCalm > 0.24 || speed < 8 || (this.airborne && this.airTime > 0.6)) this.driftMode = false;
     }
     this.drifting = this.driftMode && !this.airborne;
+    this.driftBlend = clamp(this.driftBlend + (this.drifting ? 10 : -8) * DT, 0, 1);
     this.driftAngle = this.drifting ? slipAbs : 0;
     if (!this.airborne && speed > 6) {
       const I = this.yawInertia * contactFrac;
-      if (this.drifting) {
+      if (this.driftBlend > 0.01) {
         const dir = this.driftDir;
         const into = clamp(-input.steer * dir, -1, 1); // +1 = steering into the corner
-        const target = dir * clamp(0.36 + 0.21 * into + 0.05 * input.throttle - 0.14 * input.brake, 0.06, 0.64);
-        const k = this.assists.stability ? 1 : 0.6;
-        torque += (-(target - this.slip) * 16 + slipRate * 2.2) * I * k;
+        const target = dir * clamp(0.32 + 0.24 * into + 0.06 * input.throttle - 0.14 * input.brake, 0.06, 0.62);
+        const k = (this.assists.stability ? 1 : 0.6) * this.driftBlend;
+        torque += (-(target - this.slip) * 12.5 + slipRate * 2.5) * I * k;
+        // soft ceiling above 0.66 rad keeps aggressive slides controllable instead of spinning out
+        if (slipAbs > 0.66) torque += (this.slip - Math.sign(this.slip) * 0.66) * 24 * I * this.driftBlend;
         if (input.throttle > 0.2) {
           // hold speed through the slide: push along the direction of travel
-          const keep = m * 5.5 * Math.min(slipAbs, 0.7) * input.throttle * (0.6 + 0.4 * p.driftiness) * contactFrac;
+          const keep = m * 5.6 * Math.min(slipAbs, 0.7) * input.throttle * (0.6 + 0.4 * p.driftiness) * contactFrac * this.driftBlend;
           Fx += keep * (u / speed);
           Fy += keep * (w / speed);
         }
-      } else if (slipAbs > 0.1) {
-        // grip driving: quietly catch slides (always on for the AI)
-        const k = this.assists.stability || !this.driftEnabled ? 1 : 0.35;
+      }
+      if (this.driftBlend < 0.99 && slipAbs > 0.1 && !(input.handbrake && this.driftEnabled)) {
+        // grip driving: quietly catch slides (always on for the AI, paused while player pulls handbrake)
+        const k = (this.assists.stability || !this.driftEnabled ? 1 : 0.35) * (1 - this.driftBlend);
         torque += (this.slip - Math.sign(this.slip) * 0.1) * 14 * I * k + slipRate * 1.5 * I * k;
       }
       if (!input.handbrake && !this.drifting && Math.abs(input.steer) < 0.15) {
-        this.yawRate *= 1 - DT * 1.6 * contactFrac; // straighten up when the player lets go
+        this.yawRate *= 1 - DT * 1.8 * contactFrac; // straighten up cleanly when the player lets go
       }
     }
 
@@ -696,7 +716,9 @@ export class Vehicle {
           this.vz -= wl.nz * vn * (1 + e);
           const tx = -wl.nz, tz = wl.nx;
           const vt = this.vx * tx + this.vz * tz;
-          const loss = Math.min(Math.abs(vt), -vn * 0.35 + 0.6 * DT * 9.81 * 0.4);
+          // light barrier grazes slide smoothly instead of scrubbing speed unfairly
+          const scrub = -vn < 6 ? 0.24 : 0.35;
+          const loss = Math.min(Math.abs(vt), -vn * scrub + 0.6 * DT * 9.81 * 0.4);
           this.vx -= tx * Math.sign(vt) * loss;
           this.vz -= tz * Math.sign(vt) * loss;
           ev.impact = Math.max(ev.impact, -vn);
@@ -721,11 +743,14 @@ export class Vehicle {
 
   /** Compact snapshot for rewind. */
   snapshot(): number[] {
-    return [this.x, this.y, this.z, this.heading, this.vx, this.vy, this.vz, this.yawRate, this.pitch, this.roll, this.steer, this.rpm, this.gear, this.index, this.boost, this.wingDeploy, this.glideGateIndex, this.glideTime, this.airTime];
+    return [this.x, this.y, this.z, this.heading, this.vx, this.vy, this.vz, this.yawRate, this.pitch, this.roll, this.steer, this.rpm, this.gear, this.index, this.boost, this.wingDeploy, this.glideGateIndex, this.glideTime, this.airTime, this.nitro, this.driftBlend];
   }
 
   restore(s: number[]) {
     [this.x, this.y, this.z, this.heading, this.vx, this.vy, this.vz, this.yawRate, this.pitch, this.roll, this.steer, this.rpm, this.gear, this.index, this.boost, this.wingDeploy, this.glideGateIndex, this.glideTime, this.airTime] = s;
+    this.nitro = s[19] ?? 0;
+    this.driftBlend = s[20] ?? 0;
+    this.nitroActive = false;
     this.glideGate = this.glideGateIndex >= 0 ? this.track.gates[this.glideGateIndex] : null;
     this.lastHeave = this.y;
     this.heaveStale = true;

@@ -10,6 +10,7 @@ import type { Vehicle } from '../car/physics';
 /** What the sound needs from a car: a physics car, or a car in a replay. */
 export type AudibleCar = Pick<Vehicle, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'speed' | 'rpm' | 'throttle' | 'frozen' | 'def' | 'wetness' | 'surface'> & {
   glideGate: unknown;
+  nitroActive?: boolean;
   events: Pick<Vehicle['events'], 'shift' | 'backfire' | 'scrape'>;
   wheels: Pick<Vehicle['wheels'][number], 'contact' | 'surface' | 'slip'>[];
 };
@@ -353,6 +354,7 @@ export class AudioEngine {
   private surf!: NoiseBed;
   private pines!: NoiseBed;
   private glideWind!: NoiseBed;
+  private nitroBed!: NoiseBed;
   private volumes: Volumes = { master: 0.8, music: 0.55, sfx: 0.8, voice: 0.9 };
   private voiceIndex: Set<string> | null = null;
   private voiceIndexReady: Promise<void> | null = null;
@@ -417,6 +419,7 @@ export class AudioEngine {
     const s = this.sfxGain, n = this.noiseBuf;
     this.wind = new NoiseBed(ctx, n, 'lowpass', 500, 0.5, s);
     this.glideWind = new NoiseBed(ctx, n, 'bandpass', 900, 0.9, s);
+    this.nitroBed = new NoiseBed(ctx, n, 'bandpass', 650, 1.1, s);
     this.tyre = new NoiseBed(ctx, n, 'bandpass', 1150, 7, s);
     this.tyreTone = new NoiseBed(ctx, n, 'bandpass', 2300, 12, s);
     this.gravel = new NoiseBed(ctx, n, 'highpass', 2200, 0.6, s);
@@ -510,6 +513,7 @@ export class AudioEngine {
     const w = paused ? 0 : Math.pow(clamp(speed / 75, 0, 1.3), 2);
     this.wind.set(w * 0.22, 380 + speed * 14);
     this.glideWind.set(paused || !car.glideGate ? 0 : this.streams.has('amb_glide') ? 0.07 : 0.18, 700 + speed * 10);
+    this.nitroBed.set(paused || !car.nitroActive ? 0 : 0.26 * (opts.engine ?? 1), 650 + speed * 18, 0.04);
     // surfaces
     const off = car.surface === 'gravel' || car.surface === 'grass';
     this.gravel.set(paused ? 0 : (off ? 1 : 0) * smoothstep(2, 20, speed) * 0.2);
@@ -557,7 +561,7 @@ export class AudioEngine {
     this.player?.set(900, 0.1, 0, 0, 1);
     for (const r of this.rivals) r?.voice.set(900, 0.1, 0, 0, 1);
     // the surf and pines beds too: they'd hold the last race's level on into the menus
-    for (const b of [this.wind, this.tyre, this.tyreTone, this.gravel, this.spray, this.scrape, this.rain, this.glideWind, this.surf, this.pines]) b.set(0);
+    for (const b of [this.wind, this.tyre, this.tyreTone, this.gravel, this.spray, this.scrape, this.rain, this.glideWind, this.nitroBed, this.surf, this.pines]) b.set(0);
   }
 
   // ---------- one-shots ----------
@@ -661,6 +665,14 @@ export class AudioEngine {
         break;
       case 'boost':
         this.noiseShot('bandpass', 400, 1, 0.3, 0.05, 0.8, 0, 1800);
+        break;
+      case 'boostOn':
+        this.noiseShot('bandpass', 360, 0.9, 0.36, 0.02, 0.45, 0, 2200);
+        this.tone('sawtooth', 160, 0.06, 0.02, 0.32, 0, 520);
+        break;
+      case 'boostFull':
+        this.tone('sine', 880, 0.07, 0.008, 0.22);
+        this.tone('sine', 1318, 0.06, 0.008, 0.3, 0.06);
         break;
       case 'checkpoint':
         this.tone('sine', e.delta !== null && e.delta > 0 ? 587 : 880, 0.07, 0.005, 0.18);

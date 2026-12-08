@@ -39,6 +39,7 @@ export interface CarVisual {
   setSetup(setup: CarSetup, number?: number): void;
   setDeploy(t: number): void;
   setLights(night: number, braking: boolean): void;
+  setBoost(intensity: number, time?: number): void;
   dispose(): void;
 }
 
@@ -469,7 +470,7 @@ function buildBody(def: CarDef) {
 }
 
 function wheelGeometries(def: CarDef, style: number) {
-  const R = def.wheelR, w = def.tyreW, r = R * 0.68;
+  const R = def.wheelR, w = def.tyreW, r = R * (def.aero ? 0.72 : 0.68);
   const prof = [
     new THREE.Vector2(r * 0.98, -w / 2 + 0.01), new THREE.Vector2(R - 0.045, -w / 2), new THREE.Vector2(R - 0.012, -w / 2 + 0.018),
     new THREE.Vector2(R, -w / 2 + 0.05), new THREE.Vector2(R, w / 2 - 0.05), new THREE.Vector2(R - 0.012, w / 2 - 0.018),
@@ -732,7 +733,26 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   const noseZ = zOf(0.04) + 0.01;
   const hlY = (nose[2] + nose[3]) / 2 + 0.01;
   const hlW = nose[6] * HW;
-  if (def.lights === 'bar') {
+  if (def.lights === 'y') {
+    // slim angular Y-shaped LED supercar headlights recessed in a dark carbon visor
+    if (!def.f1) {
+      addPatch(patch(-hlW * 0.96, hlW * 0.96, hlY - 0.055, hlY + 0.06, true, 0.005, 18), trimDecal);
+      for (const sd of [-1, 1]) {
+        const [a, b] = sd < 0 ? [-hlW * 0.93, -hlW * 0.48] : [hlW * 0.48, hlW * 0.93];
+        // main slim LED blade
+        addPatch(patch(a, b, hlY + 0.018, hlY + 0.036, true, 0.009, 10, 1), headMat);
+        // outer lower Y-fork
+        const [fa, fb] = sd < 0 ? [-hlW * 0.93, -hlW * 0.68] : [hlW * 0.68, hlW * 0.93];
+        addPatch(patch(fa, fb, hlY - 0.032, hlY - 0.014, true, 0.009, 6, 1), headMat);
+        // angled inner corner accent
+        const [ca, cb] = sd < 0 ? [-hlW * 0.68, -hlW * 0.56] : [hlW * 0.56, hlW * 0.68];
+        addPatch(patch(ca, cb, hlY - 0.016, hlY + 0.02, true, 0.009, 4, 1), headMat);
+      }
+    } else {
+      // F1 slim nose LED strip
+      addPatch(patch(-hlW * 0.72, hlW * 0.72, hlY - 0.015, hlY + 0.015, true, 0.008, 8, 1), headMat);
+    }
+  } else if (def.lights === 'bar') {
     // a dark visor across the nose holding a light strip, with wider lamps at the corners
     addPatch(patch(-hlW * 0.96, hlW * 0.96, hlY - 0.05, hlY + 0.055, true, 0.005, 18), trimDecal);
     addPatch(patch(-hlW * 0.9, hlW * 0.9, hlY + 0.022, hlY + 0.04, true, 0.009, 18, 1), headMat);
@@ -796,28 +816,88 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     g.translate(h.p.x + h.n.x * 0.002, h.p.y + h.n.y * 0.002, h.p.z + h.n.z * 0.002);
     add(g, 'chrome', false);
   };
-  badge(def.lights === 'bar' ? hlY + 0.08 : hlY, true);
-  // splitter
-  const sp = new THREE.BoxGeometry(HW * 1.9 * nose[6], 0.025, 0.28);
-  sp.translate(0, nose[1] + 0.005, noseZ - 0.08);
-  add(sp, carbon);
+  badge(def.lights === 'bar' || def.lights === 'y' ? hlY + 0.08 : hlY, true);
+  // front splitter / F1 multi-element front wing
+  if (def.f1) {
+    const fwSpan = def.width * 0.96;
+    const fwZ = zOf(0.02);
+    const mainPlane = new THREE.BoxGeometry(fwSpan, 0.028, 0.34);
+    mainPlane.translate(0, 0.13, fwZ);
+    add(mainPlane, carbon);
+    const upperFlap = new THREE.BoxGeometry(fwSpan * 0.92, 0.024, 0.18);
+    upperFlap.rotateX(0.24);
+    upperFlap.translate(0, 0.19, fwZ - 0.1);
+    add(upperFlap, carbon);
+    for (const sd of [-1, 1]) {
+      // front wing endplates
+      const ep = new THREE.BoxGeometry(0.024, 0.24, 0.44);
+      ep.translate(sd * (fwSpan * 0.5), 0.22, fwZ - 0.03);
+      add(ep, carbon);
+      // nose pylons
+      const py = new THREE.BoxGeometry(0.024, 0.12, 0.16);
+      py.translate(sd * 0.13, 0.19, fwZ - 0.02);
+      add(py, carbon);
+    }
+  } else {
+    const spW = HW * (def.aero ? 1.98 : 1.9) * nose[6];
+    const sp = new THREE.BoxGeometry(spW, 0.026, def.aero ? 0.34 : 0.28);
+    sp.translate(0, nose[1] + 0.005, noseZ - 0.06);
+    add(sp, carbon);
+    if (def.aero) {
+      // sculpted carbon splitter endplates & side-skirt blades + deep side-intake strakes
+      for (const sd of [-1, 1]) {
+        const fin = new THREE.BoxGeometry(0.022, 0.11, 0.26);
+        fin.translate(sd * (spW * 0.5), nose[1] + 0.055, noseZ - 0.09);
+        add(fin, carbon);
+        const skirt = new THREE.BoxGeometry(0.09, 0.032, (def.axleR - def.axleF) * def.length * 0.72);
+        skirt.translate(sd * (HW * 0.97), 0.11, zOf((def.axleF + def.axleR) * 0.5));
+        add(skirt, carbon);
+        const iu = def.axleR - 0.13;
+        const is = sampleAt(iu);
+        const blade = new THREE.BoxGeometry(0.045, (is[3] - is[1]) * 0.65, 0.36);
+        blade.rotateY(sd * -0.18);
+        blade.translate(sd * (is[6] * HW * 0.96), (is[1] + is[3]) * 0.5, zOf(iu));
+        add(blade, carbon);
+      }
+    }
+  }
 
-  // tail lights: a dark band with a light bar across it and taller blocks at the ends
+  // tail lights: full-width LED blade with Y-signature ends on supercars, F1 rain lamp on open-wheel
   const tail = sampleAt(0.985);
   const tailZ = zOf(1) - 0.012;
   const tlY = tail[2] + (tail[3] - tail[2]) * 0.55;
   const tlW = tail[6] * HW;
-  addPatch(patch(-tlW * 0.95, tlW * 0.95, tlY - 0.05, tlY + 0.04, false, 0.005, 18), trimDecal);
-  addPatch(patch(-tlW * 0.88, tlW * 0.88, tlY - 0.012, tlY + 0.012, false, 0.009, 18, 1), tailMat);
-  for (const sd of [-1, 1]) {
-    const [a, b] = sd < 0 ? [-tlW * 0.92, -tlW * 0.64] : [tlW * 0.64, tlW * 0.92];
-    addPatch(patch(a, b, tlY - 0.04, tlY + 0.03, false, 0.009, 6, 1), tailMat);
+  if (def.f1) {
+    // central vertical F1 LED rain/brake light
+    const rain = new THREE.BoxGeometry(0.055, 0.11, 0.04);
+    rain.translate(0, tail[1] + 0.19, tailZ - 0.02);
+    add(rain, tailMat, false);
+  } else {
+    addPatch(patch(-tlW * 0.95, tlW * 0.95, tlY - 0.05, tlY + 0.045, false, 0.005, 18), trimDecal);
+    addPatch(patch(-tlW * 0.88, tlW * 0.88, tlY - 0.011, tlY + 0.011, false, 0.009, 18, 1), tailMat);
+    for (const sd of [-1, 1]) {
+      const [a, b] = sd < 0 ? [-tlW * 0.92, -tlW * 0.64] : [tlW * 0.64, tlW * 0.92];
+      if (def.lights === 'y') {
+        addPatch(patch(a, b, tlY + 0.018, tlY + 0.036, false, 0.009, 6, 1), tailMat);
+        addPatch(patch(a, b, tlY - 0.038, tlY - 0.02, false, 0.009, 6, 1), tailMat);
+      } else {
+        addPatch(patch(a, b, tlY - 0.04, tlY + 0.03, false, 0.009, 6, 1), tailMat);
+      }
+    }
+    badge(tlY - 0.09, false);
   }
-  badge(tlY - 0.09, false);
-  // diffuser
-  const dif = new THREE.BoxGeometry(tail[6] * HW * 1.6, 0.16, 0.35);
+  // sculpted carbon rear diffuser with vertical aero strakes
+  const difW = Math.max(tail[6] * HW * 1.65, def.f1 ? 0.95 : 0);
+  const dif = new THREE.BoxGeometry(difW, 0.15, 0.36);
   dif.translate(0, tail[1] + 0.02, zOf(0.96));
-  add(dif, 'trim');
+  add(dif, def.aero || def.f1 ? carbon : 'trim');
+  if (def.aero || def.f1) {
+    for (let k = -2; k <= 2; k++) {
+      const strake = new THREE.BoxGeometry(0.02, 0.16, 0.38);
+      strake.translate((k / 2) * difW * 0.42, tail[1] + 0.02, zOf(0.965));
+      add(strake, carbon);
+    }
+  }
   const exhaustPos: THREE.Vector3[] = [];
   const exN = def.exhausts;
   for (let k = 0; k < exN; k++) {
@@ -867,11 +947,48 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
     mouth.translate(0, rs[5] + 0.035, zOf(ru) - 0.1 + 0.181);
     add(mouth, 'interior', false);
   }
+  // F1 open-wheel cockpit halo, dorsal shark fin, side-pod mouths & exposed double-wishbone suspension
+  if (def.f1) {
+    const cz = zOf(0.47);
+    const haloRing = new THREE.TorusGeometry(0.32, 0.028, 8, 20, Math.PI);
+    haloRing.rotateX(Math.PI / 2);
+    haloRing.rotateZ(Math.PI);
+    haloRing.scale(1.0, 1, 1.45);
+    haloRing.translate(0, 0.82, cz + 0.08);
+    add(haloRing, carbon);
+    // central front halo pillar
+    const pillar = new THREE.BoxGeometry(0.035, 0.24, 0.06);
+    pillar.rotateX(-0.45);
+    pillar.translate(0, 0.72, cz + 0.44);
+    add(pillar, carbon);
+    // driver helmet in the open cockpit (uses accent colour like a racing helmet)
+    const helmet = new THREE.SphereGeometry(0.145, 14, 10);
+    helmet.translate(0, 0.78, cz - 0.04);
+    add(helmet, caliperMat);
+    // dorsal shark fin along the engine cover
+    const fin = new THREE.BoxGeometry(0.022, 0.26, 1.05);
+    fin.translate(0, 0.85, zOf(0.73));
+    add(fin, carbon);
+    // exposed upper & lower double-wishbone suspension arms to all 4 wheels
+    for (const [au, bodyHalf] of [[def.axleF, 0.22], [def.axleR, 0.24]] as const) {
+      const wz = zOf(au);
+      const hubX = HW - def.tyreW * 0.55;
+      const armLen = Math.max(0.25, hubX - bodyHalf);
+      for (const sd of [-1, 1]) {
+        for (const [ay, azOff] of [[def.wheelR + 0.09, 0.1], [def.wheelR + 0.09, -0.1], [def.wheelR - 0.08, 0.08], [def.wheelR - 0.08, -0.08]] as const) {
+          const arm = new THREE.BoxGeometry(armLen, 0.022, 0.03);
+          arm.rotateY(sd * azOff * 1.1);
+          arm.translate(sd * (bodyHalf + armLen * 0.5), ay, wz + azOff * 0.5);
+          add(arm, carbon);
+        }
+      }
+    }
+  }
   // rear wing
   if (def.wing === 'big' || def.wing === 'swan') {
     const wu = 0.93;
     const ws = sampleAt(wu);
-    const span = def.width * (def.wing === 'big' ? 0.92 : 0.82);
+    const span = def.width * (def.f1 ? 0.76 : def.wing === 'big' ? 0.92 : 0.82);
     const shape = new THREE.Shape();
     const chord = def.wing === 'big' ? 0.36 : 0.3;
     shape.moveTo(0, 0);
@@ -983,6 +1100,24 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   };
   const wl = makeWing(1), wr = makeWing(-1);
 
+  // dynamic nitro exhaust flames (hidden when not boosting, so idle draw count stays minimal)
+  const flamePositions = exhaustPos.length ? exhaustPos : [new THREE.Vector3(-0.24, tail[1] + 0.11, tailZ - 0.04), new THREE.Vector3(0.24, tail[1] + 0.11, tailZ - 0.04)];
+  const flameGeos: THREE.BufferGeometry[] = [];
+  for (const fp of flamePositions) {
+    const cone = new THREE.ConeGeometry(0.068, 0.82, 10, 1, true);
+    cone.rotateX(-Math.PI / 2);
+    cone.translate(fp.x, fp.y, fp.z - 0.41);
+    flameGeos.push(cone);
+  }
+  const flameMat = new THREE.MeshBasicMaterial({
+    color: 0x33e8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+  materials.push(flameMat);
+  const boostFlame = new THREE.Mesh(merge(flameGeos), flameMat);
+  boostFlame.name = 'boost-flame';
+  boostFlame.visible = false;
+  body.add(boostFlame);
+
   const contactMat = new THREE.MeshBasicMaterial({
     map: getContactTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
@@ -1026,8 +1161,17 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
       }
     },
     setLights(night: number, braking: boolean) {
-      headMat.emissiveIntensity = 0.5 + night * 5;
-      tailMat.emissiveIntensity = (0.6 + night * 2.2) * (braking ? 3.2 : 1);
+      headMat.emissiveIntensity = 0.65 + night * 5.2;
+      tailMat.emissiveIntensity = (0.7 + night * 2.4) * (braking ? 3.5 : 1);
+    },
+    setBoost(intensity: number, time = 0) {
+      const on = intensity > 0.02;
+      boostFlame.visible = on;
+      if (on) {
+        const flicker = 0.86 + 0.24 * Math.sin(time * 58) + 0.12 * Math.sin(time * 97);
+        boostFlame.scale.set(0.85 + 0.25 * intensity, 0.85 + 0.25 * intensity, (0.55 + 0.85 * intensity) * flicker);
+        flameMat.opacity = Math.min(1, 0.45 + 0.55 * intensity);
+      }
     },
     dispose() {
       root.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
