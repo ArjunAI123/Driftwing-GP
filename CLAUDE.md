@@ -6,9 +6,21 @@ racer with 25 courses, ghosts, leaderboards and multiplayer. It **replaces** the
 prototype that used to live here. That old version is still in git history if anything needs to be
 recovered — do not restore it or mix the two codebases.
 
+## Instructions from the project owner (follow these exactly)
+> "use this driftwing gp file, and keep the mechanics (but change the drifting to actual drifing that charges up nitros that you can use by pressing n) but keep improving the graphics and all the look and feel and ui."
+
+In practice:
+- **Use this codebase** (the Driftwing GP game in this repo). Do not start over or bring back the old prototype.
+- **Keep the existing mechanics** (courses, physics feel, lessons, ghosts, leaderboards, multiplayer) — with one change:
+- **Real drifting that charges nitro.** Make drifting an actual controllable slide (the rear steps out, you
+  counter-steer, smoke and tyre squeal). Drifting fills a **nitro meter** (longer, faster, cleaner drifts fill it
+  faster). Press **N** to fire nitro for a speed boost that drains the meter. Show the meter in the HUD, add a
+  boost effect (FOV kick, flame/trail, sound), and give touch and controller players a nitro button too.
+- **Then keep improving the graphics, look and feel, and UI** — see the priorities below.
+
 ## Your job: refine the graphics, look and feel
-Make the game look as close to a modern console racer (Forza Horizon is the reference) as a browser can,
-**without changing how it plays**. Priorities, in order:
+Make the game look as close to a modern console racer (Forza Horizon is the reference) as a browser can.
+Apart from drift + nitro, don't change how it plays. Priorities, in order:
 
 1. **Lighting** — better sun/shadow quality (shadow camera fitted to the car, sharper contact shadows),
    richer sky and image-based lighting per theme, time-of-day warmth.
@@ -34,9 +46,11 @@ Make the game look as close to a modern console racer (Forza Horizon is the refe
 - `src/courses/` — track geometry and gates. **Do not edit** (see rules).
 
 ## Hard rules
-- **Do not change gameplay.** The CORE block in `src/game.html` (physics, fixed 1/120 s step, race logic)
-  and everything in `src/courses/` must stay byte-for-byte the same — the tests compare them against the
-  original. Ghosts, leaderboards and daily challenges break if physics changes.
+- **The only gameplay change allowed is drift + nitro.** Otherwise leave the CORE block in `src/game.html`
+  (physics, fixed 1/120 s step, race logic) and `src/courses/` alone. Keep the physics deterministic
+  (no randomness or frame-rate dependence in the drift/nitro code), update the core tests and snapshots that
+  the change affects, and start fresh leaderboards/ghosts for the new handling (change the board namespace
+  rather than mixing old and new times).
 - **Keep it one self-contained page.** `python3 build.py` must still produce `dist/driftwinggp.html`.
 - **Performance:** hold 60 fps on a mid-range laptop. Put expensive effects behind a **Graphics: Low /
   Medium / High** setting (default Medium, auto-drop to Low if frame time stays high).
@@ -53,7 +67,8 @@ python3 build.py                     # must succeed
 Open `dist/driftwinggp.html?test=scenery` and `?test=race&only=lava-gorge` in a browser if you can.
 
 ## How to deliver
-- Work on a branch, small focused commits, one PR per area (lighting, materials, post, effects, UI).
+- Work on a branch, small focused commits, one PR per area. Do **drift + nitro first**, then lighting,
+  materials, post-processing, effects, UI.
 - In each PR description: what changed, before/after screenshots from `tests/shot.sh` if you can make
   them, and any performance cost.
 - Never push straight to `main`.
