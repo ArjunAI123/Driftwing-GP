@@ -10,7 +10,7 @@ import { module as waterfront } from './art/waterfront';
 import { module as nature } from './art/nature';
 import { module as atmo } from './art/atmo';
 import { module as raceday } from './art/raceday';
-import { sceneryGeometry } from './art/nature/trees';
+import { sceneryGeometry, sceneryColour } from './art/nature/trees';
 import { buildProps } from './art/nature/props';
 import { postcard } from './art/raceday/postcard';
 
@@ -19,6 +19,7 @@ export const MODULES: ArtModule[] = [landmarks, cityscape, waterfront, nature, a
 
 export const art: CityArt = {
   sceneryGeometry,
+  sceneryColour,
   buildProps,
   postcard,
   extras(track, ctx) {
