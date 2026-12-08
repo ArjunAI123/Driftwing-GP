@@ -9,12 +9,14 @@ import { audit as p4 } from '../../src/cities/newyork/audit/p4';
 import { audit as p5 } from '../../src/cities/newyork/audit/p5';
 import { audit as p6 } from '../../src/cities/newyork/audit/p6';
 import { audit as p7 } from '../../src/cities/newyork/audit/p7';
+import { audit as street } from '../../src/cities/newyork/audit/street';
 
 describe('newyork P1: routes, land, events and checks', () => {
   it('audit', () => expect(p1()).toEqual([]));
 });
 describe('newyork P2: look core, districts and street', () => {
   it('audit', () => expect(p2()).toEqual([]));
+  it('street furniture: clear of the corridors, flight zones and glide lines; set pieces in place', () => expect(street()).toEqual([]), 30000);
 });
 describe('newyork P3: civil structures', () => {
   it('audit', () => expect(p3()).toEqual([]));
