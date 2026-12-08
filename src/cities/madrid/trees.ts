@@ -1,6 +1,6 @@
-// Madrid's scenery kit (CITY.md 9; ATMOSPHERE 3): five kinds, London planes, white poplars, groves of
-// holm oak and stone pine, stone pines and cypresses, and the `pick` that grows them in ATMOSPHERE
-// 3.2's zones. Pure TS (no three.js).
+// Madrid's scenery kit (CITY.md 9; ATMOSPHERE 3): six kinds, London planes, white poplars, groves of
+// holm oak and stone pine, stone pines, clipped box and topiary (`shrub`) and granite boulders (`rock`),
+// and the `pick` that grows them in ATMOSPHERE 3.2's zones. Pure TS (no three.js).
 //
 // The framework scatters round the loaded route only and gives `pick` no road distance, so this file
 // keeps its own: both routes' centre lines (the same Catmull-Rom spline the Track builds, sampled
@@ -13,16 +13,17 @@ import type { SceneryKit } from '../types';
 import { PASEO, ANILLO } from './routes';
 import { LM } from './places';
 
-export const SCENERY_KINDS = ['plane', 'poplar', 'grove', 'pine', 'cypress'];
+export const SCENERY_KINDS = ['plane', 'poplar', 'grove', 'pine', 'shrub', 'rock'];
 
-const RADIUS: Record<string, number> = { plane: 4.0, poplar: 3.1, grove: 10.8, pine: 4.6, cypress: 0.95 };
+const RADIUS: Record<string, number> = { plane: 4.0, poplar: 3.1, grove: 10.8, pine: 4.6, shrub: 1.4, rock: 1.2 };
 
 const BANDS: Record<string, [number, number, number][]> = {
   plane: [[0.4, 0, 4.2], [4.0, 4.2, 9.4]],
   poplar: [[0.35, 0, 6], [3.1, 6, 18]],
   grove: [[10.8, 0.5, 7.1]],
   pine: [[0.45, 0, 9.6], [4.3, 8.7, 11.7]],
-  cypress: [[0.95, 0, 11.1]],
+  shrub: [[1.4, 0, 2.8]],
+  rock: [[1.2, 0, 1.0]],
 };
 
 /** No tree this close to either route's centre line (m). */
@@ -123,7 +124,7 @@ export const ZONES: Zone[] = [
   { id: 'alameda-groves', box: [170, 1100, -390, 250], kind: 'grove', per: 4000, skip: [420, 620, -110, -50] },
   // 200 per tree over the whole garden, so 175 on what the monument's clearing leaves
   { id: 'espana', box: [-850, -750, -55, 35], kind: 'plane', per: 175 },
-  { id: 'cuesta', box: [-1300, -920, -130, 250], kind: 'cypress', per: 700 },
+  { id: 'cuesta', box: [-1300, -920, -130, 250], kind: 'pine', per: 700 },
   { id: 'pine-walk', box: [-1420, -1300, -600, 450], kind: 'pine', per: 900 },
   { id: 'casa-de-campo', box: [-2400, -1545, -1000, 1600], kind: 'grove', per: 2000 },
 ];
@@ -137,7 +138,7 @@ export const ROWS: RowZone[] = [
   { id: 'east-bank', x: -1435, z0: -994, z1: 300, kind: 'poplar', every: 11 },
   { id: 'beach', x: -1330, z0: 450, z1: 860, kind: 'pine', every: 12 },
 ];
-/** The Jardines de la Cuesta grow stone pines west of this x, cypresses east of it. */
+/** The Jardines de la Cuesta grow stone pines west of this x, clipped topiary east of it. */
 export const CUESTA_PINES = -1200;
 export const ROW_HALF = 5, ROW_HALF_FAR = 7;
 
@@ -149,6 +150,11 @@ export const AVENUE_ROWS: [number, number, number][] = [
 ];
 /** Plane trees grow this far from the centre line in the avenue windows (CITY.md 9). */
 export const AVENUE_BAND: [number, number] = [18.1, 20.1];
+/** The verge between the road and the planes: clipped box, and a few granite guard stones. */
+export const VERGE_BAND: [number, number] = [16, 18];
+const VERGE_SHRUB = 0.45, VERGE_ROCK = 0.1;
+/** The avenue windows whose verges also get guard stones (one per route keeps the calls down). */
+export const ROCK_ROWS = [0, 2];
 
 /** No-tree areas (ATMOSPHERE 3.2): circles [x, z, r] and boxes. */
 const NO_CIRCLES: [number, number, number][] = [
@@ -194,8 +200,14 @@ function pick(biome: string, x: number, z: number, _h: number, slope: number, r:
   let kind: string | null = null;
   if (biome === 'avenue') {
     // avenue planes: a loose line each side, 18.1-20.1 m from the centre line, in the windows
-    for (const [ri, s0, s1] of AVENUE_ROWS) {
-      if (d[ri] >= AVENUE_BAND[0] && d[ri] <= AVENUE_BAND[1] && s[ri] >= s0 && s[ri] <= s1) { kind = 'plane'; break; }
+    for (const [w, [ri, s0, s1]] of AVENUE_ROWS.entries()) {
+      if (s[ri] < s0 || s[ri] > s1) continue;
+      if (d[ri] >= AVENUE_BAND[0] && d[ri] <= AVENUE_BAND[1]) { kind = 'plane'; break; }
+      if (d[ri] >= VERGE_BAND[0] && d[ri] < VERGE_BAND[1]) {
+        if (ROCK_ROWS.includes(w) && r < VERGE_ROCK) { kind = 'rock'; break; }
+        if (r >= VERGE_ROCK && r < VERGE_ROCK + VERGE_SHRUB) { kind = 'shrub'; break; }
+        return null;
+      }
     }
     if (!kind) return null;
   } else {
@@ -214,9 +226,9 @@ function pick(biome: string, x: number, z: number, _h: number, slope: number, r:
       if (!zn) return null;
       const p = Math.min(1, cell / zn.per);
       if (r >= p) return null;
-      // the Jardines de la Cuesta: cypress walks on the upper terraces, stone pines on the lower slopes
-      // west of x -1200 (a far cell's edge), so few of the scatter's cells draw both kinds
-      kind = zn.id === 'cuesta' ? (x < CUESTA_PINES ? 'pine' : 'cypress') : zn.kind;
+      // the Jardines de la Cuesta: clipped topiary walks on the upper terraces, stone pines on the lower
+      // slopes west of x -1200 (a far cell's edge), so few of the scatter's cells draw both kinds
+      kind = zn.id === 'cuesta' && x >= CUESTA_PINES ? 'shrub' : zn.kind;
     }
   }
   if (onLandmark(x, z, RADIUS[kind])) return null;
@@ -230,10 +242,14 @@ export const scenery: SceneryKit = {
   bands: BANDS,
   pick,
   scale(kind, v, far) {
-    const s = kind === 'grove' ? 0.85 + v * 0.3 : 0.82 + v * 0.4;
-    return far && kind === 'cypress' ? s * 1.15 : s;
+    void far;
+    return kind === 'grove' ? 0.85 + v * 0.3 : kind === 'rock' ? 0.7 + v * 0.6 : 0.82 + v * 0.4;
   },
-  drop(kind, scale) {
-    return kind === 'grove' ? 0.4 * scale : 0.25;
+  drop(kind, scale, slope) {
+    if (kind === 'grove') return 0.4 * scale;
+    // a shrub's or a boulder's flat base: sunk so its uphill edge meets the slope and the downhill
+    // edge never hangs
+    if (kind === 'shrub' || kind === 'rock') return 0.12 + Math.min(slope, 1) * RADIUS[kind] * scale;
+    return 0.25;
   },
 };

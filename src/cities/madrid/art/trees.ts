@@ -1,7 +1,7 @@
 // Madrid's tree shapes and colours (CITY.md 9; ATMOSPHERE 3.1): pollarded London planes with mottled
 // bark, tall white poplars, groves of holm oak and stone pine (five crowns as one instance), stone
-// pines and cypresses (the retired coast's shapes, kept here as Madrid's own copies).
-// Shapes from atmo/trees2.ts, built with the shared blob/trunk/assemble helpers.
+// pines (the retired coast's shape, kept here as Madrid's own copy), clipped box with a topiary column,
+// and granite boulders. Shapes from atmo/trees2.ts, built with the shared blob/trunk/assemble helpers.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -99,9 +99,9 @@ function grove(lod: number) {
   return assemble(parts, new THREE.Vector3(0, 4, 0));
 }
 
-// ---------- pine and cypress: the coast's stone pine and cypress ----------
+// ---------- pine: the coast's stone pine ----------
 
-const BARK = C('#5b4a3a'), BARK_PINE = C('#6a5240');
+const BARK_PINE = C('#6a5240');
 
 function stonePine(lod: number, rng: () => number) {
   const parts: Part[] = [];
@@ -127,25 +127,36 @@ function stonePine(lod: number, rng: () => number) {
   return assemble(parts, new THREE.Vector3(0.6, H + 0.2, 0));
 }
 
-function cypress(lod: number) {
-  const parts: Part[] = [];
-  parts.push({ geo: trunk(1.2, 0.18, 0.15, 5, [0, 0]), colour: BARK, sway: 0 });
+// ---------- shrub: a clipped topiary column between two box balls (2.8 m), flat at the foot ----------
+
+function shrub(lod: number) {
   const prof: THREE.Vector2[] = [];
-  const steps = lod ? 5 : 9;
+  const steps = lod ? 4 : 6;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
-    const r = 0.95 * Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.92 + 0.12), 0.8) * (1 - t * 0.35) + 0.02;
-    prof.push(new THREE.Vector2(Math.max(0.02, r), 0.6 + t * 10.5));
+    prof.push(new THREE.Vector2(Math.max(0.03, 0.55 * Math.sin(Math.min(1, 0.25 + t) * Math.PI * 0.62) * (1 - t * 0.55)), t * 2.8));
   }
-  const g = new THREE.LatheGeometry(prof, lod ? 6 : 9);
+  prof[0].x = 0.42;
+  const parts: Part[] = [{ geo: new THREE.LatheGeometry(prof, lod ? 5 : 7), colour: C('#2f4a2a'), sway: 0.15, shade: [0.5, 1.05] }];
+  const balls: [number, number, number][] = lod ? [[0.85, 0, 0.62]] : [[0.85, 0.1, 0.62], [-0.7, -0.45, 0.52]];
+  for (const [k, [x, z, r]] of balls.entries()) {
+    // squashed a little and set down so the bottom touches the ground
+    parts.push({ geo: blob(lod || k ? 0 : 1, [r, r * 0.85, r], [x, r * 0.8, z], 0.1), colour: C('#3d5a2e'), sway: 0.1, shade: [0.5, 1.05] });
+  }
+  return assemble(parts, new THREE.Vector3(0, 1.1, 0));
+}
+
+// ---------- rock: a grey granite boulder with a flat base (1 m) ----------
+
+function rock(lod: number) {
+  const g = new THREE.IcosahedronGeometry(1, lod ? 0 : 1);
   const p = g.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
-    const k = 1 + (posHash(Math.round(p.getX(i) * 50), p.getY(i), Math.round(p.getZ(i) * 50)) - 0.5) * 0.25;
-    p.setX(i, p.getX(i) * k);
-    p.setZ(i, p.getZ(i) * k);
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 0.78 + posHash(x, y, z) * 0.4;
+    p.setXYZ(i, x * k * 1.15, Math.max(-0.3, y * k * 0.7) + 0.3, z * k);
   }
-  parts.push({ geo: g, colour: C('#2c4325'), sway: 0.6, shade: [0.55, 1.05] });
-  return assemble(parts, new THREE.Vector3(0, 5.5, 0));
+  return assemble([{ geo: g, colour: C('#9a948a'), sway: 0, shade: [0.62, 1.05] }], null);
 }
 
 /** One kind's shape at scale 1, at a level of detail (0 is the nearest, 1 the simple far one). */
@@ -156,18 +167,20 @@ export function madridTree(kind: string, lod: number): THREE.BufferGeometry {
     case 'poplar': return poplar(lod);
     case 'grove': return grove(lod);
     case 'pine': return stonePine(lod, rng);
-    default: return cypress(lod);
+    case 'shrub': return shrub(lod);
+    default: return rock(lod);
   }
 }
 
 /** Per-tree colour from a 0..1 tint: planes a little yellower or greener, poplars silvery, the
- *  groves' holm oaks darker or drier, the conifers barely varied. */
+ *  groves' holm oaks darker or drier, granite lighter or warmer, the rest barely varied. */
 export function madridColour(kind: string, t: number, out: THREE.Color) {
   const j = (t * 7.3) % 1, k = (t * 3.1) % 1;
   switch (kind) {
     case 'plane': return out.setRGB(0.9 + t * 0.2, 0.9 + j * 0.16, 0.82 + k * 0.14);
     case 'poplar': return out.setRGB(0.92 + t * 0.12, 0.94 + j * 0.1, 0.92 + k * 0.14);
     case 'grove': return out.setRGB(0.84 + t * 0.26, 0.86 + j * 0.2, 0.84 + k * 0.16);
+    case 'rock': { const v = 0.88 + t * 0.2; return out.setRGB(v, v * (0.97 + j * 0.03), v * (0.94 + k * 0.04)); }
     default: return out.setRGB(0.9 + t * 0.14, 0.92 + j * 0.12, 0.9 + k * 0.12);
   }
 }

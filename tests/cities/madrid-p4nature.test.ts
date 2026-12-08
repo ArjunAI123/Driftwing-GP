@@ -47,15 +47,16 @@ function slopeAt(x: number, z: number) {
 }
 
 describe('P4 nature: trees and ponds', () => {
-  it('has five kinds with shapes at the designed triangle counts', () => {
-    expect(SCENERY_KINDS).toEqual(['plane', 'poplar', 'grove', 'pine', 'cypress']);
+  it('has six kinds with shapes at the designed triangle counts', () => {
+    expect(SCENERY_KINDS).toEqual(['plane', 'poplar', 'grove', 'pine', 'shrub', 'rock']);
     expect(scenery.kinds.length).toBeLessThanOrEqual(6);
-    const tris: Record<string, [number, number]> = { plane: [340, 64], poplar: [296, 44], grove: [320, 40], pine: [472, 50], cypress: [192, 90] };
+    const tris: Record<string, [number, number]> = { plane: [340, 64], poplar: [296, 44], grove: [320, 40], pine: [472, 50] };
     const c = new THREE.Color();
     for (const k of SCENERY_KINDS) {
       for (const lod of [0, 1]) {
         const g = madridTree(k, lod);
-        expect(g.getAttribute('position').count / 3, `${k} LOD${lod}`).toBe(tris[k][lod]);
+        if (tris[k]) expect(g.getAttribute('position').count / 3, `${k} LOD${lod}`).toBe(tris[k][lod]);
+        else expect(g.getAttribute('position').count / 3, `${k} LOD${lod}`).toBeLessThanOrEqual(lod ? 60 : 200);
         expect(g.getAttribute('color')).toBeTruthy();
         expect(g.getAttribute('aSway')).toBeTruthy();
         g.computeBoundingBox();
