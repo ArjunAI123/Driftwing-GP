@@ -2,6 +2,24 @@
 
 What changed in Driftwing GP, newest first. Every entry matches commits on GitHub, so the dates show the game was made during the jam.
 
+## 7 December 2026
+
+### The world tour begins at Lake Kagami
+- **Driftwing GP is now a world tour of cinematic roads, and its first stop is Lake Kagami** in an invented corner of Japan, under Mount Takane, a snow-capped volcano that is in view from almost everywhere.
+- **Thousand Gates**, a sprint: slide through the Bamboo Esses (a drift zone where every slide counts double), climb the shrine hill through a tunnel of vermilion torii gates to the great gate with the volcano dead ahead, fly the Koi Garden's wing gate over the pond and its red bridge, then plunge to the lake and race the Mirror Causeway to the line.
+- **Mirror Lake**, a circuit: up Lantern Street, a glide across the mouth of Heron Inlet, the north shore past the inns and boathouses, then south over the Mirror Causeway's hump bridge and back under the shrine hill.
+- **The Kagami Cup**, five events over one long day: Golden Gates at golden hour, Mirror at Dawn as the mist lifts off the lake, Plum Rain (rain on the shrine hill that clears to show the mountain at the lake), Diamond Takane (finish two laps before the sun sets straight into the volcano's crater) and Thousand Lanterns, three laps from dusk into a lantern-lit night with a shower on lap two.
+- The title screen opens on Mount Takane, and the event cards show the gates under the volcano and the volcano mirrored in the lake.
+
+### The Solmara Coast is retired
+- The coast's five routes (Corniche Alta, Porto Lume, Gull Point, Greywater Pines and Halvard Pass) and its 18 events have left the game.
+- **Your money, cars, upgrades and liveries are kept.** Medals, best times, championship results and titles from the coast are cleared, and so are its ghosts (their space in your browser is freed).
+
+### Fixes
+- Rivals no longer ride the outside wall through fast bends: running wide with the wheel at full lock, they lift off the throttle until the nose comes back, as a driver would.
+- A car slowing to a stop by itself (past the line, or when the sun sets on a point-to-point run) now brakes hard enough for a tight bend ahead instead of running into the wall.
+- Rocks and bushes on slopes sit into the ground instead of hanging off it.
+
 ## 5 December 2026
 
 ### Play it in a browser
