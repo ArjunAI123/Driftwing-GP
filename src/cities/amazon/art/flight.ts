@@ -154,7 +154,7 @@ function earthBank(kit: Kit, lod: Lod, t: Track, r: RampSite, side: 1 | -1, seed
   const gy = ground(t, p.x, p.z, i);
   const yaw = acrossYaw(t, i);
   kit.at(placeAt(p.x, gy, p.z, yaw));
-  kit.blob({ cell: CELL.mud, tint: RC.earth, moss: 0.8 }, lod === 0 ? 1 : 0, [2.2, 1.4, len / 2 + 2], [0, 0.1, 0], 0.25, 0.4);
+  kit.blob({ cell: CELL.mud, tint: (_x, y) => (y > 1.1 ? '#a8643e' : RC.earth) }, lod === 0 ? 1 : 0, [2.2, 1.4, len / 2 + 2], [0, 0.1, 0], 0.25, 0.4);
   kit.at(null);
   if (lod < 2) for (let k = 0; k < 2; k++) {
     const along = (k ? -1 : 1) * (len / 2 - 1);
@@ -164,7 +164,7 @@ function earthBank(kit: Kit, lod: Lod, t: Track, r: RampSite, side: 1 | -1, seed
       return V(w.x, ground(t, w.x, w.z, j) + up, w.z);
     };
     const pts = [q(along - 1, 3.8, -0.5), q(along, 2.8, 1.2), q(along + 0.6, 1.6, 1.0), q(along + 1, 0.4, -0.4)];
-    kit.tube({ cell: CELL.kapok, tint: RC.kapok, moss: 0.7 }, pts, [0.7, 0.6, 0.45, 0.35], lod === 0 ? 5 : 4);
+    kit.tube({ cell: CELL.kapok, tint: RC.kapokDark, moss: 0.7 }, pts, [0.7, 0.6, 0.45, 0.35], lod === 0 ? 5 : 4);
   }
   // the marker pole at the lip, 4 m beyond the corridor
   const m = t.pointAt(lip, side * (corridor(t, lip) + BEYOND + 0.3));

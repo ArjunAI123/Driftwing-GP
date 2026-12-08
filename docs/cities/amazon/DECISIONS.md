@@ -46,6 +46,9 @@ Each build package records its design decisions and measurements in its own sect
 - **Lily jetty:** log piles every 6 m under the kicker band, broken boards 1.8 m under the road on both sides, ten
   4-triangle net floats per side.
 - **Closure lanterns:** two 3 m poles just beyond the closure's reach, a lantern and a halo each (the `small` class).
+- **Shots** (Medium, P2's look merged, no trees or spans yet; `/home/user/shots-p3/`, not in git): Leap lip 180 draws /
+  611 k triangles; Causeway Step 198 / 576 k (the bowls' flames read as a dotted line down both edges); Turnstile
+  bank 173 / 492 k; Hollow bank 188 / 509 k; Lily Lagoon at night 121 / 227 k. Whole frames, base included.
 
 
 ## P4
