@@ -376,3 +376,58 @@ Assembly (gameplay, data and docs; the visual review and budget shots are the pa
   other agents. Autopilot (the albatross, drifting 0.6, gates on): Golden Canopy 106.9 s P1, 1 glide; Buttress
   Ballet 114.3 s, score 10,075; Cloudburst 114.7 s P1, 1 glide; Sun in the Crown 111.7 s (before the sunset), 1
   glide; Firefly Night 270.8 s P1, 5 glides. The Leap opened in every browser run.
+
+
+## M2 review
+
+**Method.** `scripts/measure.mjs` with a scratch hook (not committed) that wraps `renderer.renderBufferDirect` for one
+`post.render` and sums draws and triangles by each object's named path, so every view splits into the Amazon's own
+share (`amz-*`, `amazon-*`, the scenery trees and their shadow casters, the districts) and the base. CITY 13.2's views
+plus the true pack (`pause: true`, `frames: 4`, no `s`) and Caiman Crossing (s 800); built from `claude/city-amazon`
+b1285a1 plus this review. Whole frame (`post.frameInfo`) / the Amazon's share. No errors in any of the 32 shots.
+
+| View | Medium | Low | High |
+|---|---|---|---|
+| grid | 198 / 721 k; share 37 / 243 k | 241 / 537 k; 34 / 88 k | 294 / 1833 k; 70 / 667 k |
+| pack (30 frames) | 268 / 693 k; 37 / 195 k | 250 / 488 k; 33 / 85 k | 412 / 1501 k; 67 / 456 k |
+| true pack | 295 / 840 k; 39 / 199 k | 277 / 584 k; 34 / 82 k | 505 / 2131 k; 75 / 609 k |
+| alley | 119 / 495 k; 32 / 168 k | 106 / 341 k; 29 / 73 k | 202 / 1152 k; 60 / 412 k |
+| stair | 148 / 574 k; 34 / 176 k | 133 / 420 k; 29 / 80 k | 208 / 1281 k; 62 / 394 k |
+| leap | 140 / 494 k; 30 / 139 k | 127 / 379 k; 27 / 64 k | 190 / 1044 k; 52 / 299 k |
+| lagoon-night | 271 / 536 k; 34 / 170 k | 256 / 394 k; 29 / 77 k | 459 / 1212 k; 64 / 406 k |
+| storm-stair | 124 / 651 k; 27 / 182 k | 107 / 415 k; 25 / 83 k | 211 / 1641 k; 50 / 464 k |
+| Caiman Crossing (s 800) | 108 / 422 k; 41 / 240 k | | |
+
+- **Medium passes everywhere:** the share is at most 41 draws and 243 k (CITY 13.1: about 85 / 285 k), and every total
+  is under Japan's same kind of view (grid and pack 240–290 / 1.0–1.05 M; true pack 372 / 1.01 M; mid-race 180 / 0.8 M).
+  The flagged views were not over on this build: Caiman Crossing 108 draws, the rope span in rain 149 / 765 k,
+  the start 198–295 draws (the field). `lagoon-night`'s 271 draws are the base's (night lights and post: its share is
+  34); its draw count also swings by about 120 between frames (the bake), so read it with care.
+- **High** draws most of the Amazon twice (the water's reflection pass renders the scenery and districts again): its
+  share of 450–670 k is about twice the one-pass cost. That is the engine's reflection, the same for every city; no
+  High budget was set (P1). Not cut here.
+- No §13.3 cut was needed, so none was taken.
+
+**Look fixes** (all inside the share above; screenshots in `docs/cities/amazon/shots/`, all shots in
+`/home/user/shots-m2/`):
+- **The forest read as a park** (bare trunks, sky and red ground between them): the canopy shell's skirt comes in to
+  62–100 m from the road in terra firme and várzea (110–140 m elsewhere, and on Low, whose 72 m grid turns a near
+  skirt into slabs), its foot shaded darker, so a green wall stands behind the near trunks (no extra draw, about
+  +1 k triangles); the understory reaches 38 m (was 30) at 0.48 a candidate (was 0.3), 0.9–1.7× (was 0.7–1.4); the
+  forest floor is dark litter and moss (terra and várzea bases greener, `veg` 0.3 so the engine's dry/bare patches stop
+  painting it orange), the verge's laterite 0.5 (was 0.75) and the escarpment's face mostly vines.
+- **Root fins** were tinted pale by a local-height test on world-space vertices (so all of it was pale): now a dark wet
+  foot, lichen patches and pale bark above.
+- **The falls** read as orange rock in golden light: whiter water colours, a higher minimum opacity, and their light
+  half desaturated and 1.25× brighter.
+- **Light shafts** 2.5× brighter and wider (4–8 m); **rain streaks** in a 36 × 24 × 36 m box (was 60 × 40 × 60, so the
+  same 1,800 are about 3× denser near the car), thin (about 1–3 px, they were 25 px confetti up close), alpha 0.34.
+- **Lily pads at night** get a faint emissive of their own colour (0.22 × night): they now read on the black water.
+
+**Open:**
+- The Mother Tree's crown is hidden from the grid camera by the engine's start gantry banner (it sits 7–8° up, right
+  behind it); from past the gantry at 18.46 h the crown is small (about 40 px at 940 m) and washed by the sun's glare.
+  A bigger read needs the tree or the gantry moved (not an art fix).
+- The near shell skirt seen from the creek beds shows the crown atlas's big discs (and a flowering crown) as a wall.
+- A translucent pink-striped plane shows at the Leap's lip from above (the engine's, not an Amazon object by name).
+- Root fins still read flat-sided; trunks at their tall ends (about 4 k triangles) would make them giants' roots.
