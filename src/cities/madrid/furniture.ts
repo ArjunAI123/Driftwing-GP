@@ -54,6 +54,11 @@ export const FURNITURE_SIZES: Record<string, { radius: number; height: number }>
   'crowd-row': { radius: 4.5 * FIGURE_GAP + 0.4, height: 1.9 },
   /** thirty figures along the Puente's north parapet, on the deck over the run-off */
   'crowd-deck': { radius: 20, height: 2 },
+  /** the paseo's plane trees (the scenery's plane, drawn instanced by art/props.ts): the crown's
+   *  reach and height at scale 1; their scales keep them under 10 m */
+  'avenue-plane': { radius: 4.0, height: 9.5 },
+  /** a fountain's stone basin with its pedestal and bowl (the jets are art/fx.ts's, visual only) */
+  basin: { radius: 4.6, height: 1.6 },
   /** check-only: the fabric's churches (art/blocks.ts draws them; buildProps skips them) */
   church: { radius: 22, height: 48.6 },
 };
@@ -88,6 +93,8 @@ export const POST_GAP = 4.6;
 const POST_SET = 4.62; // where the solver puts them (a hair outside, for float safety)
 const CLEAR = 4.51; // every footprint: the placer drops anything under 4.5
 const GLIDE_HALF = 8.6;
+/** A tree's trunk (m): what the furniture keeps from (the crown may overhang it). */
+const TRUNK = 0.6;
 
 /** Distance (m) from (x, z) to the edge of a track's drivable corridor (negative inside). */
 export function edgeDistance(t: Track, x: number, z: number): number {
@@ -154,14 +161,64 @@ class Layout {
 
   /** Room for a footprint on both routes: corridors, glide bands, water and everything placed. */
   free(x: number, z: number, r: number, gap = 0.6, post = false) {
+    if (!this.clear(x, z, r, post) || !this.room(x, z, r, gap)) return false;
+    // not inside (or against) a building or a church of the fabric
+    if (fabricOccupied(x, z, r + gap)) return false;
+    return true;
+  }
+
+  /** A footprint clear of both routes' corridors and glide bands, and off the water. */
+  clear(x: number, z: number, r: number, post = false) {
     for (const t of this.tracks) {
       if (edgeDistance(t, x, z) - (post ? 0 : r) < (post ? POST_GAP + 0.01 : CLEAR)) return false;
       if (glideLineDistance(t, x, z) - r - GLIDE_HALF < CLEAR) return false;
       if (wet(t, x, z)) return false;
     }
+    return true;
+  }
+
+  /** A footprint clear of the landmarks and of everything placed so far. */
+  room(x: number, z: number, r: number, gap: number) {
     for (const b of this.blocks) if (Math.hypot(b.x - x, b.z - z) < b.r + r + gap) return false;
-    // not inside (or against) a building or a church of the fabric
-    if (fabricOccupied(x, z, r + gap)) return false;
+    return true;
+  }
+
+  /** A row of plane trees each side of track k from s `from` to `to`, every `spacing` m, the two
+   *  sides' trunks level with each other `off` m from the centre line: each crown clears both
+   *  corridors and glide bands and the buildings; the trunk only keeps 1 m from what is placed (a
+   *  crown may shade a bench or a lamp). A bench under every other gap, facing the road. */
+  avenue(k: number, from: number, to: number, spacing: number, off: number) {
+    const t = this.tracks[k];
+    const size = FURNITURE_SIZES['avenue-plane'];
+    for (const side of [1, -1]) {
+      let gaps = 0;
+      for (let s = from; s <= to + 1e-6; s += spacing) {
+        const i = Math.round(s / t.ds) % t.n;
+        const scale = 0.9 + hash2(i, side * 13 + k) * 0.1;
+        const r = size.radius * scale;
+        const q = this.beside(k, i, side, off - t.halfW[i] - t.shoulder);
+        if (!q) continue;
+        const [x, z] = q;
+        if (!this.clear(x, z, r) || !this.room(x, z, TRUNK, 1) || fabricOccupied(x, z, r)) continue;
+        // on the pavement: level ground, not down a cutting's wall
+        if (this.spread(x, z, 1.2) > 0.5 || Math.abs(t.terrainHeight(x, z) - t.y[i]) > 1.2) continue;
+        this.out.push({ kind: 'avenue-plane', x, z, rot: hash2(i * 3 + 1, side) * Math.PI * 2, scale, variant: hash2(side + 9, i) });
+        this.blocks.push({ x, z, r: TRUNK });
+        // a bench in every other gap, a little further out than the trunks, facing the road
+        if (gaps++ % 2 || s + spacing > to + 1e-6) continue;
+        const j = Math.round((s + spacing / 2) / t.ds) % t.n;
+        const b = this.beside(k, j, side, off + 1.6 - t.halfW[j] - t.shoulder);
+        if (b && this.free(b[0], b[1], FURNITURE_SIZES.bench.radius, 0.5) && this.spread(b[0], b[1], 1.3) < 0.6) {
+          this.add({ kind: 'bench', x: b[0], z: b[1], rot: this.faceRoad(b[0], b[1]), variant: hash2(j, side * 3 + 1) });
+        }
+      }
+    }
+  }
+
+  /** A fountain's basin exactly at (x, z), if it has room and level ground. */
+  basin(x: number, z: number) {
+    if (!this.free(x, z, FURNITURE_SIZES.basin.radius, 1.0) || this.spread(x, z, FURNITURE_SIZES.basin.radius) > 0.3) return false;
+    this.add({ kind: 'basin', x, z, rot: 0, variant: 0 });
     return true;
   }
 
@@ -335,6 +392,11 @@ function arcClusters(L: Layout, cx: number, cz: number, r: number, a0: number, c
   });
 }
 
+/** The Paseo's tree rows: [from s, to s, trunks' distance from the centre line (m)]. */
+export const PASEO_TREES: [number, number, number, number][] = [[66, 242, 24, 12], [462, 486, 18.6, 12], [690, 834, 18.6, 12]];
+/** The fountains' basins on the tower plazas, either side of the boulevard (their jets: art/fx.ts). */
+export const BASINS: [number, number][] = [[-44, -1738], [44, -1738]];
+
 interface Built { props: FixedProp[]; groups: CrowdGroup[] }
 let built: Built | null = null;
 
@@ -410,6 +472,17 @@ function layout(track?: Track): Built {
   L.line(A, 'pennant', 2400, 2494, 16, [1, -1], false);
   L.line(A, 'pennant', 0, 80, 16, [1, -1], false);
   for (const z of [-590, -565, -540, -515]) for (const x of [-26, 26]) L.settle('pennant', x, z, 6);
+
+  // the Paseo's boulevard from the grid to La Caldera: plane trees each side, level pairs every 12 m
+  // with benches in their shade; none beside a ramp's flight (the Paseo's R1, s 255-375 under the
+  // sky-bridge, and the Anillo's over the rail cutting, z -1531 to -1411), nor round the Glorieta.
+  // Wide on the tower plazas (24 m, behind the pennants and the start's stands), on the pavement's
+  // back edge south of them (18.6 m: the crowns 5 m off the corridor).
+  for (const [from, to, off, every] of PASEO_TREES) L.avenue(P, from, to, every, off);
+  for (const [x, z] of BASINS) L.basin(x, z);
+  // two kiosks under the trees: after the cutting and on the way down to La Caldera
+  L.settle('kiosk', -31, -1418, 10);
+  L.settle('kiosk', 31, -1118, 10);
 
   // the fabric's churches as check-only props: check-world holds them to the tall-prop rule
   for (const c of fabric.churches) L.out.push({ kind: 'church', x: c.x, z: c.z, y: c.y, rot: c.yaw, radius: 22, height: 48.6 });

@@ -1877,7 +1877,9 @@ describe('P4 fabric, nature and light', () => {
       expect(count('lamp-baliza')).toBeGreaterThan(30);
       expect(count('bollard')).toBeGreaterThan(40);
       expect(count('bench') + count('bin') + count('planter')).toBeGreaterThan(120);
-      expect(count('kiosk')).toBe(12);
+      expect(count('kiosk')).toBe(14); // two a plaza, and two under the boulevard's trees
+      expect(count('avenue-plane')).toBeGreaterThan(50);
+      expect(count('basin')).toBe(2);
       expect(count('metro')).toBe(6);
       expect(count('shelter')).toBe(8);
       expect(count('pennant')).toBeGreaterThan(40);
@@ -1937,17 +1939,22 @@ describe('P4 fabric, nature and light', () => {
       }
     });
 
-    it('draws everything instanced in eight draws, skipping the check-only kinds', () => {
+    it('draws everything instanced in ten draws, skipping the check-only kinds', () => {
       const items = placeProps(tracks[0]);
       const build = buildProps(items, true);
       const meshes = build.group.children as THREE.InstancedMesh[];
-      expect(meshes.length).toBeLessThanOrEqual(8);
+      expect(meshes.length).toBeLessThanOrEqual(10);
       let tris = 0;
       for (const m of meshes) {
         expect(m).toBeInstanceOf(THREE.InstancedMesh);
         tris += (m.geometry.getAttribute('position').count / 3) * m.count;
       }
-      expect(tris).toBeLessThan(60000);
+      expect(tris).toBeLessThan(90000);
+      // the boulevard's trees: the scenery's plane (LOD0), its swaying material, one per tree
+      const trees = meshes.find((m) => m.name.endsWith('trees'))!;
+      expect(trees.count).toBe(items.filter((p) => p.kind === 'avenue-plane').length);
+      expect(trees.geometry.getAttribute('aSway')).toBeDefined();
+      expect(trees.count * trees.geometry.getAttribute('position').count / 3).toBeLessThan(26000);
       const crowd = meshes.find((m) => m.name.endsWith('crowd'))!;
       const pennants = items.filter((p) => p.kind === 'pennant').length;
       expect(crowd.count).toBe(480 + pennants);
@@ -1958,6 +1965,60 @@ describe('P4 fabric, nature and light', () => {
 
     it('stands nothing inside the fabric\'s buildings', () => {
       for (const p of fixed) if (p.kind !== 'church') expect(fabricOccupied(p.x, p.z, p.kind === 'crowd-deck' ? 0 : FURNITURE_SIZES[p.kind].radius), `${p.kind} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`).toBe(false);
+    });
+
+    it('dresses the Paseo from the grid to La Caldera: level rows of planes, clear of the roads, R1\'s flight and the buildings', () => {
+      const trees = fixed.filter((p) => p.kind === 'avenue-plane');
+      const paseo = tracks[0];
+      const zones = tracks.map((t) => rampFlightZones(t.def));
+      let rowed = 0;
+      for (const p of trees) {
+        const where = `plane at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`;
+        const r = FURNITURE_SIZES['avenue-plane'].radius * (p.scale ?? 1);
+        // under 10 m (so the 12.6 m glide rule holds, not the tall props' 28.6 m), crowns 4 m off both corridors
+        expect(FURNITURE_SIZES['avenue-plane'].height * (p.scale ?? 1), where).toBeLessThan(10);
+        expect(edge(p.x, p.z) - r, where).toBeGreaterThanOrEqual(4.5);
+        expect(glide(p.x, p.z) - r, where).toBeGreaterThanOrEqual(12.6);
+        // never beside a ramp's flight (R1 flies s 255-375 under the sky-bridge, the Anillo's z -1531 to
+        // -1411): 10 m spare along the road
+        tracks.forEach((t, k) => {
+          const i = t.nearestGlobal(p.x, p.z);
+          if (Math.hypot(t.x[i] - p.x, t.z[i] - p.z) > 40) return;
+          for (const zn of zones[k]) expect(i * t.ds > zn.from - 10 && i * t.ds < zn.to + 10, `${where} beside ${t.def.id}'s flight at ${zn.from}`).toBe(false);
+        });
+        // not in a building, a church or a landmark
+        expect(fabricOccupied(p.x, p.z, r), where).toBe(false);
+        for (const c of checkProps()) {
+          if (c.arch || c.underGlide) continue;
+          expect(Math.hypot(c.x - p.x, c.z - p.z), `${where} in ${c.kind}`).toBeGreaterThan((c.radius ?? CHECK_SIZES[c.kind].radius) + r);
+        }
+        // the trunks stand on the rows: 24 m out on the tower plazas, 18.6 m south of them
+        const i = paseo.nearestGlobal(p.x, p.z);
+        const d = Math.hypot(paseo.x[i] - p.x, paseo.z[i] - p.z);
+        if (Math.abs(d - 24) < 0.6 || Math.abs(d - 18.6) < 0.6) rowed++;
+      }
+      expect(trees.length).toBeGreaterThan(50);
+      expect(rowed).toBe(trees.length);
+      // both sides of every stretch, from the tower plazas to the last 200 m before La Caldera's gate
+      for (const [s0, s1, min] of [[60, 250, 9], [455, 490, 2], [690, 840, 10]]) {
+        for (const side of [-1, 1]) {
+          const n = trees.filter((p) => {
+            const i = paseo.nearestGlobal(p.x, p.z);
+            const s = i * paseo.ds, lat = (p.x - paseo.x[i]) * paseo.rx[i] + (p.z - paseo.z[i]) * paseo.rz[i];
+            return s >= s0 && s <= s1 && Math.sign(lat) === side;
+          }).length;
+          expect(n, `s ${s0}-${s1} side ${side}`).toBeGreaterThanOrEqual(min);
+        }
+      }
+      // two fountains' basins on the tower plazas, and their jets in the basins (visual only)
+      const basins = fixed.filter((p) => p.kind === 'basin');
+      expect(basins.length).toBe(2);
+      const jets = jetList((x, z) => land.height(x, z), false).filter((j) => j.site === 'paseo');
+      for (const j of jets) {
+        const b = basins.find((q) => Math.hypot(q.x - j.x, q.z - j.z) < 4)!;
+        expect(b, `jet at ${j.x.toFixed(1)}, ${j.z.toFixed(1)}`).toBeDefined();
+        expect(Math.hypot(j.x + j.dx * j.reach - b.x, j.z + j.dz * j.reach - b.z)).toBeLessThan(3.9);
+      }
     });
 
     it('letters nothing', () => {
@@ -2078,13 +2139,13 @@ describe('P4 fabric, nature and light', () => {
       expect(c.getHexString()).toBe('141428');
     });
 
-    it('builds about 155 jets of 48 triangles in one draw, fewer on Low, and the billboards in one', () => {
+    it('builds about 170 jets of 48 triangles in one draw, fewer on Low, and the billboards in one', () => {
       const all = jetList((x, z) => land.height(x, z), false);
       expect(JET_TRIS).toBe(48);
-      expect(all.length).toBe(155);
-      expect(jetGeometry(all).index!.count / 3).toBe(155 * 48);
+      expect(all.length).toBe(169);
+      expect(jetGeometry(all).index!.count / 3).toBe(169 * 48);
       const counts = (s: string) => all.filter((j) => j.site === s).length;
-      expect([counts('curtain'), counts('beach'), counts('diosa'), counts('jinetes'), counts('glorieta'), counts('columna')]).toEqual([40, 84, 9, 6, 12, 4]);
+      expect([counts('curtain'), counts('beach'), counts('diosa'), counts('jinetes'), counts('glorieta'), counts('columna'), counts('paseo')]).toEqual([40, 84, 9, 6, 12, 4, 14]);
       expect(jetList((x, z) => land.height(x, z), true).length).toBe(139);
       for (const p of Object.values(PRESETS)) {
         const ex = fx(tracks[0], { shadows: false, preset: p, renderer: null });
