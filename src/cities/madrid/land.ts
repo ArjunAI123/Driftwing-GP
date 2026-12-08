@@ -269,7 +269,9 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
       break;
     case 'park':
       set(o, GROUND.lawn); mixInto(o, GROUND.lawnDry, 0.2 * n); o.veg = 1;
-      if (Math.min(fract(x / 60), fract(z / 60)) < 0.05) { set(o, GROUND.albero); o.veg = 0; }
+      // albero paths every 60 m, but none across La Caldera's pitch
+      const bowl = ((x - CALDERA.x) / (CALDERA.ax + 6)) ** 2 + ((z - CALDERA.z) / (CALDERA.az + 6)) ** 2 < 1;
+      if (!bowl && Math.min(fract(x / 60), fract(z / 60)) < 0.05) { set(o, GROUND.albero); o.veg = 0; }
       break;
     case 'avenue':
       set(o, GROUND.pavingLight); mixInto(o, GROUND.paving, 0.3 * n); o.veg = 0.3; rock = GROUND.granite; o.tone = 1;
