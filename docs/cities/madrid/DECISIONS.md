@@ -23,3 +23,19 @@ Choices made while building, in plain language. Package agents write their own n
   stopped mid-work, their files kept in their worktrees: towers, civic, Avenida, river, props, trees and ponds, sky and
   effects. Kept running: the look core, La Caldera and the building fabric. Each stopped one is resumed when a slot
   frees, in the milestone's order (core look first): towers, trees, props, sky, river, civic, Avenida.
+
+## M2 (8 December 2026)
+
+- **The Avenida (D5)** was finished by its agent before the pause; its files were committed from the worktree as they
+  stood (typecheck and its tests green) rather than restarting the agent.
+- **La Caldera's gate has `minApex: 12`** (the lead's E1 landed): Ring B flies 27 m over the pitch, and every
+  clearance test was re-run at 12.
+- **La Caldera reads as a modern stadium** (the lead's steer, to stay apart from Rome's arena): steel fins with a
+  copper accent, pale concrete, cool glass, an off-white membrane roof, floodlight masts, no brick or ochre.
+- **Streets are cool grey stone, not tan**, and the stadium bowl is lawn: the warm paving read as desert sand at golden
+  hour. The city floor is paved down to 30 m (was 40) so the bowl's rim and cuttings don't show fields.
+- **Cypress became shrubs and rocks**: the shared scenery-float test needs rocks and shrubs near both roads, and a kit
+  allows six kinds.
+- **Budget:** Japan's own Medium grid measures 287 calls / 1.05 M triangles with today's engine, so the brief's
+  200 / 625 k isn't reachable by any city yet; the lead is cutting the cars' calls. Madrid stays at or under Japan.
+- **The per-package test files were folded** into `tests/cities/madrid.test.ts` (the brief allows one file).
