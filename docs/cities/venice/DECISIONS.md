@@ -141,3 +141,13 @@ Every place the build departs from `CITY.md`, and why. Newest last.
   colour × strength, capped at 0.6 luminance.
 - **Load time:** the quay-edge grid is two-pass, canal and polygon tests are boxed, and vertex welding uses a
   numeric hash: Venice's own load work fell by about 2.5 s.
+
+## M3: timing
+- Targets from `GATES=1 PILOT_DRIFT=0.6 npx tsx scripts/time-events.ts …` (8 December), the pilot in the albatross:
+  Arrivo 81.2 s → Zenith 79,500 (provisional), Acqua Alta score 19,919 → [10,000, 15,000, 19,000, 22,000],
+  Temporale 209.5 s → 205,500, L'Ultimo Raggio 190.6 s → [238,500, 214,500, 198,000, 185,000] (no sunset hit),
+  Notte dei Fuochi 193.6 s → 189,500.
+- **Arrivo is timed without the Volo:** on the sprint the pilot drifts only about 4 s, so the wing is never
+  charged and the gate stays shut (today's engine opens a gate only on a full meter). When the gameplay branch
+  lets gates launch the wing for free, the sprint's pilot glides (racesim: 70.6 s) and Arrivo needs re-timing
+  (about 69,000). `TIME_TRIALS` keep CITY.md's numbers as pilot data for the lead.

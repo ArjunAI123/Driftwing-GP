@@ -1,7 +1,9 @@
 // The Coppa della Laguna: five events over one day in Venice (CITY.md §12.1), opening with a
 // golden-hour arrival over the causeway, then starting the day again: the flooded Piazza in the
 // morning, a storm clearing to a rainbow, the race against the sunset and the fireworks finale.
-// Medal targets are provisional until P8 times them with scripts/time-events.ts.
+// Medal targets timed with `GATES=1 PILOT_DRIFT=0.6 npx tsx scripts/time-events.ts` on 8 December
+// (DECISIONS.md). Arrivo's stays provisional: the pilot can't charge the wing for the Volo on the sprint
+// until the gameplay branch lets gates launch the wing for free.
 
 import type { EventDef } from '../../game/race';
 import type { Championship } from '../types';
@@ -14,28 +16,28 @@ export const EVENTS: EventDef[] = [
     id: 'venice-arrivo', name: 'Arrivo', type: 'sprint', route: 'venice-ponte', laps: 1,
     sweep: B,
     classes: ALL, rivals: ['mags', 'dario', 'nyx', 'rook', 'pia'],
-    targets: [0, 0, 0, 69000], reward: 4000, // provisional
+    targets: [0, 0, 0, 79500], reward: 4000, // provisional: timed without the Volo (81.2 s)
     blurb: 'Golden hour over the lagoon: fly La Passerella, cross the long causeway with the city lit gold ahead, and arrive over the Bacino.',
   },
   {
     id: 'venice-acqua-alta', name: 'Acqua Alta', type: 'drift', route: 'venice-laguna', laps: 2,
     sweep: H,
     classes: ALL, rivals: [],
-    targets: [6000, 12000, 18000, 24000], reward: 4500, // provisional scores, set from the pilot's by P8
+    targets: [10000, 15000, 19000, 22000], reward: 4500, // scores: the pilot scores 19,919
     blurb: 'A pearl-grey morning with the tide in the Piazza. Two laps alone: slide Campo dei Remi for double points.',
   },
   {
     id: 'venice-temporale', name: 'Temporale', type: 'circuit', route: 'venice-laguna', laps: 3,
     sweep: E,
     classes: ALL, rivals: ['celeste', 'pia', 'mags', 'nyx', 'dario'],
-    targets: [0, 0, 0, 212000], reward: 6000,
+    targets: [0, 0, 0, 205500], reward: 6000,
     blurb: 'A summer storm breaks over San Marco for two laps, then clears, and the last Volo flies under a rainbow.',
   },
   {
     id: 'venice-ultimo-raggio', name: "L'Ultimo Raggio", type: 'sunset', route: 'venice-laguna', laps: 3,
     sweep: A,
     classes: ALL, rivals: [],
-    targets: [236000, 212500, 196000, 183000], reward: 8000,
+    targets: [238500, 214500, 198000, 185000], reward: 8000,
     deadline: A.to,
     blurb: 'Three laps into the setting sun down the Piazza. Finish before the last light leaves the lagoon.',
   },
@@ -43,7 +45,7 @@ export const EVENTS: EventDef[] = [
     id: 'venice-notte-dei-fuochi', name: 'Notte dei Fuochi', type: 'circuit', route: 'venice-laguna', laps: 3,
     sweep: N,
     classes: ALL, rivals: ['mags', 'nyx', 'celeste', 'dario', 'rook'],
-    targets: [0, 0, 0, 185500], reward: 15000,
+    targets: [0, 0, 0, 189500], reward: 15000,
     blurb: 'Night on the Bacino and fireworks over the water. Three laps under the lamps, the moon rising over the Lido.',
   },
 ];
