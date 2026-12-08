@@ -86,17 +86,18 @@ function lin(hex: string): [number, number, number] {
 interface Style { base: [number, number, number]; alt: [number, number, number]; mix: number; veg: number; rock: [number, number, number] }
 const S = (base: string, alt: string, mix: number, veg: number, rock: string): Style => ({ base: lin(base), alt: lin(alt), mix, veg, rock: lin(rock) });
 const STYLE: Record<Biome, Style> = {
-  piazza: S('#4a4a4e', '#5a5752', 0.35, 0, '#a88b6a'),
+  piazza: S('#8e8476', '#a69a88', 0.45, 0, '#9a7a58'),
   fora: S('#b89a6a', '#9c9a5c', 0.5, 0.35, '#a88b6a'),
   hill: S('#6f7f45', '#7f8a4e', 0.45, 0.6, '#a88b6a'),
   circus: S('#8f9654', '#b3a865', 0.45, 0.5, '#a88b6a'),
   lungotevere: S('#c9bca0', '#b5a88c', 0.3, 0, '#d8ccb0'),
-  quay: S('#d8ccb0', '#c4b79a', 0.3, 0, '#cfc2a4'),
+  quay: S('#a9a194', '#958d80', 0.35, 0, '#9a7a58'),
   isola: S('#d8ccb0', '#7d8a4e', 0.35, 0.3, '#cfc2a4'),
   quarter: S('#c79a5c', '#b86a3c', 0.5, 0.1, '#a88b6a'),
   campagna: S('#a49a5e', '#8e8a4e', 0.5, 0.4, '#a88b6a'),
 };
-const BED = lin('#2a4536'), STAIN = lin('#6b6a55'), WALL = lin('#d2c6aa'), QUAYWALL = lin('#d8ccb0');
+const BED = lin('#2a4536'), STAIN = lin('#6b6a55'), WALL = lin('#bcae90'), QUAYWALL = lin('#a9a194');
+const TUFA = lin('#9a7a58'), BRICK = lin('#94583a'), IVY = lin('#3f5a2f'), STREAK = lin('#5e5244');
 const ROOF_A = lin('#c8743c'), ROOF_B = lin('#d9a441'), STREET = lin('#5a4a3e'), CHIPS = lin('#e8e2d4');
 const PAVED = new Set<Biome>(['piazza', 'lungotevere', 'quay', 'quarter']);
 
@@ -106,17 +107,26 @@ const mixInto = (o: GroundSample, c: [number, number, number], k: number) => {
 };
 const fract = (v: number) => v - Math.floor(v);
 
+/** Ivy patches and rain streaks on a wall face (k: how much of a wall it is). */
+function wallDress(x: number, z: number, h: number, o: GroundSample, k = 1) {
+  const ivy = smoothstep(0.25, 0.5, n1.noise(x * 0.05 - 31, z * 0.05 + h * 0.08));
+  if (ivy > 0) { mixInto(o, IVY, ivy * 0.85 * k); o.veg = Math.max(o.veg, ivy * 0.6 * k); }
+  if (fract(x * 0.071 + z * 0.053) < 0.025) mixInto(o, STREAK, 0.45 * k);
+}
+
 export function ground(x: number, z: number, h: number, ny: number, roadDist: number, _theme: string, o: GroundSample) {
   o.veg = 0; o.rock = 0; o.tone = 0;
   const wd = waterDist(x, z);
   // the river bed, under the water
   if (wd < 1 && h < 0.2) { set(o, BED); return; }
-  // the quay walls and the embankment walls: travertine courses with a waterline stain
+  // the quay walls and the embankment walls: travertine courses, ivy, a waterline stain (Rome's
+  // own stone colour: the engine's rock layer stays faint and dark, so no white faces)
   if (wd < QUAY_W + 4 && (ny < 0.6 || (wd > QUAY_W - 0.5 && h > 3.5) || wd < 1.5)) {
     set(o, wd > QUAY_W - 1 ? WALL : QUAYWALL);
-    if (wd > QUAY_W - 1 && fract(h / 4.2) < 0.06) mixInto(o, STAIN, 0.25);
+    if (wd > QUAY_W - 1 && fract(h / 4.2) < 0.08) mixInto(o, STAIN, 0.3);
     if (h < 5.5) mixInto(o, STAIN, 1 - smoothstep(4, 5.5, h));
-    o.rock = 0.3;
+    wallDress(x, z, h, o);
+    o.rock = 0.1; o.tone = 1;
     return;
   }
   const biome = biomeAt(x, z);
@@ -139,11 +149,15 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
   }
   // marble chips strewn in the fora
   if (biome === 'fora' && hash2(Math.floor(x / 1.3), Math.floor(z / 1.3)) > 0.96) mixInto(o, CHIPS, 0.8);
-  // tuff on steep faces
+  // steep faces: tuff and brick masonry with ivy and streaks (the engine's pale rock layer
+  // stays faint and dark, so cuts and walls never read as snow)
   const rock = smoothstep(0.25, 0.5, 1 - ny);
   if (rock > 0) {
-    mixInto(o, st.rock, rock * 0.9);
-    o.rock = rock;
+    const m = n1.noise(x * 0.03 + 50, z * 0.03) > 0.1 ? BRICK : TUFA;
+    mixInto(o, m, rock * 0.9);
+    if (fract(h / 1.4) < 0.1) mixInto(o, STREAK, rock * 0.3);
+    wallDress(x, z, h, o, rock);
+    o.rock = rock * 0.15; o.tone = 1;
     o.veg *= 1 - rock;
   }
   // paved verges: the biome's stone, not a dirt verge

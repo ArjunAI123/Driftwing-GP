@@ -129,7 +129,7 @@ export const CHECKS: Record<string, () => string[]> = {
     }
     return out;
   },
-  'lamp posts: on the right at 14.2 m, none in the tunnel'() {
+  'lamp posts: on the right at 14.2 m (both sides round the hairpin), none in the tunnel'() {
     const out: string[] = [];
     for (const id of Object.keys(ROUTES)) {
       const t = tracks()[id];
@@ -139,7 +139,7 @@ export const CHECKS: Record<string, () => string[]> = {
         const i = t.nearestGlobal(p.x, p.z);
         const lat = (p.x - t.x[i]) * t.rx[i] + (p.z - t.z[i]) * t.rz[i];
         const want = t.halfW[i] + t.shoulder + LAMP.off - 9.1;
-        if (lat <= 0 || Math.abs(lat - want) > 1) out.push(`${id} lamp at (${p.x.toFixed(1)}, ${p.z.toFixed(1)}): lateral ${lat.toFixed(1)} m`);
+        if (Math.abs(Math.abs(lat) - want) > 1 || (lat < 0 && Math.hypot(p.x, p.z) > 90)) out.push(`${id} lamp at (${p.x.toFixed(1)}, ${p.z.toFixed(1)}): lateral ${lat.toFixed(1)} m`);
         if (inTunnelSpan(t, t.sAt(i))) out.push(`${id} lamp in the tunnel at s ${t.sAt(i).toFixed(0)}`);
       }
     }

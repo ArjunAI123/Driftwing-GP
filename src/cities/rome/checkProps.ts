@@ -239,18 +239,26 @@ export const LAMP = { off: 14.2, every: 30, first: 15, height: 5, radius: 0.35, 
 export function lampPosts(t: Track): FixedProp[] {
   const out: FixedProp[] = [];
   const end = t.closed ? t.length : t.sAt(t.raceEnd);
-  for (let s = LAMP.first; s < end; s += LAMP.every) {
-    if (inTunnelSpan(t, s)) continue;
+  const put = (s: number, side: 1 | -1) => {
+    if (inTunnelSpan(t, s)) return;
     const i = t.idx(Math.round(s / t.ds));
-    const o = t.halfW[i] + t.shoulder + LAMP.off - 9.1;
+    const o = (t.halfW[i] + t.shoulder + LAMP.off - 9.1) * side;
     const x = t.x[i] + t.rx[i] * o, z = t.z[i] + t.rz[i] * o;
-    if (wet(t, x, z)) continue;
-    if (landmarkAt(x, z, 1.5)) continue;
-    if (!legal(t, x, z, LAMP.radius, LAMP.height)) continue;
-    out.push({ kind: 'rome-lamppost', x, z, y: t.terrainHeight(x, z) - 0.05, rot: Math.atan2(-t.rx[i], -t.rz[i]), radius: LAMP.radius, height: LAMP.height });
-  }
+    if (wet(t, x, z)) return;
+    if (landmarkAt(x, z, 1.5)) return;
+    if (!legal(t, x, z, LAMP.radius, LAMP.height)) return;
+    if (out.some((p) => Math.hypot(p.x - x, p.z - z) < 8)) return;
+    out.push({ kind: 'rome-lamppost', x, z, y: t.terrainHeight(x, z) - 0.05, rot: Math.atan2(-t.rx[i] * side, -t.rz[i] * side), radius: LAMP.radius, height: LAMP.height });
+  };
+  for (let s = LAMP.first; s < end; s += LAMP.every) put(s, 1);
+  // Piazza Venezia: a ring of lamps round the outside of the hairpin, so its line shows at night
+  const pv = t.def.id === 'rome-trionfi' ? PV_LAMPS.trionfi : PV_LAMPS.anello;
+  for (let s = pv.from; s <= pv.to; s += PV_LAMPS.every) put(s, -1);
   return out;
 }
+
+/** Where the hairpin's extra lamps stand (both routes' s), on the left, round the bend's outside. */
+export const PV_LAMPS = { anello: { from: 2850, to: 3010 }, trionfi: { from: 1247, to: 1407 }, every: 16 };
 
 /** Where the lamp heads hang (for the night glows): one per lamp post. */
 export function lampHeads(t: Track): [number, number, number][] {
