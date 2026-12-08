@@ -420,15 +420,15 @@ skyLit = 0.0; skyGlowing = 0.0;
     float h = skyHash(id + floor(vSkyW.xz / 50.0) * 7.0);
     float fl = skyHash(vec2(id.y, floor(id.x / 5.0)) + floor(vSkyW.xz / 50.0));
     // patches of lit and dark floors, coarse enough to read from kilometres off
-    float patch = skyHash(floor(vSkyUv / vec2(16.0, 12.0)) + floor(vSkyW.xz / 50.0) * 3.0);
-    patch = 0.15 + 1.7 * patch * patch;
-    float on = step(h, share * (0.4 + 1.2 * fl) * patch);
+    float skyPatch = skyHash(floor(vSkyUv / vec2(16.0, 12.0)) + floor(vSkyW.xz / 50.0) * 3.0);
+    skyPatch = 0.15 + 1.7 * skyPatch * skyPatch;
+    float on = step(h, share * (0.4 + 1.2 * fl) * skyPatch);
     vec2 fw = fwidth(g);
     float k = smoothstep(0.25, 0.75, max(fw.x, fw.y));
     float area = 0.64 * 0.58;
     float dark = mix(win, area, k);
     // far off the windows' average is dimmed: a whole facade of sub-pixel windows reads as a haze
-    skyLit = mix(win * on, area * share * patch * 0.4, k) * uNyLights;
+    skyLit = mix(win * on, area * share * skyPatch * 0.4, k) * uNyLights;
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.04, 0.05), dark * (wt > 3.5 ? 0.5 : 0.75));
   }
 }
