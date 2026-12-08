@@ -115,3 +115,15 @@ Every place the build departs from `CITY.md`, and why. Newest last.
   route. `FabricLot` has an optional `front` field. Layout 60–260 ms, art build 270–340 ms under load.
 - Triangles: fabric LOD0 107k/116k, LOD1 32k/35k (circuit/sprint, whole route); campanili 2k/0.7k/0.2k;
   skyline 26.7k.
+
+## P5, the waterfront
+- Moorings: 472 groups (303 circuit, 215 sprint), on rii within 250 m of each route. `waterfrontWants` is empty
+  (nothing searched); the pontoons are fixed, `water: true`.
+- The Ponte Grande's crown is 6.5 m clear, but the engine's 1.3 m deck skirt hangs to 6.2 m inside the arch
+  (seen only from beneath). Small stone arches use crown = road − 1.35 so the skirt stays hidden; the flat
+  Palazzo bridge's arch is therefore low.
+- Quay walls are cut within 12.6 m of a glide line (§9.1): at the Punta's tip and the Molo landing the painted
+  wet-stone step shows instead of a wall.
+- Footbridges by P5's own rule (one per 70 m of rio, 25–360 m from the road).
+- Triangles (whole route LOD0/LOD1): quays 64k/20k circuit, 86k/32k sprint; bridges 13k/7.6k, 28k/17k; boats
+  5.6k/2k; movers 2.8k. Build 0.7–1 s a route, plus 1.4 s once for the quay edges (cached).

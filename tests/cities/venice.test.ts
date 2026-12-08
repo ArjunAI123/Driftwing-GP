@@ -463,11 +463,11 @@ describe('Venice P2: the look core', () => {
     const { art } = await import('../../src/cities/venice/art');
     const { Track } = await import('../../src/world/track');
     const { ROUTES } = await import('../../src/world/routes');
-    const tr = new Track(ROUTES[Object.keys(ROUTES)[0]]());
+    const tr = new Track(ROUTES['venice-laguna']());
     const xs = art.extras(tr, { preset: PRESETS.low, shadows: false, renderer: null });
     for (const e of [...xs, extra]) e.object.traverse((o) => { if ((o as unknown as { isBatchedMesh?: boolean }).isBatchedMesh || o instanceof THREE.BatchedMesh) throw new Error(`BatchedMesh ${o.name}`); });
     for (const e of xs) e.dispose();
-  });
+  }, 60_000); // builds the whole art for a route: slow under a loaded test run
 
   it('the packed attributes survive the merge', () => {
     const b = built.batch()!;
