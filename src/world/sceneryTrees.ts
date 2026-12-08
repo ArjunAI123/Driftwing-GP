@@ -11,6 +11,11 @@ import type { SceneryBuild } from './scenery';
 import type { SceneryKit } from '../cities/types';
 import type { CityArt } from '../cities/artTypes';
 
+/** copy n floats without making a subarray view (no per-frame allocation) */
+function copyN(dst: Float32Array, at: number, src: Float32Array, from: number, n: number) {
+  for (let j = 0; j < n; j++) dst[at + j] = src[from + j];
+}
+
 /** The base's switch to the simple trees, as a share of the scenery distance (scenery.ts). */
 const SIMPLE_FROM = 0.6;
 const RACE_TAN = Math.tan(Math.PI / 6), RACE_FRAME = 1080;
@@ -160,8 +165,8 @@ export function buildTreeScenery(items: SceneryItem[], material: THREE.MeshStand
         const sp = s.spheres;
         if (!inReach(sp[i * 4], sp[i * 4 + 1], sp[i * 4 + 2], sp[i * 4 + 3])) continue;
         const fx = s.mats[i * 16 + 12] - focus.x, fz = s.mats[i * 16 + 14] - focus.z;
-        if (fx * fx + fz * fz > lod2) { df.set(s.mats.subarray(i * 16, i * 16 + 16), b * 16); b++; }
-        else { dn.set(s.mats.subarray(i * 16, i * 16 + 16), a * 16); a++; }
+        if (fx * fx + fz * fz > lod2) { copyN(df, b * 16, s.mats, i * 16, 16); b++; }
+        else { copyN(dn, a * 16, s.mats, i * 16, 16); a++; }
       }
       fill(near, a);
       fill(far, b);
@@ -203,8 +208,8 @@ export function buildTreeScenery(items: SceneryItem[], material: THREE.MeshStand
             lod = simple ? 1 : 0;
           }
           const mesh = s.meshes[s.far ? 0 : lod], k = counts[s.far ? 0 : lod]++;
-          (mesh.instanceMatrix.array as Float32Array).set(s.mats.subarray(i * 16, i * 16 + 16), k * 16);
-          (mesh.instanceColor!.array as Float32Array).set(s.cols.subarray(i * 3, i * 3 + 3), k * 3);
+          copyN(mesh.instanceMatrix.array as Float32Array, k * 16, s.mats, i * 16, 16);
+          copyN(mesh.instanceColor!.array as Float32Array, k * 3, s.cols, i * 3, 3);
         }
         for (let j = 0; j < s.meshes.length; j++) {
           const mesh = s.meshes[j];
