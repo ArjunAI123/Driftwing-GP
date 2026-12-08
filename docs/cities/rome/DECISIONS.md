@@ -41,3 +41,7 @@ records where the build differs from it or settles something it left open.
 8. **The sunset event's sun yaw is 0.587, not 0.681.** Re-solved on the built route from the middle
    of the Chariot Straight (s 1825): at 19.10 the sun's half-set disc sits under the great dome,
    within 1 degree (verify/night). The old value left it 4.4-5.1 degrees to the side.
+9. **Two far landmarks moved in the far group's code.** The castle stands about 45 m inland of
+   `FAR_AT.castle` (5 m from the Tiber), and the Caracalla stand-in at (730, 1340): (640, 1230) is only
+   248 m from the sprint's run-off, inside the far group's 290 m rule. The great dome's lantern top is
+   at y 173.1 (the dome stands on the hill at 37.1), as the sunset solve expects.
