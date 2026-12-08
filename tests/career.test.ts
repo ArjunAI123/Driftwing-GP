@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   medalCount, championshipOpen, driveEvent, nextEvent, standings, keepClassification, newTitles, raceEvents,
   championshipDecided, upgradePrice, carStats, clockLabel, weatherLabel, CHAMPION_BONUS,
-  unlockMedals, lockNote, isChampion, showsChampion, RETIRED_EVENTS,
+  lockNote, isChampion, showsChampion,
 } from '../src/game/career';
 import { CHAMPIONSHIPS, EVENTS, EVENT_BY_ID, isRace } from '../src/game/events';
 import { POINTS } from '../src/game/roster';
@@ -18,16 +18,16 @@ function withMedals(ids: string[], medal = 1): Progress {
 }
 
 describe('season', () => {
-  it('has 23 events in 5 championships, each event in exactly one', () => {
-    expect(EVENTS.length).toBe(23);
-    expect(CHAMPIONSHIPS.length).toBe(5);
+  it('has 5 events in the Kagami Cup, each event in exactly one championship', () => {
+    expect(EVENTS.length).toBe(5);
+    expect(CHAMPIONSHIPS.map((c) => c.id)).toEqual(['japan-cup']);
     const all = CHAMPIONSHIPS.flatMap((c) => c.events);
     expect(new Set(all).size).toBe(all.length);
     expect(all.sort()).toEqual(EVENTS.map((e) => e.id).sort());
   });
 
-  it('every championship after the prologue has at least two races to score', () => {
-    for (const c of CHAMPIONSHIPS.filter((c) => c.id !== 'prologue')) expect(raceEvents(c).length).toBeGreaterThanOrEqual(2);
+  it('every championship has at least two races to score', () => {
+    for (const c of CHAMPIONSHIPS) expect(raceEvents(c).length).toBeGreaterThanOrEqual(2);
   });
 
   it('scores 25-18-15-12-10-8-6-4-2-1', () => {
@@ -49,61 +49,44 @@ describe('season', () => {
 
 describe('unlocks and the next event', () => {
   it('counts events with at least bronze', () => {
-    const p = withMedals(['golden-corniche', 'dawn-patrol']);
-    p.events['harbour-wall'] = { medal: 0, bestMs: Infinity, bestScore: 0, position: 5, plays: 2 };
+    const p = withMedals(['japan-golden-gates', 'japan-mirror-dawn']);
+    p.events['japan-plum-rain'] = { medal: 0, bestMs: Infinity, bestScore: 0, position: 5, plays: 2 };
     expect(medalCount(p)).toBe(2);
   });
 
-  it('opens championships by medal count, or all of them on request', () => {
-    const p = withMedals(['golden-corniche', 'dawn-patrol', 'lemon-grove-drift']);
-    expect(championshipOpen(champ('coast-cup'), p)).toBe(true);
-    expect(championshipOpen(champ('solmara-series'), p)).toBe(false);
-    expect(championshipOpen(champ('solmara-series'), p, true)).toBe(true);
-    p.events['halvard-hillclimb'] = { medal: 2, bestMs: 120000, bestScore: 0, position: 0, plays: 1 };
-    expect(championshipOpen(champ('solmara-series'), p)).toBe(true);
-    expect(championshipOpen(champ('grand-prix'), p)).toBe(false);
-  });
-
-  it('counts a medal on a retired event until its replacement has one, and the lock text says so', () => {
-    for (const [old, now] of Object.entries(RETIRED_EVENTS)) {
-      expect(EVENT_BY_ID[old], old).toBeUndefined();
-      expect(EVENT_BY_ID[now], now).toBeDefined();
-    }
-    const p = withMedals(['golden-corniche', 'dawn-patrol', 'lemon-grove-drift', 'lighthouse-trial']);
-    expect(medalCount(p)).toBe(3);
-    expect(unlockMedals(p)).toBe(4);
-    expect(championshipOpen(champ('solmara-series'), p)).toBe(true);
-    expect(nextEvent('coast-cup-final', p)).toBe('quayside-hot-lap');
-    expect(lockNote(champ('grand-prix'), p)).toBe('9 medals to enter (you have 4, 1 from retired events)');
-    // a medal on the replacement takes its place: never counted twice
-    p.events['halvard-hillclimb'] = { medal: 1, bestMs: 124000, bestScore: 0, position: 0, plays: 1 };
-    expect(medalCount(p)).toBe(4);
-    expect(unlockMedals(p)).toBe(4);
-    expect(lockNote(champ('grand-prix'), p)).toBe('9 medals to enter (you have 4)');
+  it('opens championships by medal count, or all of them on request, and the lock text says how many', () => {
+    const locked = { ...champ('japan-cup'), unlock: 3 };
+    const p = withMedals(['japan-golden-gates', 'japan-mirror-dawn']);
+    expect(championshipOpen(champ('japan-cup'), defaultProgress())).toBe(true); // the first city is open from the start
+    expect(championshipOpen(locked, p)).toBe(false);
+    expect(championshipOpen(locked, p, true)).toBe(true);
+    expect(lockNote(locked, p)).toBe('3 medals to enter (you have 2)');
+    p.events['japan-diamond'] = { medal: 2, bestMs: 150000, bestScore: 0, position: 0, plays: 1 };
+    expect(championshipOpen(locked, p)).toBe(true);
   });
 
   it('Drive starts the first open event without a medal', () => {
     expect(driveEvent(defaultProgress())).toBe('japan-golden-gates');
     expect(driveEvent(withMedals(['japan-golden-gates']))).toBe('japan-mirror-dawn');
     expect(driveEvent(withMedals(['japan-golden-gates', 'japan-mirror-dawn', 'japan-plum-rain']))).toBe('japan-diamond');
+    expect(driveEvent(withMedals(EVENTS.map((e) => e.id)))).toBe('japan-golden-gates'); // all done: back to the first
   });
 
-  it('Next event skips locked championships and ends at the last open event', () => {
+  it('Next event walks the season and ends at the last event', () => {
     const p = withMedals(['japan-golden-gates']);
     expect(nextEvent('japan-golden-gates', p)).toBe('japan-mirror-dawn');
-    expect(nextEvent('japan-lanterns', p)).toBe('golden-corniche');
-    expect(nextEvent('coast-cup-final', p)).toBeNull(); // the rest still locked
-    expect(nextEvent('coast-cup-final', p, true)).toBe('quayside-hot-lap');
-    expect(nextEvent('driftwing-gp', p, true)).toBeNull();
+    expect(nextEvent('japan-diamond', p)).toBe('japan-lanterns');
+    expect(nextEvent('japan-lanterns', p)).toBeNull();
+    expect(nextEvent('japan-lanterns', p, true)).toBeNull();
   });
 });
 
 describe('standings', () => {
-  const coast = champ('coast-cup');
-  const races = raceEvents(coast);
+  const cup = champ('japan-cup');
+  const races = raceEvents(cup);
 
   it('lists the player and every rival of its races, all on zero before any race', () => {
-    const table = standings(coast, defaultProgress());
+    const table = standings(cup, defaultProgress());
     const rivals = new Set(races.flatMap((id) => EVENT_BY_ID[id].rivals));
     expect(table.map((s) => s.id).sort()).toEqual(['player', ...rivals].sort());
     expect(table.every((s) => s.points === 0)).toBe(true);
@@ -114,7 +97,7 @@ describe('standings', () => {
     const p = defaultProgress();
     p.classification[races[0]] = ['player', 'dario', 'pia', 'rook', 'celeste'];
     p.classification[races[1]] = ['dario', 'player', 'pia', 'rook', 'celeste'];
-    const table = standings(coast, p);
+    const table = standings(cup, p);
     const me = table.find((s) => s.id === 'player')!;
     const dario = table.find((s) => s.id === 'dario')!;
     expect(me.points).toBe(25 + 18);
@@ -122,13 +105,13 @@ describe('standings', () => {
     expect(me.wins).toBe(1);
     // equal points and wins: the player is listed first
     expect(table[0].id).toBe('player');
-    expect(championshipDecided(coast, p)).toBe(false);
+    expect(championshipDecided(cup, p)).toBe(false);
   });
 
   it('ignores the results of solo events', () => {
     const p = defaultProgress();
-    p.classification['lemon-grove-drift'] = ['player'];
-    expect(standings(coast, p).find((s) => s.id === 'player')!.points).toBe(0);
+    p.classification['japan-diamond'] = ['player'];
+    expect(standings(cup, p).find((s) => s.id === 'player')!.points).toBe(0);
   });
 
   it('keeps the classification of the best finish', () => {
@@ -141,27 +124,29 @@ describe('standings', () => {
   it('crowns the champion once every race is run, and only once', () => {
     const p = defaultProgress();
     for (const id of races) p.classification[id] = ['player', ...EVENT_BY_ID[id].rivals];
-    expect(championshipDecided(coast, p)).toBe(true);
-    expect(newTitles(p).map((c) => c.id)).toEqual(['coast-cup']);
-    expect(CHAMPION_BONUS['coast-cup']).toBeGreaterThan(0);
-    p.champions.push('coast-cup');
+    expect(championshipDecided(cup, p)).toBe(true);
+    expect(newTitles(p).map((c) => c.id)).toEqual(['japan-cup']);
+    expect(CHAMPION_BONUS['japan-cup']).toBe(champ('japan-cup').bonus);
+    expect(CHAMPION_BONUS['japan-cup']).toBeGreaterThan(0);
+    p.champions.push('japan-cup');
     expect(newTitles(p)).toEqual([]);
   });
 
   it('a champion keeps the banner when a new race joins the championship', () => {
-    const gp = champ('grand-prix');
     const p = defaultProgress();
-    for (const id of raceEvents(gp)) if (id !== 'halvard-first-light') p.classification[id] = ['player', ...EVENT_BY_ID[id].rivals];
-    p.classification['first-light'] = ['player', 'mags'];
-    expect(isChampion(gp, p)).toBe(false); // the Halvard race has no result yet
-    expect(showsChampion(gp, p)).toBe(false); // and this player never took the title
-    p.champions.push('grand-prix');
-    expect(showsChampion(gp, p)).toBe(true);
+    // the night race joins after the title was won: it has no result yet
+    for (const id of races) if (id !== 'japan-lanterns') p.classification[id] = ['player', ...EVENT_BY_ID[id].rivals];
+    expect(isChampion(cup, p)).toBe(false);
+    expect(showsChampion(cup, p)).toBe(false); // and this player never took the title
+    p.champions.push('japan-cup');
+    expect(showsChampion(cup, p)).toBe(true);
   });
 
   it('no title when a rival leads after the last race', () => {
     const p = defaultProgress();
-    for (const id of races) p.classification[id] = [...EVENT_BY_ID[id].rivals.slice(0, 1), 'player', ...EVENT_BY_ID[id].rivals.slice(1)];
+    // Celeste races every round of the Kagami Cup and wins each one, the player second
+    for (const id of races) p.classification[id] = ['celeste', 'player', ...EVENT_BY_ID[id].rivals.filter((r) => r !== 'celeste')];
+    expect(championshipDecided(cup, p)).toBe(true);
     expect(newTitles(p)).toEqual([]);
   });
 });
@@ -202,22 +187,20 @@ describe('labels', () => {
   });
 
   it('names the weather of each event', () => {
-    expect(weatherLabel(EVENT_BY_ID['golden-corniche'])).toBe('Clear');
-    expect(weatherLabel(EVENT_BY_ID['dawn-patrol'])).toBe('Mist');
-    expect(weatherLabel(EVENT_BY_ID['storm-cape'])).toBe('Storm');
-    expect(weatherLabel(EVENT_BY_ID['harbour-squall'])).toBe('Showers');
-  });
-
-  it('says "Low cloud" for the Hillclimb, and every other label stays as it was', () => {
     expect(Object.fromEntries(EVENTS.map((e) => [e.id, weatherLabel(e)]))).toEqual({
-      'golden-corniche': 'Clear', 'dawn-patrol': 'Mist', 'lemon-grove-drift': 'Clear', 'halvard-hillclimb': 'Low cloud',
-      'harbour-wall': 'Clear', 'greywater-storm': 'Storm', 'coast-cup-final': 'Clear', 'quayside-hot-lap': 'Clear',
-      'harbour-squall': 'Showers', 'tarnside-drift': 'Clear', 'race-the-sunset': 'Clear', 'moonlit-corniche': 'Clear',
-      'halvard-first-light': 'Mist', 'storm-cape': 'Storm', 'golden-pines': 'Clear', 'last-light': 'Clear',
-      lanterns: 'Clear', 'driftwing-gp': 'Showers',
       'japan-golden-gates': 'Clear', 'japan-mirror-dawn': 'Mist', 'japan-plum-rain': 'Showers', 'japan-diamond': 'Clear',
       'japan-lanterns': 'Showers',
     });
+  });
+
+  it('says "Storm" for heavy rain and "Low cloud" for a thin fog', () => {
+    const e = EVENT_BY_ID['japan-golden-gates'];
+    const sky = (rain: number, fog: number) => ({ ...e, sweep: { ...e.sweep, weather: [{ t: 0, wet: rain, rain, cloud: 0.8, fog }] } });
+    expect(weatherLabel(sky(1, 0.1))).toBe('Storm');
+    expect(weatherLabel(sky(0.5, 0))).toBe('Showers');
+    expect(weatherLabel(sky(0, 0.6))).toBe('Mist');
+    expect(weatherLabel(sky(0, 0.3))).toBe('Low cloud');
+    expect(weatherLabel(sky(0, 0.1))).toBe('Clear');
   });
 
   it('every race event has rivals and every solo event none', () => {
@@ -226,17 +209,22 @@ describe('labels', () => {
 });
 
 describe('save merge', () => {
+  const memory = () => {
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    return { mem, store };
+  };
+
   it('keeps championship results and titles from both copies', () => {
     const a = defaultSave(), b = defaultSave();
-    a.progress.classification['dawn-patrol'] = ['player', 'dario'];
-    a.progress.champions = ['coast-cup'];
+    a.progress.classification['japan-mirror-dawn'] = ['player', 'dario'];
+    a.progress.champions = ['japan-cup'];
     a.progress.rev = 5;
-    b.progress.classification['harbour-wall'] = ['dario', 'player'];
-    b.progress.champions = ['solmara-series'];
+    b.progress.classification['japan-plum-rain'] = ['dario', 'player'];
     b.progress.rev = 7;
     const m = mergeSaves(a, b).progress;
-    expect(Object.keys(m.classification).sort()).toEqual(['dawn-patrol', 'harbour-wall']);
-    expect(m.champions.sort()).toEqual(['coast-cup', 'solmara-series']);
+    expect(Object.keys(m.classification).sort()).toEqual(['japan-mirror-dawn', 'japan-plum-rain']);
+    expect(m.champions).toEqual(['japan-cup']);
   });
 
   it('reads an older save without the new fields', () => {
@@ -248,45 +236,69 @@ describe('save merge', () => {
     expect(m.champions).toEqual([]);
   });
 
-  it('keeps the results of events that have left the season', () => {
-    const mem = new Map<string, string>();
-    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+  it('forgets the events, results, titles and ghosts of a retired season, keeping money and cars', () => {
+    const { mem, store } = memory();
+    // a save from before the world tour (layout 2): every event and championship since retired
     const old = defaultSave();
-    old.progress.events['lighthouse-trial'] = { medal: 2, bestMs: 140000, bestScore: 0, position: 0, plays: 3 };
-    old.progress.classification['first-light'] = ['player', 'mags'];
-    mem.set('driftwing-gp:save:v1', JSON.stringify(old));
+    old.progress.layout = 2;
+    old.progress.credits = 31500;
+    old.progress.ownedCars = ['puffin', 'albatross', 'gannet'];
+    old.progress.currentCar = 'gannet';
+    old.progress.cars = { gannet: defaultCarSetup('#2a6fdb') };
+    old.progress.firstRaceDone = true;
+    old.progress.events['retired-sprint'] = { medal: 3, bestMs: 99000, bestScore: 0, position: 1, plays: 4 };
+    old.progress.events['retired-drift'] = { medal: 2, bestMs: Infinity, bestScore: 18000, position: 0, plays: 2 };
+    old.progress.classification['retired-sprint'] = ['player', 'mags'];
+    old.progress.champions = ['retired-cup'];
+    mem.set('driftwing-gp:save:v1', JSON.stringify(old, (_k, v) => (v === Infinity ? 'Infinity' : v)));
+    mem.set('driftwing-gp:ghost:retired-sprint@2', 'layout 2 ghost');
+    mem.set('driftwing-gp:ghost:retired-sprint', 'layout 1 ghost');
+    mem.set('driftwing-gp:ghost:japan-golden-gates@3', 'a ghost of today');
     const s = new SaveStore(store);
     s.load();
+    const p = s.data.progress;
+    expect(p.events).toEqual({});
+    expect(p.classification).toEqual({});
+    expect(p.champions).toEqual([]);
+    expect(p.credits).toBe(31500);
+    expect(p.ownedCars).toEqual(['puffin', 'albatross', 'gannet']);
+    expect(p.currentCar).toBe('gannet');
+    expect(p.cars.gannet.paint).toBe('#2a6fdb');
+    expect(p.firstRaceDone).toBe(true);
+    expect(p.layout).toBe(LAYOUT);
+    expect(mem.has('driftwing-gp:ghost:retired-sprint@2')).toBe(false);
+    expect(mem.has('driftwing-gp:ghost:retired-sprint')).toBe(false);
+    expect(mem.get('driftwing-gp:ghost:japan-golden-gates@3')).toBe('a ghost of today');
     s.saveNow();
-    expect(EVENT_BY_ID['lighthouse-trial']).toBeUndefined();
     const saved = JSON.parse(mem.get('driftwing-gp:save:v1')!) as SaveData;
-    expect(saved.progress.events['lighthouse-trial']).toEqual({ medal: 2, bestMs: 140000, bestScore: 0, position: 0, plays: 3 });
-    expect(saved.progress.classification['first-light']).toEqual(['player', 'mags']);
+    expect(Object.keys(saved.progress.events)).toEqual([]);
+    expect(saved.progress.credits).toBe(31500);
   });
 
   it('drops best times and ghosts from an older track layout, keeping medals and the rest', () => {
-    const mem = new Map<string, string>();
-    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    const { mem, store } = memory();
     const old = defaultSave() as unknown as { progress: Record<string, unknown> };
     delete old.progress.layout;
     old.progress.credits = 4200;
-    old.progress.events = { 'dawn-patrol': { medal: 3, bestMs: 99000, bestScore: 0, position: 1, plays: 4 } };
+    old.progress.events = { 'japan-mirror-dawn': { medal: 3, bestMs: 99000, bestScore: 0, position: 1, plays: 4 } };
     mem.set('driftwing-gp:save:v1', JSON.stringify(old));
-    mem.set('driftwing-gp:ghost:dawn-patrol', 'old ghost');
+    mem.set('driftwing-gp:ghost:japan-mirror-dawn', 'old ghost');
     const s = new SaveStore(store);
     s.load();
-    expect(s.data.progress.events['dawn-patrol']).toEqual({ medal: 3, bestMs: Infinity, bestScore: 0, position: 1, plays: 4 });
+    expect(s.data.progress.events['japan-mirror-dawn']).toEqual({ medal: 3, bestMs: Infinity, bestScore: 0, position: 1, plays: 4 });
     expect(s.data.progress.credits).toBe(4200);
     expect(s.data.progress.layout).toBe(LAYOUT);
-    expect(s.loadGhost('dawn-patrol')).toBe(null);
-    s.saveGhost('dawn-patrol', 'new ghost');
-    expect(s.loadGhost('dawn-patrol')).toBe('new ghost');
-    // a save from this layout keeps its best time
+    expect(s.loadGhost('japan-mirror-dawn')).toBe(null);
+    expect(mem.has('driftwing-gp:ghost:japan-mirror-dawn')).toBe(false);
+    s.saveGhost('japan-mirror-dawn', 'new ghost');
+    expect(s.loadGhost('japan-mirror-dawn')).toBe('new ghost');
+    // a save from this layout keeps its best time, and its ghost
     const now = defaultSave();
-    now.progress.events = { 'dawn-patrol': { medal: 3, bestMs: 121000, bestScore: 0, position: 1, plays: 5 } };
+    now.progress.events = { 'japan-mirror-dawn': { medal: 3, bestMs: 121000, bestScore: 0, position: 1, plays: 5 } };
     mem.set('driftwing-gp:save:v1', JSON.stringify(now));
     const t = new SaveStore(store);
     t.load();
-    expect(t.data.progress.events['dawn-patrol'].bestMs).toBe(121000);
+    expect(t.data.progress.events['japan-mirror-dawn'].bestMs).toBe(121000);
+    expect(t.loadGhost('japan-mirror-dawn')).toBe('new ghost');
   });
 });

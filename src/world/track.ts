@@ -703,7 +703,7 @@ export class Track {
       const hm = h + (k * ds) / 2;
       px += Math.cos(hm) * ds; pz += Math.sin(hm) * ds;
       h += k * ds;
-      // the coast's floor (minY) is met on a sag curve (radius 1500 m), never as a kink
+      // the road's lowest height (minY) is met on a sag curve (radius 1500 m), never as a kink
       const g = Math.max(knot(sm, kg), -Math.sqrt((2 * Math.max(0, py - minY)) / 1500));
       py = Math.max(minY, py + g * ds);
       const i = K + j;
@@ -738,9 +738,8 @@ export class Track {
       const vc = Math.sqrt((1.05 * 9.81) / Math.max(Math.abs(this.curv[i]), 1e-4));
       this.speed[i] = Math.min(95, vc, Math.sqrt(2 * 6 * (N - 1 - i) * ds));
     }
-    // bridges, as computeHeights marks them. Greywater's and Halvard's run-offs need none; on the
-    // Corniche the shore dips under the road's lowest height (minY) 488-502 m past the line, round
-    // the first car's spot, and that stretch gets a short deck (8 samples)
+    // bridges, as computeHeights marks them: wherever the ground falls more than `bank` under the
+    // run-off's road (a dip under its lowest height, minY, gets a short deck)
     const bank = ro.bridgeAbove ?? this.def.bridgeAbove ?? 7;
     for (let i = K + 1; i < N; i++) if (this.y[i] - this.def.land.height(this.x[i], this.z[i]) > bank) this.bridge[i] = 1;
     for (const side of [1, -1] as const) for (let i = K; i < N - 1; i++) this.wallEdge(i, i + 1, side);

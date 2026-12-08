@@ -3,10 +3,9 @@
 // code grows past about 1.5 MB.
 
 import type { CityArt } from './artTypes';
-import { art as solmara } from './solmara/art';
 import { art as japan } from './japan/art';
 
-const ART: Record<string, CityArt> = { solmara, japan };
+const ART: Record<string, CityArt> = { japan };
 
 export function cityArt(id: string): CityArt {
   const a = ART[id];

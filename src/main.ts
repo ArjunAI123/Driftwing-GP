@@ -1444,7 +1444,7 @@ class Game {
     if (this.padNav.update(dt, scope ? this.input.gamepad() : null, scope, () => this.padBack())) this.input.usingPad = true;
     if (this.mode === 'title') this.title.setPad(this.input.usingPad);
     else if (this.mode === 'paused') this.pauseMenu.setPad(this.input.usingPad);
-    // a replay's world (waves, lighthouse, windmills) runs at the replay's speed, and stops with it
+    // a replay's world (water, waves and anything else that moves) runs at the replay's speed, and stops with it
     this.replayStep = this.mode === 'replay' ? this.advanceReplay(dt) : 0;
     if (this.mode === 'replay') this.worldClock += this.replayStep;
     else if (this.mode !== 'photo') this.worldClock += dt;
@@ -1643,7 +1643,7 @@ class Game {
   }
 
   /** 1 near the start or finish line, fading to 0 by 160 m: the crowd's ambience. */
-  /** The synthesised beds for this route: distant surf on the coast, wind in the pines inland. */
+  /** The synthesised beds for this route (its city says): water lapping at the shore, wind in the trees. */
   private placeSound() {
     return cityOf(this.track.def.city).audio.beds(this.track.def);
   }

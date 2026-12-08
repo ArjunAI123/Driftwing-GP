@@ -1,11 +1,11 @@
 // Dev tool: render a top-down height map of a route with its road, walls, gates and checkpoints.
-// Usage: npx tsx scripts/map.ts corniche out.png
+// Usage: npx tsx scripts/map.ts japan-gates out.png
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
 
-const id = process.argv[2] ?? 'corniche';
+const id = process.argv[2] ?? 'japan-gates';
 const out = process.argv[3] ?? `map-${id}.png`;
 const t0 = Date.now();
 const track = new Track(ROUTES[id]());

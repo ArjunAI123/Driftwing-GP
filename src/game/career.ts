@@ -14,31 +14,13 @@ export function medalCount(p: Progress): number {
   return n;
 }
 
-/** Events retired in the Halvard Pass update and the events that took their slots. A medal on the
- *  old event still opens championships until its replacement has one (never counted twice). */
-export const RETIRED_EVENTS: Record<string, string> = {
-  'lighthouse-trial': 'halvard-hillclimb',
-  'cape-wind-drift': 'tarnside-drift',
-  'first-light': 'halvard-first-light',
-};
-
-/** Medals that open championships: today's, plus each retired event's whose replacement has none. */
-export function unlockMedals(p: Progress): number {
-  let n = medalCount(p);
-  for (const [old, now] of Object.entries(RETIRED_EVENTS)) {
-    if ((p.events[old]?.medal ?? 0) >= 1 && (p.events[now]?.medal ?? 0) < 1) n++;
-  }
-  return n;
-}
-
 export function championshipOpen(c: Championship, p: Progress, all = false) {
-  return all || unlockMedals(p) >= c.unlock;
+  return all || medalCount(p) >= c.unlock;
 }
 
-/** What a locked championship asks for, counted the way championshipOpen counts. */
+/** What a locked championship asks for. */
 export function lockNote(c: Championship, p: Progress): string {
-  const n = unlockMedals(p), old = n - medalCount(p);
-  return `${c.unlock} medals to enter (you have ${n}${old ? `, ${old} from retired events` : ''})`;
+  return `${c.unlock} medals to enter (you have ${medalCount(p)})`;
 }
 
 export function eventOpen(id: string, p: Progress, all = false) {
