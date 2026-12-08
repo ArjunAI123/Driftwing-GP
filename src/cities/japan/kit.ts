@@ -25,6 +25,13 @@ const BANDS: Record<string, [number, number, number][]> = {
   rock: [[1.1, -0.3, 1.1]],
 };
 
+/** The view north from the lakeside plaza, over the shore to the lake and Mount Takane: the title
+ *  shot looks along it from the grid, and the lake circuit's hairpin faces it. No trees grow in it. */
+function plazaView(x: number, z: number) {
+  const north = -300 - z;
+  return north > 0 && Math.abs(x + 528) < 18 + north * 0.36;
+}
+
 /** Weighted pick of what grows here. */
 function pickKind(biome: string, x: number, z: number, h: number, slope: number, r: number): string | null {
   const trees = treeDensity(x, z);
@@ -58,6 +65,7 @@ function pickKind(biome: string, x: number, z: number, h: number, slope: number,
     default:
       return null; // the precinct's gravel and the lake
   }
+  if (plazaView(x, z)) { cedar = pine = blossom = bamboo = 0; shrub *= 0.5; }
   // steep ground: rocks and the odd shrub; the waterline: rocks only
   if (slope > 0.65) { cedar = pine = blossom = bamboo = 0; shrub *= 0.3; rock += 0.3; }
   if (h < 1.8) { cedar = pine = blossom = bamboo = shrub = 0; rock *= 0.6; none += 1; }
