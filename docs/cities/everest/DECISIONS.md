@@ -46,7 +46,55 @@ another package or the integrator.
 
 ## P4
 
-(No decisions recorded yet.)
+**The look-core API** (`art/core.ts`, `art/materials.ts`, `art/atlas.ts`):
+- **Materials are functions** (`M_HIMAL()`, `M_CLOTH()`, `M_ICE(cave = false)`, `M_GLOW()`), each made on its first call
+  and cached, so nothing is built at import. `M_HIMAL` serves `Mesh` and `InstancedMesh` alike (instance colour
+  multiplies the vertex colour); there is no separate instanced variant. Materials live for the page and are never
+  disposed. Each sets `customProgramCacheKey`, so the cave's ice and the outside ice compile apart.
+- **Atlas cells repeat in the shader**: a part's `uv` is in cell repeats and its `aRect` attribute names the cell;
+  the fragment shader takes `fract()`. So the atlases have no mipmaps (they would bleed between cells). A geometry
+  without `aRect` reads the plain white cell (row 7, col 7), so vertex colour shows.
+- **`zone(id).add(lod0, lod1, material)`**: `material` is what a kit's parts without their own `mat` are drawn with;
+  a part may say `'I'` and go to the zone's ice mesh. Kits must already be placed in world space. A zone's LOD reads
+  the merged geometry's box, not `ZONES[id].extent` (which is for the record).
+- **`defineInstanced(kind, def)`** was added: `addInstances(kind, items)` alone can't give a kind's shape, which
+  belongs to its owning package. `def` carries `lod0`, `lod1`, the material, shadows and a per-preset `cap`. With an
+  LOD1 the items are re-bucketed every 0.5 s by camera distance.
+- **`addCloth(c)`** was added: a darchor's vertical banner is one scaled instance in the flags' InstancedMesh (atlas F
+  cell 5), so banners cost no draw.
+- For tests: `pendingFlagStrings()`, `pendingCloths()`, `pendingZones()`, `pendingInstances()`, `resetRegistries()`.
+- Left for later: the gompa's and White Chorten's LOD2 (zones hide by 1.5 km on Medium anyway); prayer wheels
+  turning on High (they are static everywhere); fine emissive strengths per kind (one strength for atlas A's
+  emissive cells, plus `aGlow`).
+
+**The sites:**
+- `kits/sacred.ts` and `kits/village.ts` hold every spot (`sacredSites()`, `villageSites()`), which both the check-only
+  props and the art read, so check-world holds exactly what is drawn.
+- **The Mani Sweep moved.** LANDMARKS put 4 sections round the outside of the circuit's whole R81 bend, but the sprint
+  runs north up x 0 past the bend's far half with it on the *left* (the circuit joins the sprint's road at about
+  (40, −525)). So 3 sections stand on the circuit's straight into the bend (x −80.8, z −726 to −591) and 1 round the
+  bend's first half; the far half is bare. Every sacred site is now on the right of both routes within 60 m (tested).
+- **The gompa** stands on a terrace whose top is 0.4 m over the highest ground under it (at least 2 m over the
+  lowest), with the stair stepping down to the ground at its front; the courtyard darchor stands on the terrace.
+- **Compound wall:** drawn as two runs; its check-only props are 5.5 m segments (r 3).
+- **Lodges** face the road (east) with `LODGE_SPOTS`' yaw offsets; four carry a pattern board (teapot, juniper,
+  poppy, mountain), never a name; bare stone and whitewash alternate; tin roofs cycle green, blue, red.
+- **Not built (Tier 2):** the kani gate, the rift-head chorten. The courtyard's incense stove is a plain block.
+- **Flags:** P4 hangs about 2,050 flags in 40 strings (gompa 4, courtyard darchor 4, compound wall 2, White Chorten 8,
+  Chorten Corner 6, lodges 10, col darchor 4, gantries 2). The city's ~3,300 need the other packages' strings; the
+  full count is P7's to pin. Every string stays off both routes' corridors except the gantries' (tested).
+- **Gantry flags:** a string 0.6 m over each beam's top on two short timber posts over the pylons (start and finish;
+  the circuit's line gantry in the camp zone). `kit.ts` sets `gantry: { clear: 8.5 }` (E14).
+
+**Shots** (`plans/p4.json`, run with a local `buildAll` line in `art.ts` until P1's lands): grid, White Chorten,
+Starlight grid and colonnade (windows and butter lamps lit), a wide view of the gompa. Whole Medium frames: grid
+277 draws / 685 k triangles (six cars, before P2, P3, P5 and P6), the White Chorten view 254 / 652 k.
+**For P1/P6:** the stub `sceneryGeometry` returns geometries without a bounding sphere, and the world's
+`buildScenery` reads `boundingSphere.center`, so the city doesn't boot until it calls `computeBoundingSphere()`
+(I patched it locally for the shots only).
+
+**Budget:** P4's draws at the grid on Medium: start zone 1 (+1 shadow), pilgrim zone 1 (+1), wheels 1 (+1), flags 1:
+7 with shadows. LOD0 triangles: start 4.9 k, pilgrim 5.6 k, west 3.5 k, north 0.1 k; wheels 56 x 60.
 
 ## P5
 
