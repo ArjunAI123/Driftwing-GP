@@ -32,7 +32,18 @@ for every other city (BUILD-BRIEF section 3; CITY.md 2.3).
 
 ## P4
 
-(No engine changes yet.)
+### E14: `CityKit.gantry` (the gantry beam's clearance)
+
+- **Files:** `src/cities/types.ts` (one optional member, 2 lines), `src/world/gantry.ts` (an import, a 4-line
+  `gantryClear(city)` helper, `CLEAR` exported, one line changed in `buildGantry`).
+- **What:** `CityKit.gantry?: { clear?: number }`, the start and finish beams' underside over the road. `buildGantry`
+  reads `gantryClear(track.def.city)`, which is the kit's `gantry.clear` or `CLEAR` (5.8 m).
+- **Why:** Everest's board sits at 8.5 m so the summit shows under it from the front row (LANDMARKS 12.1, CITY.md
+  8.2 change 9). Everest's `kit.ts` sets `gantry: { clear: 8.5 }`.
+- **Inert by default:** a kit without `gantry` gets 5.8 m, the old constant, so every other city's gantry is built
+  exactly as before. The P4 test block pins 5.8 for every other city.
+- **Fallback:** drop the `gantry` line from Everest's `kit.ts`; the board then hides the summit's tip from the front
+  row's chase camera.
 
 ## P5
 
