@@ -9,7 +9,6 @@
 
 import type { Track } from '../../world/track';
 import type { FixedProp, PropWant } from '../types';
-import { itemClearance, corridorDistance } from '../../world/sceneryLayout';
 import { GATE_LINES, LAGOON, SANDBARS, CAIMAN_CROSSING, PLANNED, SUN_TERRACE, FLOODED, type GateLine } from './places';
 import { land } from './land';
 import { GATE_DRESS } from './checks';
@@ -17,6 +16,42 @@ import { GATE_DRESS } from './checks';
 const CANOPY = 'amazon-canopy', VARZEA = 'amazon-varzea';
 /** The 4 m rule plus the placer's own half-metre margin (propsLayout keeps fixed props only past it). */
 export const CLEAR = 4.5;
+
+// ---------------------------------------------------------------------------------------------
+// Clearance (check-world's brute-force measure; sceneryLayout is not imported, because it imports
+// every city, and this file is part of the Amazon's kit)
+
+const GLIDE_HALF = 8.6;
+
+/** Smallest gap (m) from a disc to the road's drivable corridor (asphalt plus shoulder). */
+export function roadGap(t: Track, x: number, z: number, r: number): number {
+  const segs = t.closed ? t.n : t.n - 1;
+  let best = Infinity;
+  for (let i = 0; i < segs; i++) {
+    const ax = t.x[i], az = t.z[i];
+    if (Math.abs(ax - x) > 60 || Math.abs(az - z) > 60) { best = Math.min(best, Math.hypot(ax - x, az - z) - 15 - r); continue; }
+    const j = (i + 1) % t.n;
+    const dx = t.x[j] - ax, dz = t.z[j] - az, l2 = dx * dx + dz * dz;
+    const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    const edge = t.halfW[i] * (1 - u) + t.halfW[j] * u + t.shoulder;
+    best = Math.min(best, Math.hypot(x - (ax + dx * u), z - (az + dz * u)) - edge - r);
+  }
+  return best;
+}
+
+/** Smallest gap (m) from a disc to a glide corridor of the route. */
+export function glideGap(t: Track, x: number, z: number, r: number): number {
+  let best = Infinity;
+  for (const g of t.gates) {
+    const ax = g.start[0], az = g.start[2], dx = g.target[0] - ax, dz = g.target[2] - az, l2 = dx * dx + dz * dz;
+    const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    best = Math.min(best, Math.hypot(x - (ax + dx * u), z - (az + dz * u)) - GLIDE_HALF - r);
+  }
+  return best;
+}
+
+/** check-world's clearance: the smaller of the two gaps. */
+export const clearance = (t: Track, x: number, z: number, r: number) => Math.min(roadGap(t, x, z, r), glideGap(t, x, z, r));
 
 // ---------------------------------------------------------------------------------------------
 // Sizes
@@ -27,9 +62,9 @@ export const CLEAR = 4.5;
 export const RIVER_SIZES: Record<string, { radius: number; height: number }> = {
   riverboat: { radius: 12.3, height: 8.2 },
   stand: { radius: 3, height: 6 },
-  canoe: { radius: 1.2, height: 0.6 },
-  driftwood: { radius: 1.5, height: 0.8 },
-  'net-rack': { radius: 1.5, height: 2.2 },
+  canoe: { radius: 3.3, height: 0.6 },
+  driftwood: { radius: 3.0, height: 0.8 },
+  'net-rack': { radius: 1.8, height: 2.4 },
   'ruin-block': { radius: 1.0, height: 1.3 },
   stele: { radius: 1.0, height: 2.6 },
   snag: { radius: 1.5, height: 7 },
@@ -167,6 +202,13 @@ export function crowdGroups(t: Track): CrowdGroup[] {
   return out;
 }
 
+/** Every figure the route shows: on Low every other figure of each group. */
+export function crowdFigures(t: Track, low: boolean): Figure[] {
+  const out: Figure[] = [];
+  for (const g of crowdGroups(t)) g.figures.forEach((f, k) => { if (!low || k % 2 === 0) out.push(f); });
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 // The caimans (CITY.md 9.3; LANDMARKS 15): basking on the sandbars, heads to the water, plus a few
 // swimmers with only their backs and eyes out of the water
@@ -238,7 +280,7 @@ export function allCaimans(ok: (c: Caiman) => boolean = () => true): Caiman[] {
       // along the bar's rim (its tangent in plan)
       const tu = -Math.sin(a) * b.rx, tv = Math.cos(a) * b.rz;
       const rot = Math.atan2(tu * c - tv * s, tu * s + tv * c);
-      const cm: Caiman = { x, y: -0.16, z, rot, scale: 1.0 + 0.2 * hashN(k, bi), bar: bi, swim: true, underGlide: bi === 4 || undefined };
+      const cm: Caiman = { x, y: -0.38, z, rot, scale: 1.0 + 0.2 * hashN(k, bi), bar: bi, swim: true, underGlide: bi === 4 || undefined };
       if (ok(cm)) mine.push(cm);
     }
     out.push(...mine);
@@ -251,8 +293,7 @@ export function allCaimans(ok: (c: Caiman) => boolean = () => true): Caiman[] {
 export function caimans(t: Track): Caiman[] {
   return allCaimans((c) => {
     const r = caimanRadius(c.scale);
-    const road = corridorDistance(t, c.x, c.z) - r;
-    return road >= CLEAR && (c.underGlide || itemClearance(t, { x: c.x, z: c.z, radius: r }) >= CLEAR);
+    return roadGap(t, c.x, c.z, r) >= CLEAR && (c.underGlide || glideGap(t, c.x, c.z, r) >= CLEAR);
   });
 }
 
@@ -364,7 +405,7 @@ export function riverFixed(t: Track): FixedProp[] {
 export function riverWants(t: Track): PropWant[] {
   const out: PropWant[] = [
     // canoes pulled up on the start beach, in pairs and threes, and two drifting off it
-    { kind: 'canoe', at: [40, 625], reach: 40, ground: 'shore', count: 6, spacing: 3, facing: 'sea', level: 1.2 },
+    { kind: 'canoe', at: [40, 625], reach: 50, ground: 'shore', count: 6, spacing: 0.4, facing: 'sea', level: 1.4 },
     { kind: 'canoe', at: [30, 655], reach: 30, ground: 'water', count: 2, spacing: 14, facing: 'random' },
     // driftwood along the start's river edge
     { kind: 'driftwood', at: [10, 628], reach: 50, ground: 'shore', count: 6, spacing: 9, facing: 'random', level: 1.5 },
@@ -377,7 +418,7 @@ export function riverWants(t: Track): PropWant[] {
       // the finish beach: driftwood, and two canoes beside the beach stand
       { kind: 'driftwood', at: [1200, 384], reach: 60, ground: 'shore', count: 8, spacing: 12, facing: 'random', level: 1.5 },
       { kind: 'driftwood', at: [1420, 386], reach: 50, ground: 'shore', count: 6, spacing: 12, facing: 'random', level: 1.5 },
-      { kind: 'canoe', at: [1335, 386], reach: 14, ground: 'shore', count: 2, spacing: 2.6, facing: 'sea', level: 1.2 },
+      { kind: 'canoe', at: [1335, 386], reach: 20, ground: 'shore', count: 2, spacing: 0.4, facing: 'sea', level: 1.4 },
       // ruin blocks round the Sun Terrace, stelae on the plateau east of it
       { kind: 'ruin-block', at: [SUN_TERRACE.x - 4, SUN_TERRACE.z + 30], reach: 30, ground: 'land', count: 6, spacing: 4, facing: 'random', level: 1.5 },
       { kind: 'stele', at: [SUN_TERRACE.x + 40, SUN_TERRACE.z + 5], reach: 30, ground: 'land', count: 4, spacing: 5, facing: 'road', level: 1.2 },
