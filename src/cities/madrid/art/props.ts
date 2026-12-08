@@ -5,7 +5,8 @@
 // instanced glow mesh (one box per lantern, lit with the night); the crowd figures are cards in one
 // M_CROWD draw with the material's cheering bounce. No lettering anywhere: the metro disc carries
 // a plain train-front shape, the posters and pennants colour blocks and the game's wing.
-// Kinds in checks.ts's CHECK_KINDS are drawn by the district meshes and never here.
+// Kinds in checks.ts's CHECK_KINDS are drawn by the district meshes and never here; nor are the
+// fabric's churches (art/blocks.ts draws them).
 
 import * as THREE from 'three';
 import type { PropItem } from '../../../world/propsLayout';
@@ -248,7 +249,7 @@ function instancesOf(it: PropItem, out: Inst[]) {
 /** Every furniture instance for these items (for tests: counts per family). */
 export function propInstances(items: PropItem[]) {
   const out: Inst[] = [];
-  for (const it of items) if (!CHECK_KINDS.has(it.kind)) instancesOf(it, out);
+  for (const it of items) if (!CHECK_KINDS.has(it.kind) && it.kind !== 'church') instancesOf(it, out);
   return out;
 }
 

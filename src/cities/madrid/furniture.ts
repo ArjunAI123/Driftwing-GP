@@ -6,16 +6,17 @@
 //   the plaza rings (the Diosa's island and pavement, the globe) stand further out;
 // - benches, bins, planters, kiosks, metro mouths, shelters, pennants and tribunas keep 4.5 m and
 //   more from both corridors and both glide bands, off the water and the landmarks;
+// - nothing inside the fabric's buildings; its 14 churches are emitted here as check-only props;
 // - the 12 crowd groups (480 figures) are clusters of 5 or 10 figures, each a fixed prop whose
 //   footprint holds all its figures; the Puente's deck group spans the run-off like an arch.
 // Pure TS: the placer, scripts/check-world.ts, the tests and art/props.ts read it.
 
-import { Track } from '../../world/track';
+import type { Track } from '../../world/track';
 import type { FixedProp, PropWant } from '../types';
 import { hash2 } from '../../core/rng';
-import { ROUTES, ROUTE_ORDER } from './routes';
 import { CHECK_SIZES, checkProps } from './checks';
 import { LM, PUENTE, PROMENADE } from './places';
+import { fabricLayout, fabricOccupied, fabricTracks } from './art/blocks/layout';
 
 /** The tribuna module (a temporary scaffold stand, three modules to a stand): plan size along the
  *  road (`length`, local x) and across it (`depth`, local z, the front at +z facing the road), its
@@ -53,6 +54,8 @@ export const FURNITURE_SIZES: Record<string, { radius: number; height: number }>
   'crowd-row': { radius: 4.5 * FIGURE_GAP + 0.4, height: 1.9 },
   /** thirty figures along the Puente's north parapet, on the deck over the run-off */
   'crowd-deck': { radius: 20, height: 2 },
+  /** check-only: the fabric's churches (art/blocks.ts draws them; buildProps skips them) */
+  church: { radius: 22, height: 48.6 },
 };
 
 /** Posts held to CITY.md 8.2's rule. */
@@ -157,6 +160,8 @@ class Layout {
       if (wet(t, x, z)) return false;
     }
     for (const b of this.blocks) if (Math.hypot(b.x - x, b.z - z) < b.r + r + gap) return false;
+    // not inside (or against) a building or a church of the fabric
+    if (fabricOccupied(x, z, r + gap)) return false;
     return true;
   }
 
@@ -336,7 +341,9 @@ let built: Built | null = null;
 /** Build both routes' tracks (reusing the one given) and lay out the city's furniture once. */
 function layout(track?: Track): Built {
   if (built) return built;
-  const tracks = ROUTE_ORDER.map((id) => (track && track.def.id === id ? track : new Track(ROUTES[id]())));
+  // the fabric's two tracks (built once and shared), in ROUTE_ORDER
+  const tracks = fabricTracks(track);
+  const fabric = fabricLayout(track);
   const L = new Layout(tracks);
   const P = 0, A = 1; // madrid-paseo, madrid-anillo
   const groups: CrowdGroup[] = [];
@@ -403,6 +410,9 @@ function layout(track?: Track): Built {
   L.line(A, 'pennant', 2400, 2494, 16, [1, -1], false);
   L.line(A, 'pennant', 0, 80, 16, [1, -1], false);
   for (const z of [-590, -565, -540, -515]) for (const x of [-26, 26]) L.settle('pennant', x, z, 6);
+
+  // the fabric's churches as check-only props: check-world holds them to the tall-prop rule
+  for (const c of fabric.churches) L.out.push({ kind: 'church', x: c.x, z: c.z, y: c.y, rot: c.yaw, radius: 22, height: 48.6 });
 
   built = { props: L.out, groups };
   return built;

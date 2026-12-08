@@ -12,6 +12,6 @@
   check-world holds it to the arch rule. The Diosa island band sits at r 29.2 (r 30.5 left 3.9 m to the corridor).
 - Tribunas are three 10 x 8 x 6 m modules each (a single 30 m footprint circle would not clear the corridor).
 - Bollards: iron bollards line the Glorieta and Diosa kerbs on the 8.2 rule; Balizas between the promenade lanterns.
-- No churches here (not in this package's list); no Low-preset crowd culling beyond 150 m (needs a per-frame camera).
+- Churches: art/blocks.ts draws them; furniture.ts emits them as check-only `church` props (r 22, h 48.6) from `fabricLayout()` and buildProps skips them. Furniture keeps out of `fabricOccupied`. no Low-preset crowd culling beyond 150 m (needs a per-frame camera).
 - Draws: 8 instanced meshes (baculo, villa, small posts, lanterns, furniture, kiosks/metro/shelters, tribunas, crowd
   + pennant flags); shadows only from the Báculos and tribunas.

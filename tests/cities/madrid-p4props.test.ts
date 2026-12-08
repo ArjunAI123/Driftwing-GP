@@ -13,6 +13,7 @@ import { corridorDistance, glideDistance, itemClearance, SCENERY_CLEARANCE } fro
 import { placeProps } from '../../src/world/propsLayout';
 import { furnitureFixed, crowdGroups, figuresOf, POST_KINDS, CROWD_KINDS, FURNITURE_SIZES } from '../../src/cities/madrid/furniture';
 import { buildProps, propInstances } from '../../src/cities/madrid/art/props';
+import { fabricOccupied } from '../../src/cities/madrid/art/blocks/layout';
 
 const tracks = ['madrid-paseo', 'madrid-anillo'].map((id) => new Track(ROUTES[id]()));
 const fixed = furnitureFixed(tracks[0]);
@@ -33,6 +34,7 @@ describe('P4 props: furniture, lamps, crowds and tribunas', () => {
     expect(count('pennant')).toBeGreaterThan(40);
     expect(count('tribuna')).toBe(9);
     for (const p of fixed) expect(FURNITURE_SIZES[p.kind], p.kind).toBeDefined();
+    expect(count('church')).toBe(14);
   });
 
   it('stands every lamp post and bollard on CITY.md 8.2\'s rule (each one tested)', () => {
@@ -101,8 +103,12 @@ describe('P4 props: furniture, lamps, crowds and tribunas', () => {
     const pennants = items.filter((p) => p.kind === 'pennant').length;
     expect(crowd.count).toBe(480 + pennants);
     // no check-only kind turns into instances
-    expect(propInstances(items.filter((p) => CHECK_KINDS.has(p.kind))).length).toBe(0);
+    expect(propInstances(items.filter((p) => CHECK_KINDS.has(p.kind) || p.kind === 'church')).length).toBe(0);
     build.dispose();
+  });
+
+  it('stands nothing inside the fabric\'s buildings', () => {
+    for (const p of fixed) if (p.kind !== 'church') expect(fabricOccupied(p.x, p.z, p.kind === 'crowd-deck' ? 0 : FURNITURE_SIZES[p.kind].radius), `${p.kind} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`).toBe(false);
   });
 
   it('letters nothing', () => {
