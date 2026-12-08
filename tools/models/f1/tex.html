@@ -1,0 +1,107 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../../../portal/assets/fonts/fonts.css"></head><body>
+<pre id="out"></pre>
+<script>
+/* Texture pass for the AR26 (from tools/models/f1/tex/img*.png). Removes every sponsor, brand and driver mark,
+   turns the bodywork into a livery mask (R = livery colour, G = Driftwing yellow, black = carbon), and draws the
+   Driftwing GP decal sheet. ?mode=debug draws a numbered grid on the decal sheet instead, to see where slots land. */
+var Q = new URLSearchParams(location.search), MODE = Q.get('mode') || 'final', OUT = {};
+function load(n) { return new Promise(function (r) { var i = new Image(); i.onload = function () { r(i); }; i.src = 'tex/img' + n + '.png'; }); }
+function cv(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function scaled(img, w, h) { var c = cv(w, h), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h); return c; }
+function jpg(c, q) { return c.toDataURL('image/jpeg', q || 0.82); }
+function png(c) { return c.toDataURL('image/png'); }
+function paintMask(img) {
+  var N = 1024, c = cv(N, N), x = c.getContext('2d'); x.drawImage(img, 0, 0, N, N);
+  var d = x.getImageData(0, 0, N, N), p = d.data, cls = new Int8Array(N * N);   // 1 livery, 2 yellow, 3 carbon, 0 unknown
+  for (var i = 0; i < N * N; i++) { var r = p[4 * i], g = p[4 * i + 1], b = p[4 * i + 2];
+    if (r > 160 && g > 100 && b < 110 && r - b > 90 && !(r > 200 && g < 80)) cls[i] = 2;
+    else if (b > r + 20 && b > g + 12) cls[i] = 1;
+    else if (Math.max(r, g, b) < 55) cls[i] = 3;
+    else cls[i] = 0; }
+  // the bull and sun logos (red, white) take the colour of whatever surrounds them
+  for (var pass = 0; pass < 200; pass++) { var left = 0, nx = cls.slice();
+    for (var y = 0; y < N; y++) for (var x2 = 0; x2 < N; x2++) { var k = y * N + x2; if (cls[k]) continue; left++;
+      var cnt = [0, 0, 0, 0]; [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].forEach(function (o) { var xx = x2 + o[0], yy = y + o[1]; if (xx >= 0 && yy >= 0 && xx < N && yy < N) cnt[cls[yy * N + xx]]++; });
+      var best = 0; for (var q = 1; q < 4; q++) if (cnt[q] > cnt[best] || (best === 0 && cnt[q] > 0)) best = q; if (cnt[best] > 0 && best) nx[k] = best; }
+    cls = nx; if (!left) break; }
+  // the repeated brand text printed in the navy: small dark islands inside livery become livery
+  var seen = new Uint8Array(N * N), stack = [];
+  for (var s0 = 0; s0 < N * N; s0++) { if (seen[s0] || cls[s0] !== 3) continue;
+    var comp = [], touch = [0, 0, 0, 0]; stack.push(s0); seen[s0] = 1;
+    while (stack.length) { var c0 = stack.pop(); comp.push(c0); var cy0 = (c0 / N) | 0, cx0 = c0 % N;
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { var xx = cx0 + o[0], yy = cy0 + o[1]; if (xx < 0 || yy < 0 || xx >= N || yy >= N) return; var k2 = yy * N + xx;
+        if (cls[k2] === 3) { if (!seen[k2]) { seen[k2] = 1; stack.push(k2); } } else touch[cls[k2]]++; }); }
+    if (comp.length < 2600 && touch[1] > touch[2] * 3) comp.forEach(function (k3) { cls[k3] = 1; }); }
+  for (var j = 0; j < N * N; j++) { p[4 * j] = cls[j] === 1 ? 255 : 0; p[4 * j + 1] = cls[j] === 2 ? 255 : 0; p[4 * j + 2] = 0; p[4 * j + 3] = 255; }
+  x.putImageData(d, 0, 0); return scaled(c, 512, 512);
+}
+function wordmark(x, cx, cy, w, rot, opts) {
+  // APEX in white, RUSH in Driftwing yellow, heavy italic like the menu logo; fits width w
+  opts = opts || {}; x.save(); x.translate(cx, cy); x.rotate(rot || 0);
+  var fs = 100; x.font = '900 italic ' + fs + 'px "Saira Condensed", "Arial Narrow", Arial, sans-serif';
+  var a = x.measureText('DRIFTWING '), b = x.measureText('GP'), tw = a.width + b.width, s = w / tw; x.scale(s, s);
+  x.textBaseline = 'middle'; x.lineJoin = 'round';
+  if (opts.outline) { x.lineWidth = 10; x.strokeStyle = 'rgba(0,0,0,0.85)'; x.strokeText('DRIFTWING ', -tw / 2, 0); x.strokeText('GP', -tw / 2 + a.width, 0); }
+  x.fillStyle = opts.mono || '#ffffff'; x.fillText('DRIFTWING ', -tw / 2, 0); x.fillStyle = opts.mono || '#ffcf1a'; x.fillText('GP', -tw / 2 + a.width, 0);
+  x.restore();
+}
+function logoA(x, cx, cy, s, rot) {
+  // the Driftwing GP "A" badge with speed lines (as in the app icon), centred, size s
+  x.save(); x.translate(cx, cy); x.rotate(rot || 0); x.scale(s / 64, s / 64); x.translate(-32, -32);
+  x.fillStyle = '#0a0e19'; x.beginPath(); if (x.roundRect) x.roundRect(0, 0, 64, 64, 14); else x.rect(0, 0, 64, 64); x.fill();
+  x.save(); x.transform(1, 0, -0.25, 1, 0, 0); x.fillStyle = '#ffffff'; x.fillRect(10, 20, 14, 3.4); x.fillStyle = '#ffcf1a'; x.fillRect(6, 28, 16, 3.4); x.globalAlpha = 0.7; x.fillStyle = '#ffffff'; x.fillRect(9, 36, 11, 3.4); x.restore();
+  x.fillStyle = '#ffcf1a'; x.font = '900 italic 52px "Saira Condensed", "Arial Narrow", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('D', 38, 31);
+  x.restore();
+}
+// where the old sponsor slots were: the long sidepod slot, the front wing, and the big engine-cover slot
+var SLOTS = JSON.parse(Q.get('slots') || 'null') || [
+  { t: 'word', x: 357, y: 940, w: 500, r: 0 },
+  { t: 'half', x: 917, y: 667, w: 600, r: Math.PI / 2 },   // front wing: each half of the wing shows one word, the left one mirrored
+  { t: 'word', x: 175, y: 590, w: 520, r: -Math.PI / 2 }
+];
+function decals() {
+  var N = 1024, c = cv(N, N), x = c.getContext('2d');
+  if (MODE === 'debug') {
+    for (var gy = 0; gy < 16; gy++) for (var gx = 0; gx < 16; gx++) { x.fillStyle = 'hsl(' + ((gx * 47 + gy * 113) % 360) + ',90%,55%)'; x.fillRect(gx * 64 + 2, gy * 64 + 2, 60, 60); x.fillStyle = '#000'; x.font = 'bold 26px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(gx.toString(16) + gy.toString(16), gx * 64 + 32, gy * 64 + 32); }
+    return png(c);
+  }
+  SLOTS.forEach(function (s) {
+    if (s.t === 'half') {
+      x.save(); x.translate(s.x, s.y); x.rotate(s.r); x.font = '900 italic 150px "Saira Condensed", "Arial Narrow", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      var fit = Math.min(1, s.w * 0.46 / x.measureText('DRIFTWING').width);
+      x.save(); x.translate(-s.w / 4, 0); x.scale(-fit, -fit); x.fillStyle = '#ffffff'; x.fillText('DRIFTWING', 0, 0); x.restore();
+      x.fillStyle = '#ffcf1a'; x.fillText('GP', s.w / 4, 0); x.restore(); return;
+    }
+    if (s.t === 'word') wordmark(x, s.x, s.y, s.w, s.r, s); else logoA(x, s.x, s.y, s.w, s.r); });
+  return png(scaled(c, 512, 512));
+}
+function number(img) {
+  // the number plate keeps its shape; the number becomes the Apex "A" and the driver's name and flag go
+  var N = 512, c = cv(N, N), x = c.getContext('2d'); x.drawImage(img, 0, 0, N, N);
+  x.clearRect(0, 0, N, 200);                              // driver name and flag
+  x.fillStyle = '#ffcf1a'; x.fillRect(172, 272, 155, 196);  // plate
+  logoA(x, 250, 370, 150, 0);
+  return png(scaled(c, 256, 256));
+}
+async function run() {
+  if (document.fonts) await document.fonts.load('900 italic 100px "Saira Condensed"').catch(function () {});
+  var im = {}; for (var n of ['02', '04', '08', '09', '10', '11', '13', '14', '15', '19', '24', '25']) im[n] = await load(n);
+  OUT.paint = png(paintMask(im['08']));
+  OUT.decals = decals();
+  OUT.number = number(im['09']);
+  var det = scaled(im['02'], 1024, 1024), dx = det.getContext('2d'); dx.fillStyle = '#202422'; dx.fillRect(0, 930, 170, 60);   // FIA label
+  OUT.detail = jpg(scaled(det, 512, 512));
+  OUT.generics = jpg(scaled(im['04'], 512, 512));
+  var tyre = scaled(im['15'], 1024, 1024), tx = tyre.getContext('2d'); tx.fillStyle = '#1a1a1a'; tx.fillRect(0, 335, 1024, 90); tx.fillRect(0, 895, 1024, 110);   // tyre brand marks
+  OUT.sidewall = jpg(scaled(tyre, 512, 512));
+  OUT.hub = jpg(scaled(im['14'], 512, 512));
+  OUT.rearlight = jpg(scaled(im['10'], 256, 256));
+  OUT.glass = jpg(scaled(im['11'], 64, 32));
+  OUT.discs = jpg(scaled(im['13'], 64, 64));
+  OUT.steering = jpg(scaled(im['24'], 128, 128));
+  var sw = scaled(im['25'], 1024, 1024), sx = sw.getContext('2d'); sx.clearRect(240, 920, 540, 100); sx.clearRect(890, 690, 134, 230);   // steering-wheel brand marks
+  OUT.swdecals = png(scaled(sw, 256, 256));
+  document.getElementById('out').textContent = JSON.stringify(OUT); document.title = 'done';
+}
+run();
+</script></body></html>

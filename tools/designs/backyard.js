@@ -1,0 +1,11 @@
+var P = CORE.KIT.path(0, 0, 3, 0);
+P.straight(40).boost(50).straight(60); mark(P, 'hose');
+P.turn(30, 90, 1).turn(-60, 90, 1).turn(60, 90, 1).turn(-30, 90, 1); mark(P, 'pool');
+P.straight(40, 3).gap(36, -3).straight(60, -1); mark(P, 'trampoline');
+P.turn(90, 70, 4).turn(90, 76, 4).turn(90, 82, 4).turn(90, 88, 4); mark(P, 'slide');
+P.straight(80, -8).straight(60, -6); mark(P, 'barbecue');
+P.turn(90, 80, -1).straight(60).turn(-180, 42, 0).straight(60); mark(P, 'sandbox');
+P.straight(160, -1).turn(-90, 80, -1); mark(P, 'flowerbed');
+P.straight(120).turn(30, 100).turn(-60, 100).turn(30, 100).straight(80, 2).gap(26, -2).straight(100).turn(-20, 140).turn(40, 140).turn(-20, 140).straight(140, -1); mark(P, 'home');
+P.turn(-90, 80, -1).turn(-90, 80, 0);
+P.straight(78, 0);
