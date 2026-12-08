@@ -8,6 +8,7 @@
 import type { Track } from '../../world/track';
 import type { FixedProp } from '../types';
 import { CLEAR, LM, PT_CABLE, QUAY_Y, VOLO_LINES, voloDist, type LmBox } from './places';
+import { isWater } from './region';
 
 /** One thing Venice places, for the clearance rules. */
 export interface ClearItem {
@@ -52,26 +53,45 @@ function nearestSample(track: Track, x: number, z: number) {
 }
 
 /** Circles covering a box: a grid of cells no bigger than `cell` metres a side, each covered by its
- *  half-diagonal. Near the road and the Volo, 10 m cells keep the overrun past the box to about 2 m. */
-function lmCircles(b: LmBox, cell: number): { x: number; z: number; r: number }[] {
-  const nu = Math.max(1, Math.ceil(b.w / cell - 1e-6)), nv = Math.max(1, Math.ceil(b.d / cell - 1e-6));
-  const cw = b.w / nu, cd = b.d / nv, r = Math.hypot(cw, cd) / 2;
+ *  half-diagonal (the overrun past the box is about a fifth of the cell). Cells that `fine` finds
+ *  near the road or the Volo are split into 5 m cells (an overrun of about 1 m). */
+function lmCircles(b: LmBox, cell: number, fine: (x: number, z: number, r: number) => boolean): { x: number; z: number; r: number }[] {
   const c = Math.cos(b.rot ?? 0), s = Math.sin(b.rot ?? 0);
   const out: { x: number; z: number; r: number }[] = [];
-  for (let i = 0; i < nu; i++) {
-    for (let j = 0; j < nv; j++) {
-      const lx = -b.w / 2 + cw * (i + 0.5), lz = -b.d / 2 + cd * (j + 0.5);
-      out.push({ x: b.x + lx * c + lz * s, z: b.z - lx * s + lz * c, r });
+  const grid = (u0: number, v0: number, w: number, d: number, size: number, split: boolean) => {
+    const nu = Math.max(1, Math.ceil(w / size - 1e-6)), nv = Math.max(1, Math.ceil(d / size - 1e-6));
+    const cw = w / nu, cd = d / nv, r = Math.hypot(cw, cd) / 2;
+    for (let i = 0; i < nu; i++) {
+      for (let j = 0; j < nv; j++) {
+        const lu = u0 + cw * i, lv = v0 + cd * j;
+        const lx = lu + cw / 2, lz = lv + cd / 2;
+        const x = b.x + lx * c + lz * s, z = b.z - lx * s + lz * c;
+        if (split && size > 5 && fine(x, z, r)) grid(lu, lv, cw, cd, 5, false);
+        else out.push({ x, z, r });
+      }
     }
-  }
+  };
+  grid(-b.w / 2, -b.d / 2, b.w, b.d, cell, true);
   return out;
 }
 
-/** Is the box within 60 m of this route's road or any Volo line? */
-function nearBox(track: Track, b: LmBox) {
-  const reach = halfDiag(b) + 60;
-  if (VOLO_LINES.some((l) => voloDist(l, b.x, b.z) < reach)) return true;
-  return nearestSample(track, b.x, b.z).d < reach + CLEAR.edge;
+/** Distance from (x, z) to this route's corridor edge (coarse: the nearest sample). */
+function roadGap(track: Track, x: number, z: number) {
+  return nearestSample(track, x, z).d - CLEAR.edge;
+}
+
+/** Within 30 m of the road or 45 m of a Volo line (after the radius `r`)? */
+function nearHazard(track: Track, x: number, z: number, r: number) {
+  if (Math.min(...VOLO_LINES.map((l) => voloDist(l, x, z))) - r < 45) return true;
+  return roadGap(track, x, z) - r < 30;
+}
+
+/** The base cell (m) for a box's circles: 20 m within 60 m of this route's road or a Volo line
+ *  (split to 5 m near them), else 40 m. */
+function cellFor(track: Track, b: LmBox) {
+  const hd = halfDiag(b);
+  const volo = Math.min(...VOLO_LINES.map((l) => voloDist(l, b.x, b.z))) - hd;
+  return roadGap(track, b.x, b.z) - hd < 60 || volo < 60 ? 20 : 40;
 }
 
 /** The Arco della Sera across the Piazza road (C 1125): a 26 m arch, 12 m clear. */
@@ -94,14 +114,18 @@ function cableArch(track: Track): FixedProp {
   };
 }
 
-/** Check-only props for every LM box (circles of kind lm-<tag>; the Arco della Sera as an arch)
+/** Check-only props for every LM box (circles of kind lm-<tag>, those of a land box over water
+ *  left out; the Arco della Sera as an arch)
  *  and the Porta di Terra's cable (an arch). */
 export function landmarkChecks(track: Track): FixedProp[] {
   const out: FixedProp[] = [];
   for (const [tag, b] of Object.entries(LM)) {
     if (tag === 'AR') continue;
-    const cell = nearBox(track, b) ? 10 : 40;
-    for (const c of lmCircles(b, cell)) {
+    const cell = cellFor(track, b);
+    for (const c of lmCircles(b, cell, (x, z, r) => nearHazard(track, x, z, r))) {
+      // a land box that overhangs a rio (GW straddles Rio Foscari): its circles on the water are
+      // left out, since the building stands on the banks
+      if (!b.water && isWater(c.x, c.z)) continue;
       out.push({
         kind: lmKind(tag), x: c.x, z: c.z, rot: b.rot ?? 0, radius: c.r, height: b.h,
         ...(b.water ? { water: true, y: 0 } : {}),
