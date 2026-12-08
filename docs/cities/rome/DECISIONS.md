@@ -96,3 +96,8 @@ grid 315 / 701k (Japan's golden-gates grid 372 / 1.01M, mirror-dawn grid 340 / 9
 200 / 733k; sprint grid 303 / 784k; title 175 / 515k; glide 102 / 490k; giro 130 / 521k;
 aqueduct 109 / 461k; circus 264 / 728k; quay 247 / 588k; capitol 116 / 430k; hairpin 106 / 412k;
 sprint R2 135 / 573k; R0 205 / 646k. Low grid 273 / 487k. High grid 579 / 1.78M (Japan 732 / 2.75M).
+14. **Terrain load time (M3, the lead's ask).** `scripts/load-cost.ts` on Medium, same machine:
+    before 2.78 / 2.54 µs a triangle (2.05x / 1.87x Japan) for rome-anello / rome-trionfi; after
+    1.75 / 1.76 µs (1.35x / 1.36x Japan; target 1.5x). The fixes: the river and ridge distances no
+    longer allocate, and the ground paint reuses the water distance and the vertex's height for its
+    biome instead of working the height out again. No height changed.

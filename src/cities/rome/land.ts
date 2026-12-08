@@ -18,9 +18,13 @@ const CIRCUS = BASINS[0];
 
 /** LAYOUT 3.2's zones: the first match wins. */
 export function biomeAt(x: number, z: number): Biome {
-  const wd = waterDist(x, z);
+  return biomeWith(x, z, waterDist(x, z), NaN);
+}
+
+/** biomeAt with the water distance known, and the ground height if known (NaN: work it out). */
+function biomeWith(x: number, z: number, wd: number, h: number): Biome {
   if (ellR(x, z, ISLAND.x, ISLAND.z, ISLAND.rx, ISLAND.rz, ISLAND.rot) < 1.02) return 'isola';
-  if (wd < QUAY_W && naturalHeight(x, z) < 5) return 'quay';
+  if (wd < QUAY_W && (Number.isNaN(h) ? naturalHeight(x, z) : h) < 5) return 'quay';
   if (wd < 60) return 'lungotevere';
   if (ellR(x, z, CIRCUS.x, CIRCUS.z, CIRCUS.rx, CIRCUS.rz, CIRCUS.rot) < 1) return 'circus';
   for (const b of FORA) if (ellR(x, z, b.x, b.z, b.rx, b.rz, b.rot) < 1.1) return 'fora';
@@ -130,7 +134,7 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
     o.rock = 0.1; o.tone = 1;
     return;
   }
-  const biome = biomeAt(x, z);
+  const biome = biomeWith(x, z, wd, h);
   const st = STYLE[biome];
   const n = n1.noise(x * 0.012, z * 0.012) * 0.5 + 0.5;
   set(o, st.base);
