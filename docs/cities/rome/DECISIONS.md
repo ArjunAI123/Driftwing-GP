@@ -57,3 +57,19 @@ records where the build differs from it or settles something it left open.
     183.5 s (229.5 / 206.5 / 191.0 / 178.0). The night drift: a pilot drifting at 0.6 scores 12,672 over
     two laps, so the targets are 6,500 / 12,500 / 20,000 / 33,000 (about 0.5, 1, 1.6 and 2.6 times it).
     All with ramps that don't lift yet: re-time after the gameplay merge.
+
+## M2 measurements (Medium unless said; calls / triangles; the full field in view)
+grid 305 / 658k; mid-race 213 / 754k; sprint grid 303 / 783k; title 172 / 510k; glide 95 / 435k;
+giro 124 / 496k; aqueduct 109 / 461k; circus 262 / 725k; quay 246 / 587k; capitol 115 / 429k;
+hairpin (night) 105 / 410k; sprint R2 131 / 565k; R0 198 / 634k; Low grid 267 / 485k; High grid
+563 / 1.75M. Japan on the same build: High grid 732 / 2.75M, Medium mid-race 246 / 887k. The base
+(stub art, M1) was 355 / 588k at the grid: Rome's own art adds about 70k triangles there, and the
+cut scenery mix gave back more draws than the landmarks cost.
+
+## M2 "reads as Rome" (CITY.md 15, P8)
+- grid: the arena at the end of the avenue, the festival cloths, palazzi (2 markers).
+- glide: the arena's arcades, umbrella pines, the crowd (2).
+- aqueduct: umbrella pines' flat crowns, the Palatine's brick arches (2).
+- circus: the Palatine's arches, umbrella pines, the obelisk (3).
+- quay: the bridge's arches, the arena on the skyline (2).
+- hairpin (night): palazzi lit, the dome on the skyline (2).
