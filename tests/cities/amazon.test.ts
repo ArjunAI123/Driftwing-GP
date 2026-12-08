@@ -160,7 +160,7 @@ describe('P6 nature', async () => {
     const items = placeScenery(t, 0.75, placeProps(t));
     const b = buildScenery(items, createSceneryMaterial(), true, 'amazon');
     const meshes = b.group.children as InstanceType<typeof THREE.InstancedMesh>[];
-    expect(meshes.filter((m) => m.name.startsWith('shadow-')).map((m) => m.name).sort()).toEqual(['shadow-canopy', 'shadow-canopy~1', 'shadow-kapok', 'shadow-kapok~1', 'shadow-palm', 'shadow-palm~1', 'shadow-strangler', 'shadow-strangler~1']);
+    expect(meshes.filter((m) => m.name.startsWith('shadow-')).map((m) => m.name).sort()).toEqual(['shadow-canopy', 'shadow-canopy~1', 'shadow-kapok', 'shadow-kapok~1']);
     expect(meshes.length).toBeLessThanOrEqual(6 * 3 + 8);
     const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 3600);
     const i = 300;

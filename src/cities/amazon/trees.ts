@@ -34,8 +34,9 @@ const SCALE: Record<string, [number, number]> = {
 export const LOD_AT: Record<string, number> = { kapok: 120, canopy: 160, palm: 110, strangler: 120, shrub: 70, rock: 50 };
 /** Casters past this distance from the shadow's focus cast with their simple mesh (E5). */
 export const SHADOW_LOD_BEYOND = 60;
-/** The kinds that cast shadows: the trees, not the verge or the rocks. */
-export const CASTERS = ['kapok', 'canopy', 'palm', 'strangler'];
+/** The kinds that cast shadows: the kapoks and the canopy trees. The palms and figs go shadowless
+ *  (CITY.md section 10, step 5) to save four draw calls at the pack, where the base leaves none. */
+export const CASTERS = ['kapok', 'canopy'];
 
 /** The band edge between the near forest and the far band (m from a road's centre line). */
 const NEAR = 150;
@@ -239,7 +240,7 @@ export function pick(biome: string, x: number, z: number, h: number, slope: numb
 export const scenery: SceneryKit = {
   kinds: KINDS,
   radius: RADIUS,
-  shadowless: ['shrub', 'rock'],
+  shadowless: ['shrub', 'rock', 'palm', 'strangler'],
   bands: BANDS,
   pick,
   scale(kind, v, far) {
