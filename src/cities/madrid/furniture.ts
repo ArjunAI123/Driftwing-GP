@@ -393,7 +393,7 @@ function arcClusters(L: Layout, cx: number, cz: number, r: number, a0: number, c
 }
 
 /** The Paseo's tree rows: [from s, to s, trunks' distance from the centre line (m)]. */
-export const PASEO_TREES: [number, number, number, number][] = [[66, 242, 24, 12], [462, 486, 18.6, 12], [690, 834, 18.6, 12]];
+export const PASEO_TREES: [number, number, number, number][] = [[66, 242, 24, 14], [462, 486, 18.6, 12], [690, 834, 18.6, 12]];
 /** The fountains' basins on the tower plazas, either side of the boulevard (their jets: art/fx.ts). */
 export const BASINS: [number, number][] = [[-44, -1738], [44, -1738]];
 
@@ -474,7 +474,7 @@ function layout(track?: Track): Built {
   for (const z of [-590, -565, -540, -515]) for (const x of [-26, 26]) L.settle('pennant', x, z, 6);
 
   // the Paseo's boulevard from the grid to La Caldera: plane trees each side, level pairs every 12 m
-  // with benches in their shade; none beside a ramp's flight (the Paseo's R1, s 255-375 under the
+  // (14 m on the tower plazas) with benches in their shade; none beside a ramp's flight (the Paseo's R1, s 255-375 under the
   // sky-bridge, and the Anillo's over the rail cutting, z -1531 to -1411), nor round the Glorieta.
   // Wide on the tower plazas (24 m, behind the pennants and the start's stands), on the pavement's
   // back edge south of them (18.6 m: the crowns 5 m off the corridor).

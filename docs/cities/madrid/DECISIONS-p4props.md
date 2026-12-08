@@ -16,7 +16,7 @@
 - Draws: 8 instanced meshes (baculo, villa, small posts, lanterns, furniture, kiosks/metro/shelters, tribunas, crowd
   + pennant flags); shadows only from the Báculos and tribunas.
 - **The Paseo's boulevard** (grid to La Caldera, after the lead's review): plane trees as fixed props
-  (`avenue-plane`), not scenery rows, so the rows are exact (level pairs every 12 m) and cost one instanced
+  (`avenue-plane`), not scenery rows, so the rows are exact (level pairs every 12 m, 14 m on the tower plazas) and cost one instanced
   draw (plus one shadow caster) whatever their number; drawn with the scenery's own plane (LOD0) and its
   swaying material. Trunks at 24 m on the tower plazas (behind the pennants and the start's stands), 18.6 m
   south of them (the crowns 4.5 m and more off both corridors); scale 0.9-1.0 keeps them under 10 m, so the
