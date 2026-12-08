@@ -374,7 +374,7 @@ function diosa(kit: Kit, lod: Lod) {
   // the scallop-shell chariot, 6 m across, its open back to the west, on two wheels; it heads east
   const sx = cx + 0.6, sy = rockTop - 0.3;
   if (lod === 0) {
-    const prof: [number, number][] = [[0.3, 0], [1.6, 0.35], [2.6, 1.0], [3.0, 1.9], [3.1, 2.5]];
+    const prof: [number, number][] = [[0.3, 0], [1.6, 0.25], [2.5, 0.6], [2.9, 1.1], [3.05, 1.45]]; // low, so she shows over it
     const cols = 24, rows: THREE.Vector3[][] = [];
     for (const [r, y] of prof) {
       rows.push(Array.from({ length: cols + 1 }, (_, j) => {
@@ -386,7 +386,7 @@ function diosa(kit: Kit, lod: Lod) {
     kit.grid(rows, MARBLE);
     kit.grid(rows.slice().reverse().map((row) => row.map((p) => V(sx + (p.x - sx) * 0.96, p.y + 0.02, cz + (p.z - cz) * 0.96))), MARBLE);
     for (const s of [-1, 1]) ring(kit, V(sx + 0.4, sy + 0.9, cz + s * 2.4), V(0, 0, 1), 1.1, 0.14, 4, 16, BRONZE);
-  } else kit.lathe([[0.4, 0], [2.6, 1.0], [3.0, 2.4]], 8, MARBLE, [sx, sy, cz], Math.PI);
+  } else kit.lathe([[0.4, 0], [2.5, 0.6], [3.0, 1.45]], 8, MARBLE, [sx, sy, cz], Math.PI);
   // two bronze bulls striding out of the water ahead of the chariot
   for (const s of [-1, 1]) bull(kit, lod, V(cx + 8.2, w, cz + s * 1.9), s);
   // the goddess, seated, 4 m, the wheat sheaf raised in her right hand: its top 9 m over the water
