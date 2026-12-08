@@ -51,3 +51,9 @@ records where the build differs from it or settles something it left open.
     would stand inside the road there. The walls stand at max(10.1, barrier line + 0.7), smoothed:
     10.3-12.1 m. The portal openings follow. The tube and lid also give 135 replay bands a route
     (a centre-line row above the vault added to CITY.md 4.4's two rows).
+11. **Medal targets** from `scripts/time-events.ts` (the AI pilot in the starter Albatross, Normal
+    rivals), at the script's ratios: Ponentino 95.0 s (Zenith 93.0), Sampietrini Bagnati 91.2 s
+    (114.0 / 102.5 / 95.0 / 88.5), Il Trionfo 86.6 s (Zenith 85.0, unchanged), Tramonto sulla Cupola
+    183.5 s (229.5 / 206.5 / 191.0 / 178.0). The night drift: a pilot drifting at 0.6 scores 12,672 over
+    two laps, so the targets are 6,500 / 12,500 / 20,000 / 33,000 (about 0.5, 1, 1.6 and 2.6 times it).
+    All with ramps that don't lift yet: re-time after the gameplay merge.
