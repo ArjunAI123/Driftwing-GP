@@ -68,11 +68,6 @@ function stations(n: number, L: number, B: number, D: number, bow: number, stern
   return out;
 }
 
-const toGeo = (pts: [number, number][]) => {
-  const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) s.lineTo(p[0], p[1]);
-  return s;
-};
-
 /** A flat plate in the xy plane at z, both faces. */
 function plate(P: Painter, cell: string, pts: [number, number][], z: number, col?: string) {
   const tris = THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []);
@@ -287,4 +282,3 @@ export function cormorant(): Kit {
   return k;
 }
 
-export { toGeo };

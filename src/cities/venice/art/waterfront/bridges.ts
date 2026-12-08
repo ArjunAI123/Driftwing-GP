@@ -176,7 +176,7 @@ function arcadeUnit(half: number, spring: number, crown: number, deck: boolean, 
   const L = 8.2, pier = 1.3, sp = L - 2 * pier, rise = crown - spring;
   const R = ((sp / 2) ** 2 + rise ** 2) / (2 * rise);
   const pts: [number, number][] = [[-L / 2, -6.5], [-L / 2 + pier, -6.5], [-L / 2 + pier, spring]];
-  const segs = lod === 0 ? 4 : 2;
+  const segs = lod === 0 ? 6 : 3;
   for (let j = 1; j < segs; j++) {
     const x = -sp / 2 + (sp * j) / segs;
     pts.push([x, spring + Math.sqrt(Math.max(0, R * R - x * x)) - (R - rise)]);

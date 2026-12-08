@@ -281,7 +281,8 @@ export const PG_HALF = 15;
 function spanDress(track: Track): SpanDress[] {
   const out: SpanDress[] = [];
   const land = track.def.land;
-  const last = track.closed ? track.n - 1 : track.raceEnd;
+  // dressed spans may lie on an open route's run-off, past the race end
+  const last = track.n - 1;
   for (const d of dressed(track)) {
     const i0 = Math.max(0, Math.round(d.from / track.ds)), i1 = Math.min(last, Math.round(d.to / track.ds));
     const edge = track.halfW[i0] + track.shoulder;
