@@ -164,7 +164,8 @@ export function pennantGeometry(): THREE.BufferGeometry {
 
 /** The pennants: one mesh, double-sided, waving with time and the wind. */
 function pennants(ctx: BuildCtx): CityExtra {
-  const uTime = { value: 0 }, uWind = { value: 0.35 };
+  // the look core writes uTime and wind each frame; the cloth keeps a breeze even in a calm
+  const uTime = ctx.uniforms.uTime, uWind = { value: 0.35 };
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
@@ -188,8 +189,7 @@ function pennants(ctx: BuildCtx): CityExtra {
   if (geo.boundingSphere) geo.boundingSphere.radius += 3;
   return {
     object: mesh,
-    update(time) {
-      uTime.value = time;
+    update() {
       uWind.value = Math.max(0.25, Math.min(1, ctx.uniforms.wind.value));
     },
     dispose() { geo.dispose(); material.dispose(); },
