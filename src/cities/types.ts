@@ -97,8 +97,9 @@ export interface SceneryKit {
   shadowless: string[];
   /** TV-camera blockers: rings [radius, y0, y1] at scale 1 */
   bands: Record<string, [number, number, number][]>;
-  /** what grows here: `r` is a 0..1 pick */
-  pick(biome: string, x: number, z: number, h: number, slope: number, r: number): string | null;
+  /** what grows here: `r` is a 0..1 pick; `roadDist` is the scatter's banding distance to the
+   *  route's centre line (m; the far band starts at 150), which a kit may ignore */
+  pick(biome: string, x: number, z: number, h: number, slope: number, r: number, roadDist?: number): string | null;
   /** an item's scale from a 0..1 variation (`far`: the far band) */
   scale(kind: string, v: number, far: boolean): number;
   /** how far the base sits below the ground (m) */
