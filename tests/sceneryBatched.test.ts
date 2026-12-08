@@ -54,18 +54,38 @@ function batchedState(g: THREE.Group) {
   }
   return out;
 }
-function expectSame(a: THREE.Group, b: THREE.Group) {
+/** Draw the batches as the renderer would for `cam`: each culls its trees before the draw. */
+function draw(g: THREE.Group, cam: THREE.Camera) {
+  cam.updateMatrixWorld();
+  for (const b of batches(g)) b.onBeforeRender({} as THREE.WebGLRenderer, new THREE.Scene(), cam, b.geometry, b.material as THREE.Material, null as unknown as THREE.Group);
+}
+const viewOf = (cam: THREE.Camera) => new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+/** A tree of a cell in sight that the batch hides must be out of view: its shape's own sphere
+ *  (smaller than the batch's grown one) misses the camera's frustum. */
+function expectOutOfView(view: THREE.Frustum, geometry: THREE.BufferGeometry, m: THREE.Matrix4) {
+  expect(view.intersectsSphere(geometry.boundingSphere!.clone().applyMatrix4(m))).toBe(false);
+}
+/** The batched trees against the instanced ones after `draw`: the same trees with the same colours;
+ *  where a cell is shown, the same shapes, and each tree shown unless out of view; nothing else shown. */
+function expectSame(a: THREE.Group, b: THREE.Group, cam: THREE.Camera) {
+  draw(b, cam);
+  const view = viewOf(cam);
   const x = instancedState(a), y = batchedState(b);
   expect(y.size).toBe(x.size);
-  let shown = 0;
+  const geoOf = new Map<string, THREE.BufferGeometry>();
+  for (const m of instanced(a)) for (let i = 0; i < m.count; i++) if (!m.name.endsWith('~1')) geoOf.set(key(m.instanceMatrix.array, i * 16, 16), m.geometry);
+  let shown = 0, culled = 0;
   for (const [k, v] of x) {
     const w = y.get(k);
     expect(w).toBeDefined();
     expect(w!.colour).toBe(v.colour);
-    expect(w!.visible).toBe(v.visible);
-    if (v.visible) { shown++; expect(w!.verts).toBe(v.verts); }
+    if (!v.visible) { expect(w!.visible).toBe(false); continue; }
+    expect(w!.verts).toBe(v.verts);
+    if (w!.visible) { shown++; continue; }
+    culled++;
+    expectOutOfView(view, geoOf.get(k)!, new THREE.Matrix4().fromArray(k.split(',').map(Number)));
   }
-  return shown;
+  return { shown, culled };
 }
 
 /** Each instanced tree with its batched twin (found by matrix), to compare step after step. */
@@ -74,12 +94,12 @@ function correspond(a: THREE.Group, b: THREE.Group) {
   const mat = new THREE.Matrix4(), ma: number[] = [];
   for (const x of batches(b)) for (let id = 0; id < x.instanceCount; id++) at.set(key(Float32Array.from(x.getMatrixAt(id, mat).toArray(ma)), 0, 16), [x, id]);
   const byName = new Map(instanced(a).map((m) => [m.name, m]));
-  const out: { mesh: THREE.InstancedMesh; simple: THREE.InstancedMesh | undefined; batch: THREE.BatchedMesh; id: number }[] = [];
+  const out: { mesh: THREE.InstancedMesh; index: number; simple: THREE.InstancedMesh | undefined; batch: THREE.BatchedMesh; id: number }[] = [];
   for (const m of instanced(a)) {
     if (m.name.startsWith('shadow-') || m.name.endsWith('~1')) continue;
     for (let i = 0; i < m.count; i++) {
       const [batch, id] = at.get(key(m.instanceMatrix.array, i * 16, 16))!;
-      out.push({ mesh: m, simple: byName.get(`${m.name}~1`), batch, id });
+      out.push({ mesh: m, index: i, simple: byName.get(`${m.name}~1`), batch, id });
     }
   }
   return out;
@@ -106,7 +126,9 @@ describe('batched scenery', () => {
     const i = Math.floor(track.n * 0.3);
     cam.position.set(track.x[i], track.y[i] + 1.5, track.z[i]);
     a.update(cam, MAX); b.update(cam, MAX);
-    expect(expectSame(a.group, b.group)).toBeGreaterThan(100);
+    const { shown, culled } = expectSame(a.group, b.group, cam);
+    expect(shown).toBeGreaterThan(100);
+    expect(culled).toBeGreaterThan(100);
     const list = batches(b.group);
     expect(list.length).toBeGreaterThan(1);
     expect(list.length).toBeLessThan(40);
@@ -115,7 +137,7 @@ describe('batched scenery', () => {
     for (const x of list) {
       expect(x.castShadow).toBe(false);
       expect(x.receiveShadow).toBe(x.name.startsWith('batch-near'));
-      expect(x.perObjectFrustumCulled).toBe(true);
+      expect(x.perObjectFrustumCulled).toBe(false); // culled by the scenery itself, cheaper
     }
     // only the shadow sets are instanced meshes
     expect(instanced(b.group).every((m) => m.name.startsWith('shadow-') && m.layers.mask === 1 << SCENERY_SHADOW_LAYER)).toBe(true);
@@ -139,10 +161,12 @@ describe('batched scenery', () => {
       const sun = makeSun(cam.position);
       a.update(cam, MAX, sun, photo ? 2160 : 1080);
       b.update(cam, MAX, sun, photo ? 2160 : 1080);
+      draw(b.group, cam);
+      const view = viewOf(cam);
       for (const t of twins) {
         const visible = t.mesh.visible || !!t.simple?.visible;
-        expect(t.batch.getVisibleAt(t.id)).toBe(visible);
-        if (!visible) continue;
+        if (!visible) { expect(t.batch.getVisibleAt(t.id)).toBe(false); continue; }
+        if (!t.batch.getVisibleAt(t.id)) expectOutOfView(view, t.mesh.geometry, t.mesh.getMatrixAt(t.index, new THREE.Matrix4()));
         const shown = t.simple?.visible ? t.simple : t.mesh;
         expect(t.batch.getGeometryRangeAt(t.batch.getGeometryIdAt(t.id), range).vertexCount).toBe(shown.geometry.getAttribute('position').count);
         if (t.simple) { if (shown === t.simple) simple++; else detailed++; }
@@ -195,6 +219,35 @@ describe('batched scenery', () => {
     const g4 = g2.clone();
     g4.setIndex([0, 1, 2]);
     expect(batchable([g1, g4])).toBe(false);
+  });
+
+  it('culls again only when the view or a cell in sight changes', () => {
+    const b = buildScenery(items, createSceneryMaterial(), false, city, { batched: true });
+    const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 5000);
+    const i = Math.floor(track.n * 0.5);
+    cam.position.set(track.x[i], track.y[i] + 1.5, track.z[i]);
+    cam.lookAt(track.x[i + 20], track.y[i + 20] + 1.5, track.z[i + 20]);
+    b.update(cam, MAX);
+    draw(b.group, cam);
+    const list = batches(b.group);
+    const shown = () => list.map((x) => { let n = 0; for (let id = 0; id < x.instanceCount; id++) n += +x.getVisibleAt(id); return n; });
+    const before = shown();
+    expect(before.reduce((p, q) => p + q, 0)).toBeGreaterThan(0);
+    // the batch lists its trees again only after a change
+    const changed = (x: THREE.BatchedMesh) => (x as unknown as { _visibilityChanged: boolean })._visibilityChanged;
+    expect(list.every((x) => !changed(x))).toBe(true);
+    draw(b.group, cam);
+    expect(list.every((x) => !changed(x))).toBe(true);
+    // turned round: other trees
+    cam.rotateY(Math.PI);
+    b.update(cam, MAX);
+    draw(b.group, cam);
+    expect(shown()).not.toEqual(before);
+    cam.rotateY(Math.PI);
+    b.update(cam, MAX);
+    draw(b.group, cam);
+    expect(shown()).toEqual(before);
+    b.dispose();
   });
 
   it('frees every batch on dispose', () => {

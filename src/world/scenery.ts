@@ -90,8 +90,6 @@ const SHADOW_REACH = 12;
 /** Batched path: a region of this many cells (per side) shares one batch, so the camera skips the
  *  regions out of view whole and only culls the trees of the rest one by one. */
 const NEAR_REGION = 3, FAR_REGION = 2;
-/** Batched path: draw each batch's trees nearest first (fewer hidden pixels shaded, more CPU). */
-const SORT_TREES = false;
 
 /** One kind in one near cell: the detailed trees up close, the simple ones far away. Instanced: both
  *  meshes draw the same instances from the same matrix and colour buffers. Batched: the cell's trees
@@ -120,7 +118,12 @@ interface Pair {
 interface Cell {
   meshes: THREE.InstancedMesh[]; pairs: Pair[]; cx: number; cz: number; r: number; far: boolean; vis: boolean;
   batch: THREE.BatchedMesh | null; ids: Int32Array | null;
+  /** batched: each tree's culling sphere (x, y, z, r: both its shapes, grown by the wind's reach), a
+   *  sphere round them all, and which trees the batch shows now (and how many) */
+  cull: Float32Array | null; bound: THREE.Sphere | null; shown: Uint8Array | null; nShown: number;
 }
+/** Batched path: a batch, its cells, and the view it was last culled for. */
+interface BatchCull { batch: THREE.BatchedMesh; cells: Cell[]; dirty: boolean; camera: THREE.Camera | null; view: Float64Array }
 /** Batched path, while building: one kind's trees in one cell. */
 interface Run { cell: Cell; kind: SceneryKind; pair: Pair | null; matrices: Float32Array; colours: Float32Array }
 
@@ -182,7 +185,7 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
   const regionOf = new Map<Cell, string>();
   for (const [key, list] of buckets) {
     const far = key[0] === 'f';
-    const cell: Cell = { meshes: [], pairs: [], cx: 0, cz: 0, r: 0, far, vis: false, batch: null, ids: null };
+    const cell: Cell = { meshes: [], pairs: [], cx: 0, cz: 0, r: 0, far, vis: false, batch: null, ids: null, cull: null, bound: null, shown: null, nShown: 0 };
     for (const it of list) { cell.cx += it.x; cell.cz += it.z; }
     cell.cx /= list.length; cell.cz /= list.length;
     for (const it of list) cell.r = Math.max(cell.r, Math.hypot(it.x - cell.cx, it.z - cell.cz) + it.radius);
@@ -260,9 +263,12 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
 
   // Batched: one batch per region of cells, near and far apart (only near trees take shadows). Every
   // tree is an instance holding its matrix and colour; a near tree swaps between its kind's two
-  // shapes with its cell, and all start hidden like the cells. The batch culls each visible tree by
-  // its shape's sphere, grown by the reach of the wind so a swaying edge never pops at the border.
+  // shapes with its cell, and all start hidden like the cells. Before each draw of a batch (cull
+  // below) it shows just the trees of its cells in sight whose sphere is in the camera's view: both
+  // shapes' spheres, grown by the reach of the wind so a swaying edge never pops at the border. The
+  // batch itself then only lists the shown trees, and only when that changed.
   const batches: THREE.BatchedMesh[] = [];
+  const recOf = new Map<THREE.BatchedMesh, BatchCull>();
   if (batched) {
     const regions = new Map<string, Run[]>();
     for (const run of runs) {
@@ -278,6 +284,11 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
       s.radius += swayReach(g);
       grown.set(g, s);
     }
+    // a tree's culling shape: either of its kind's shapes (far trees only ever draw the simple one)
+    const cullShape = (kind: SceneryKind, far: boolean) => {
+      const s1 = grown.get(geos.get(`${kind}1`)!)!;
+      return far ? s1 : grown.get(geos.get(`${kind}0`)!)!.clone().union(s1);
+    };
     for (const [rk, list] of regions) {
       const far = list[0].cell.far;
       const shapes: THREE.BufferGeometry[] = [];
@@ -290,8 +301,10 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
       const verts = shapes.reduce((n, g) => n + g.attributes.position.count, 0);
       const indices = shapes.reduce((n, g) => n + (g.index?.count ?? 0), 0);
       const batch = new THREE.BatchedMesh(count, verts, Math.max(1, indices), material);
-      batch.perObjectFrustumCulled = true;
-      batch.sortObjects = SORT_TREES;
+      // the trees are culled here (cull), cheaper than the batch's own test of every tree each draw;
+      // sorting them nearest first would cost that again
+      batch.perObjectFrustumCulled = false;
+      batch.sortObjects = false;
       batch.receiveShadow = !far;
       batch.castShadow = false;
       batch.name = `batch-${rk}`;
@@ -303,27 +316,106 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
         ids.set(g, batch.addGeometry(g));
         g.boundingSphere = own;
       }
-      const cellIds = new Map<Cell, number[]>();
+      const cellIds = new Map<Cell, number[]>(), cellSpheres = new Map<Cell, number[]>();
       for (const run of list) {
         const n = run.matrices.length / 16;
         const geo0 = far ? -1 : ids.get(geos.get(`${run.kind}0`)!)!, geo1 = ids.get(geos.get(`${run.kind}1`)!)!;
+        const shape = cullShape(run.kind, far);
         const mine = new Int32Array(n);
-        let ofCell = cellIds.get(run.cell);
+        let ofCell = cellIds.get(run.cell), sphs = cellSpheres.get(run.cell);
         if (!ofCell) cellIds.set(run.cell, (ofCell = []));
+        if (!sphs) cellSpheres.set(run.cell, (sphs = []));
         for (let i = 0; i < n; i++) {
           const id = batch.addInstance(far ? geo1 : geo0);
-          batch.setMatrixAt(id, m.fromArray(run.matrices, i * 16));
+          m.fromArray(run.matrices, i * 16);
+          batch.setMatrixAt(id, m);
           batch.setColorAt(id, col.fromArray(run.colours, i * 3));
           batch.setVisibleAt(id, false);
+          sph.copy(shape).applyMatrix4(m);
+          sphs.push(sph.center.x, sph.center.y, sph.center.z, sph.radius);
           mine[i] = id;
           ofCell.push(id);
         }
         if (run.pair) Object.assign(run.pair, { batch, ids: mine, geo0, geo1 });
       }
-      for (const [cell, list2] of cellIds) { cell.batch = batch; cell.ids = Int32Array.from(list2); }
+      const rec: BatchCull = { batch, cells: [], dirty: true, camera: null, view: new Float64Array(32) };
+      for (const [cell, list2] of cellIds) {
+        cell.batch = batch;
+        cell.ids = Int32Array.from(list2);
+        cell.cull = Float32Array.from(cellSpheres.get(cell)!);
+        cell.shown = new Uint8Array(list2.length);
+        const bound = (cell.bound = new THREE.Sphere().makeEmpty());
+        for (let i = 0; i < list2.length; i++) bound.union(sph.set(c3.fromArray(cell.cull, i * 4), cell.cull[i * 4 + 3]));
+        rec.cells.push(cell);
+      }
       batch.computeBoundingSphere();
+      // cull for the camera of each draw (the main view; on High also the SSAO normals, same view)
+      batch.onBeforeRender = function (renderer, scene, camera, geometry, mat, grp) {
+        cull(rec, camera);
+        THREE.BatchedMesh.prototype.onBeforeRender.call(this, renderer, scene, camera, geometry, mat, grp);
+      };
       group.add(batch);
       batches.push(batch);
+      recOf.set(batch, rec);
+    }
+  }
+
+  // the camera's view planes (nx, ny, nz, d) x 6, in world space (the batches sit at the origin)
+  const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), planes = new Float64Array(24);
+  /** Show the trees of a batch's cells in sight that the camera can see, hide the rest; only what
+   *  changed is set, and nothing at all if neither the view nor a cell's sight changed. */
+  function cull(rec: BatchCull, camera: THREE.Camera) {
+    const v = rec.view, pm = camera.projectionMatrix.elements, im = camera.matrixWorldInverse.elements;
+    let same = !rec.dirty && rec.camera === camera;
+    for (let k = 0; k < 16; k++) {
+      if (v[k] !== pm[k] || v[16 + k] !== im[k]) same = false;
+      v[k] = pm[k]; v[16 + k] = im[k];
+    }
+    if (same) return;
+    rec.dirty = false;
+    rec.camera = camera;
+    const all = (camera as THREE.ArrayCamera).isArrayCamera === true; // no single view: show every tree in sight
+    if (!all) {
+      viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(rec.batch.matrixWorld);
+      const cam = camera as THREE.PerspectiveCamera;
+      frustum.setFromProjectionMatrix(viewProj, cam.coordinateSystem, cam.reversedDepth);
+      for (let k = 0; k < 6; k++) {
+        const p = frustum.planes[k];
+        planes[k * 4] = p.normal.x; planes[k * 4 + 1] = p.normal.y; planes[k * 4 + 2] = p.normal.z; planes[k * 4 + 3] = p.constant;
+      }
+    }
+    const batch = rec.batch;
+    for (const c of rec.cells) {
+      const ids = c.ids!, shown = c.shown!, n = ids.length;
+      // the cell's trees: 0 all hidden, 2 all shown, 1 each by its own sphere
+      let mode = c.vis ? 2 : 0;
+      if (mode && !all) {
+        const b = c.bound!;
+        for (let k = 0; k < 24; k += 4) {
+          const d = planes[k] * b.center.x + planes[k + 1] * b.center.y + planes[k + 2] * b.center.z + planes[k + 3];
+          if (d < -b.radius) { mode = 0; break; }
+          if (d < b.radius) mode = 1;
+        }
+      }
+      if (mode !== 1) {
+        if (c.nShown === (mode ? n : 0)) continue;
+        const want = mode ? 1 : 0;
+        for (let i = 0; i < n; i++) if (shown[i] !== want) { shown[i] = want; batch.setVisibleAt(ids[i], !!want); }
+        c.nShown = mode ? n : 0;
+        continue;
+      }
+      const s = c.cull!;
+      let count = 0;
+      for (let i = 0; i < n; i++) {
+        const x = s[i * 4], y = s[i * 4 + 1], z = s[i * 4 + 2], r = -s[i * 4 + 3];
+        let want = 1;
+        for (let k = 0; k < 24; k += 4) {
+          if (planes[k] * x + planes[k + 1] * y + planes[k + 2] * z + planes[k + 3] < r) { want = 0; break; }
+        }
+        count += want;
+        if (shown[i] !== want) { shown[i] = want; batch.setVisibleAt(ids[i], !!want); }
+      }
+      c.nShown = count;
     }
   }
 
@@ -434,7 +526,6 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
         const lim = (c.far ? maxDist : Math.min(maxDist, 900)) + c.r;
         const vis = (c.cx - cp.x) ** 2 + (c.cz - cp.z) ** 2 < lim * lim;
         for (const mesh of c.meshes) mesh.visible = vis;
-        if (c.batch && vis !== c.vis) for (const id of c.ids!) c.batch.setVisibleAt(id, vis);
         for (const p of c.pairs) {
           const s = p.sphere;
           // no tree of the pair is nearer the camera than this
@@ -449,6 +540,7 @@ export function buildScenery(items: SceneryItem[], material: THREE.MeshStandardM
           }
           p.isSimple = isSimple;
         }
+        if (c.batch && vis !== c.vis) recOf.get(c.batch)!.dirty = true;
         c.vis = vis;
       }
       if (sets.length) updateShadows(sun, dirty);
