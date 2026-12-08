@@ -88,6 +88,11 @@ another package or the integrator.
   atlas (which carries the base colour), so the rim reads `#e8f1f5`. A polygon offset keeps it off the water 4 cm
   below at range. Built for both routes (the tarn shows from the sprint's base camp straight). The crack atlas is
   skipped in Node (tests build the extra without a document).
+- **The tarn's water is drawn by `art/water.ts`.** The engine draws no `land.waters` body (Japan's art draws its koi
+  pond with the shared `Water`), so `waterExtras` also builds the tarn: the shared `Water` (`#2fa3b0`, ripple 0.06)
+  on the union of the bowl and bay ellipses (a 128-point outline round (-120, -950), a point inside both, pushed
+  1.5 m out under the banks), at y 112. One draw. It is skipped in Node, where the shared water textures can't be
+  painted.
 - **Meltwater strip:** Tier 2 per CITY.md 15 P6; not built.
 - **Dev switch:** `scenery.ts` reads `(import.meta as any).env?.VITE_EVEREST_BARE === '1'` once at load; `pick` then
   returns `null` (CITY.md 12.1).

@@ -9,7 +9,7 @@ import { hash2 } from '../../src/core/rng';
 import { SCENERY, KIND_SOURCE, pickKind, inCamp, SCATTER_MIN_Y, type EverestKind } from '../../src/cities/everest/scenery';
 import { sceneryGeometry } from '../../src/cities/everest/art/scenery';
 import { paintGround, GROUND, STYLE, caveS } from '../../src/cities/everest/paint';
-import { iceSheetGeometry, onIce, waterExtras } from '../../src/cities/everest/art/water';
+import { iceSheetGeometry, onIce, tarnOutline, waterExtras } from '../../src/cities/everest/art/water';
 import { inTunnelFootprint } from '../../src/cities/everest/routes';
 import { groundHeight, biomeAt } from '../../src/cities/everest/terrain';
 import { noise } from '../../src/cities/everest/land';
@@ -265,6 +265,8 @@ describe('P6 nature and water', () => {
       const a = idx.getX(k), b = idx.getX(k + 1), c = idx.getX(k + 2);
       const ar = Math.abs((p.getX(b) - p.getX(a)) * (p.getZ(c) - p.getZ(a)) - (p.getX(c) - p.getX(a)) * (p.getZ(b) - p.getZ(a))) / 2;
       if (ar < 1e-3) continue;
+      // wound to face up (three.js culls back faces): (b - a) x (c - a) has y > 0
+      expect((p.getZ(b) - p.getZ(a)) * (p.getX(c) - p.getX(a)) - (p.getX(b) - p.getX(a)) * (p.getZ(c) - p.getZ(a))).toBeGreaterThan(0);
       area += ar;
       if (onIce((p.getX(a) + p.getX(b) + p.getX(c)) / 3, (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3)) on += ar;
     }
@@ -274,10 +276,15 @@ describe('P6 nature and water', () => {
     expect(area).toBeLessThan(0.7 * Math.PI * 120 * 170);
     expect(onIce(-300, -1000)).toBe(true);
     expect(onIce(-110, -1000)).toBe(false);
+    // in Node only the ice is built (the tarn's water needs a document for its textures)
     const ex = waterExtras(wTrack, { shadows: false, preset: {} as never, renderer: null });
-    expect(ex.length).toBe(1);
-    expect(ex[0].object.name).toBe('everest-ice');
+    expect(ex.map((e) => e.object.name)).toEqual(['everest-ice']);
     ex[0].dispose();
+    // the water's outline: on the edge of the bowl or the bay all round
+    for (const [x, z] of tarnOutline()) {
+      const d = Math.min(...[[-200, -1000, 120, 170], [-95, -950, 108, 32]].map(([ex2, ez, rx, rz]) => Math.hypot((x - ex2) / rx, (z - ez) / rz)));
+      expect(d).toBeCloseTo(1, 3);
+    }
   });
 });
 

@@ -2,14 +2,16 @@
 // at y 112.04 inside the bowl ellipse where x < -200 + 18 sin(0.02 z) + 10 noise(x, z, 0.03), so its
 // edge is ragged with open water east of it and in the bay. Base #cfe6ee, roughness 0.22, a 512²
 // canvas crack atlas (dark turquoise cracks, white pressure ridges, never lettering) and a 2.5 m rim
-// of white rime along the open-water edge. One draw, about 600 triangles. The tarn's water itself is
-// the engine's (land.waters); the meltwater strip is Tier 2.
+// of white rime along the open-water edge. One draw, about 600 triangles. Also the tarn's water
+// (land.waters' one body: the engine draws no city water, so the city does, as Japan's koi pond):
+// the shared Water on the outline of the bowl and its bay, one draw. The meltwater strip is Tier 2.
 
 import * as THREE from 'three';
 import type { Track } from '../../../world/track';
 import type { CityExtra, ExtrasContext } from '../../artTypes';
 import { mulberry32 } from '../../../core/rng';
-import { noise } from '../land';
+import { noise, TARN_WATER } from '../land';
+import { Water } from '../../../render/water';
 import { TARN } from '../places';
 import { CAVE_VIEW } from '../tunnel';
 
@@ -63,7 +65,7 @@ export function iceSheetGeometry(): THREE.BufferGeometry {
     }
     if (r > 0) {
       const a = (r - 1) * 4, b = r * 4;
-      for (let k = 0; k < 3; k++) idx.push(a + k, a + k + 1, b + k, a + k + 1, b + k + 1, b + k);
+      for (let k = 0; k < 3; k++) idx.push(a + k, b + k, a + k + 1, a + k + 1, b + k, b + k + 1); // facing up
     }
   }
   const g = new THREE.BufferGeometry();
@@ -141,9 +143,45 @@ function crackAtlas(): THREE.CanvasTexture | null {
   return tex;
 }
 
-/** The ice sheet as an extra: built for every route (the tarn shows from both). */
+/** The outline of the tarn's two lobes (the bowl and its bay) as a fan round a point inside both:
+ *  the union of two ellipses that share a point is star-shaped about it. */
+export function tarnOutline(n = 128): [number, number][] {
+  const cx = -120, cz = -950, E = TARN_WATER.ellipses!;
+  const inside = (x: number, z: number) => E.some((e) => ((x - e.x) / e.rx) ** 2 + ((z - e.z) / e.rz) ** 2 < 1);
+  const out: [number, number][] = [];
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+    let lo = 0, hi = 400;
+    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (inside(cx + dx * m, cz + dz * m)) lo = m; else hi = m; }
+    out.push([cx + dx * lo, cz + dz * lo]);
+  }
+  return out;
+}
+
+/** The tarn's water on its outline (pushed 1.5 m out, under the banks), or null in Node. */
+function tarnWater(): Water | null {
+  if (typeof document === 'undefined') return null;
+  const cx = -120, cz = -950;
+  const pts = tarnOutline().map(([x, z]) => { const d = Math.hypot(x - cx, z - cz); return new THREE.Vector2(x + ((x - cx) / d) * 1.5, -(z + ((z - cz) / d) * 1.5)); });
+  const shape = new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2);
+  const water = new Water({ colour: TARN_WATER.colour, ripple: TARN_WATER.calm }, shape);
+  water.mesh.position.y = TARN_WATER.level;
+  water.mesh.name = 'everest-tarn';
+  return water;
+}
+
+/** The tarn's water and its ice sheet, built for every route (the tarn shows from both). */
 export function waterExtras(track: Track, ctx: ExtrasContext): CityExtra[] {
   void track;
+  const out: CityExtra[] = [];
+  const water = tarnWater();
+  if (water) {
+    out.push({
+      object: water.mesh,
+      update() { water.mesh.visible = !CAVE_VIEW.hideOutside; },
+      dispose() { water.dispose(); },
+    });
+  }
   const map = crackAtlas();
   const mat = new THREE.MeshStandardMaterial({
     color: map ? 0xffffff : BASE, map, vertexColors: true, roughness: 0.22, metalness: 0,
@@ -156,10 +194,11 @@ export function waterExtras(track: Track, ctx: ExtrasContext): CityExtra[] {
   mesh.castShadow = false;
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
-  return [{
+  out.push({
     object: mesh,
     update() { mesh.visible = !CAVE_VIEW.hideOutside; },
     setShadows(on) { mesh.receiveShadow = on; },
     dispose() { geo.dispose(); mat.dispose(); map?.dispose(); },
-  }];
+  });
+  return out;
 }
