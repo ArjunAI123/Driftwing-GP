@@ -5,11 +5,10 @@
 import type { CityDef, Championship, RadioLine } from './types';
 import type { RouteDef } from '../world/track';
 import type { EventDef } from '../game/race';
-import { solmara } from './solmara';
 import { japan } from './japan';
 import { madrid } from './madrid';
 
-export const CITIES: CityDef[] = [japan, solmara, madrid];
+export const CITIES: CityDef[] = [japan, madrid];
 
 export const CITY_BY_ID: Record<string, CityDef> = Object.fromEntries(CITIES.map((c) => [c.id, c]));
 

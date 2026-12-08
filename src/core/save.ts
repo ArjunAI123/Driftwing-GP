@@ -3,6 +3,7 @@
 // so opening the game fresh can never overwrite real progress.
 
 import { DEFAULT_KEYS, type Action } from './input';
+import { EVENT_BY_ID, CHAMPIONSHIPS } from '../cities';
 
 export type QualityName = 'low' | 'medium' | 'high' | 'ultra';
 
@@ -50,8 +51,8 @@ export interface EventRecord {
 }
 
 /** Bumped whenever a route changes shape: best times and ghosts set on an older layout no longer
- *  count (medals, money and cars are kept). 2: the wing gates at Gull Point and Porto Lume. */
-export const LAYOUT = 2;
+ *  count (medals, money and cars are kept). 3: the world tour; the old coast routes retired. */
+export const LAYOUT = 3;
 
 export interface Progress {
   playerName: string;
@@ -147,6 +148,8 @@ export function mergeSaves(stored: SaveData, current: SaveData): SaveData {
   return { version: 1, settings: { ...defaultSettings(), ...settings, keys: { ...DEFAULT_KEYS, ...settings.keys } }, progress };
 }
 
+const KNOWN_CHAMPIONSHIPS = new Set(CHAMPIONSHIPS.map((c) => c.id));
+
 function normalize(raw: unknown): SaveData | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Partial<SaveData>;
@@ -155,15 +158,33 @@ function normalize(raw: unknown): SaveData | null {
   const events: Record<string, EventRecord> = {};
   // best times from an older track layout were set on a different road
   const sameLayout = (r.progress?.layout ?? 1) >= LAYOUT;
+  // events and championships that have left the season are forgotten (they count for nothing):
+  // money, cars and everything else is kept
   for (const [k, v] of Object.entries(r.progress?.events ?? {})) {
+    if (!EVENT_BY_ID[k]) continue;
     const e = v as Partial<EventRecord>;
     events[k] = { medal: 0, bestScore: 0, position: 0, plays: 0, ...e, bestMs: sameLayout && typeof e.bestMs === 'number' ? e.bestMs : Infinity };
   }
+  const classification = Object.fromEntries(Object.entries(r.progress?.classification ?? {}).filter(([k]) => EVENT_BY_ID[k]));
+  const champions = Array.isArray(r.progress?.champions) ? r.progress.champions.filter((c) => KNOWN_CHAMPIONSHIPS.has(c)) : [];
   return {
     version: 1,
     settings: { ...base.settings, ...r.settings, keys: { ...base.settings.keys, ...(r.settings?.keys ?? {}) } },
-    progress: { ...base.progress, ...r.progress, events, layout: LAYOUT },
+    progress: { ...base.progress, ...r.progress, events, classification, champions, layout: LAYOUT },
   };
+}
+
+/** The ghost keys an older save's events may have left: before layouts (no suffix) and per layout. */
+function oldGhostKeys(raw: unknown): string[] {
+  const p = (raw as Partial<SaveData> | null)?.progress;
+  const layout = p?.layout ?? 1;
+  if (!p || layout >= LAYOUT) return [];
+  const keys: string[] = [];
+  for (const id of new Set([...Object.keys(p.events ?? {}), ...Object.keys(p.classification ?? {})])) {
+    keys.push(`${GHOST_PREFIX}${id}`);
+    for (let l = 2; l < LAYOUT; l++) keys.push(`${GHOST_PREFIX}${id}@${l}`);
+  }
+  return keys;
 }
 
 export interface Storage {
@@ -203,9 +224,13 @@ export class SaveStore {
     try {
       const raw = this.store.getItem(KEY);
       if (raw) {
-        const parsed = normalize(JSON.parse(raw, reviver));
-        if (parsed) this.data = parsed;
-        else this.store.setItem(KEY + ':backup', raw);
+        const json = JSON.parse(raw, reviver);
+        const parsed = normalize(json);
+        if (parsed) {
+          this.data = parsed;
+          // ghosts of an older layout are never raced again: free their space
+          for (const k of oldGhostKeys(json)) this.store.removeItem(k);
+        } else this.store.setItem(KEY + ':backup', raw);
       }
     } catch {
       try {

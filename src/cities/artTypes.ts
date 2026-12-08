@@ -27,6 +27,24 @@ export interface ExtrasContext {
   renderer: THREE.WebGLRenderer | null;
 }
 
+/** What a city draws a route's postcard land with: the canvas and its size, the horizon line,
+ *  whether it's night, and the colours at the event's hour (rgb, 0-255). */
+export interface PostcardScene {
+  g: CanvasRenderingContext2D;
+  W: number;
+  H: number;
+  horizon: number;
+  night: boolean;
+  /** the haze at the horizon, the water just under it, the far land and the near land */
+  haze: number[];
+  water: number[];
+  land: number[];
+  near: number[];
+  rgb(c: number[], alpha?: number): string;
+  /** c moved toward `into` by t */
+  shade(c: number[], into: number[], t: number): number[];
+}
+
 export interface CityArt {
   /** a scenery kind's shape at scale 1, at a level of detail (0 is the nearest) */
   sceneryGeometry(kind: string, lod: number): THREE.BufferGeometry;
@@ -35,4 +53,6 @@ export interface CityArt {
   buildProps(items: PropItem[], shadows: boolean): PropsBuild;
   /** extra pieces for a route */
   extras(track: Track, ctx: ExtrasContext): CityExtra[];
+  /** a route's land on its postcard, over the sky and the water (by the route's theme) */
+  postcard?(theme: string, scene: PostcardScene): void;
 }

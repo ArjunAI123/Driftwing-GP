@@ -5,7 +5,7 @@ This brief is for a session that builds **one city**. Read it all before you sta
 ## 1. The game and the deadline
 
 - **The game.** Driftwing GP is an original 3D racing game that runs in a web browser. It's built with three.js 0.187 (WebGL2), TypeScript (strict mode), Vite 8 and Vitest. It's an entry for OpenGame Game Jam #1.
-- **The new direction.** The game is becoming a cinematic world tour of up to 10 cities. Japan (Lake Kagami) is the reference city, and the lead session builds it. The old coast routes (the Solmara Coast: Corniche Alta, Gull Point, Porto Lume, Greywater Pines, Halvard Pass) are being removed.
+- **The new direction.** The game is becoming a cinematic world tour of up to 10 cities. Japan (Lake Kagami) is the reference city, and the lead session builds it. The old coast routes (the Solmara Coast: Corniche Alta, Gull Point, Porto Lume, Greywater Pines, Halvard Pass) were removed on 8 December: `src/cities/` now holds only Japan until your city joins it.
 - **The dates.** City content must be finished by **12 December 2026**. The jam's code freeze is 16 December, and entries close on 18 December.
 - **The owner** is new to coding. Write every report in plain language and keep it short.
 
@@ -49,7 +49,7 @@ Add your city **at the end** of `CITIES` in `src/cities/index.ts`; the lead sets
 - record each engine change in `docs/cities/<key>/ENGINE-CHANGES.md`: the file, what was added, and why. Keep the list short.
 
 **Don't touch:**
-- other cities' folders, including `japan/` and `solmara/` (the coast, which is being removed);
+- other cities' folders, including `japan/` (the coast's `solmara/` is gone);
 - the gameplay files: `src/car/physics.ts`, `src/game/race.ts`, `ai.ts`, `gameplay.ts`, `rivalPace.ts`, `fairPlay.ts`, `career.ts`, `src/audio/crowd.ts` and the internals of `src/world/placements.ts`;
 - `src/core/save.ts`, `package.json`, `package-lock.json` (no new dependencies), `vite.config.ts`, `.github/`, `public/*/index.json`;
 - `CHANGELOG.md`, `README.md`, `PLAN.md` and `CREDITS.md`. Write your changelog entry in `docs/cities/<key>/CHANGELOG-ENTRY.md`; the lead merges it. Credits rows go in your `CityDef.credits`.

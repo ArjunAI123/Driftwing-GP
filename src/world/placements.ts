@@ -99,8 +99,8 @@ export const RING = { r: 4.5, tMin: 0.15, tMax: 0.85, perRoute: 4, perFlight: 3 
  *  on the old coast routes only. A route's own placements always win. Delete an entry when its
  *  route goes. */
 export const DEV: Record<string, Partial<Placements>> = {
-  // Corniche Road, the straight 230 m after the start: a steel kicker with a ring on its flight
-  corniche: { ramps: [{ s: 266, kind: 'kicker', style: 'plate' }], rings: [{ ramp: 0, t: 0.5 }] },
+  // Thousand Gates, Lantern Street (race m 220): a plank kicker with a ring on its flight (GAMEPLAY.md 11.6)
+  'japan-gates': { ramps: [{ s: 256, kind: 'kicker', style: 'planks' }], rings: [{ ramp: 0, t: 0.5 }] },
 };
 
 /** A route's placements: its own, else the test ones, else none. */

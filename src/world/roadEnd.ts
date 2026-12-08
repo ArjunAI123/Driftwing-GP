@@ -1,8 +1,8 @@
 // The end of an open route's run-off (RouteDef.runoff): the road is closed there, like a real road
-// closed for works. A row of striped trestle boards across the road (a pair of swing gates on the
-// mountain pass) with amber lamps, a ROAD CLOSED sign facing the arriving cars, a line of cones in
-// front, and something past the barrier that says why the road stops: concrete blocks above the
-// shore on the coast, a log stack and a gravel heap in the forest, a grit heap and blocks on the pass.
+// closed for works. A row of striped trestle boards across the road (or a pair of swing gates) with
+// amber lamps, a ROAD CLOSED sign facing the arriving cars, a line of cones in front, and something
+// past the barrier that says why the road stops: concrete blocks, a log stack and a gravel heap, or
+// a grit heap, as the route's own `closure` or its theme asks (trestles and blocks otherwise).
 // The ground carries on level past the asphalt and then falls or rises to the land (Track.terrainHeight).
 //
 // It is all one mesh with one material: the boards, the sign, the cones and the blocks take their

@@ -65,13 +65,13 @@ const BRIEFS: Record<string, Brief> = {
     name: 'Celeste Arden', gender: 'female', age: ['young'], accent: ['american', 'british', 'transatlantic', 'swedish'],
     words: ['calm', 'soft', 'clear', 'gentle', 'young', 'pleasant'], speed: 0.97,
     describe: 'Celeste Arden, a rookie racer and former test pilot in her early twenties. A calm, precise, quietly confident voice, very even, as if reading out flight checks.',
-    sample: 'Celeste Arden, test pilot, first season in Solmara. Smooth is fast. Brake, turn, commit, and let the car settle. Try it sometime. Really, was that necessary? I will see you at the finish.',
+    sample: 'Celeste Arden, test pilot, first season on the world tour. Smooth is fast. Brake, turn, commit, and let the car settle. Try it sometime. Really, was that necessary? I will see you at the finish.',
   },
   dario: {
     name: 'Dario Venn', gender: 'male', age: ['young', 'middle'], accent: ['italian'],
     words: ['charming', 'expressive', 'energetic', 'confident', 'casual', 'warm'], speed: 1.04,
     describe: 'Dario Venn, a flamboyant racing showman in his early thirties from a Mediterranean harbour town, with an Italian accent. Charming, theatrical and quick to laugh.',
-    sample: 'Ciao! Dario Venn, the pride of Porto Lume. Why overtake when you can slide past with style? See you at the finish, my friend. Hey! Watch the bodywork, this paint is older than you!',
+    sample: 'Ciao! Dario Venn, the pride of my harbour town. Why overtake when you can slide past with style? See you at the finish, my friend. Hey! Watch the bodywork, this paint is older than you!',
   },
 };
 

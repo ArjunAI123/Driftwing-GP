@@ -260,6 +260,14 @@ export class AIDriver {
       inp.throttle = clamp(0.3 + err * 0.2, 0, 0.6);
       inp.brake = 0;
     }
+    // running wide through a fast bend with the wheel near full lock: the tyres are at their limit,
+    // so lift until the nose comes back to the line, as a driver would (flat out, it would ride the
+    // outside wall)
+    if (!car.drifting && speed > 24) {
+      const wide = -eLat * Math.sign(kappa); // metres outside its path on this bend
+      const lift = smoothstep(0.6, 0.95, Math.abs(inp.steer)) * smoothstep(0.5, 2.5, wide) * smoothstep(24, 32, speed);
+      inp.throttle = Math.min(inp.throttle, lerp(1, 0.1, lift));
+    }
     // a drifter keeps the power on into the slide (lifting would end it), then drives out
     this.slideTime = car.drifting ? this.slideTime + dt : 0;
     if (car.drifting && this.style.drift > 0 && err > -5 && this.slideTime < AIDriver.slideHold) {

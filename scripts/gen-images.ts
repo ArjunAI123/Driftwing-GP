@@ -1,6 +1,6 @@
 // Bakes Driftwing GP's illustrations with fal.ai, ahead of time, into public/art/<id>.jpg
-// (listed in public/art/index.json for the game): the loading art, a postcard per route,
-// trackside billboard pictures and portraits of the crew chief and rivals.
+// (listed in public/art/index.json for the game): the loading art, a postcard per route
+// (postcard_<route id>) and portraits of the crew chief and rivals.
 //
 // Nothing has words in it: the game sets every name and brand in its own type on top, so no
 // image can carry a misspelt or real-world logo. Without the files the game draws its own
@@ -21,54 +21,21 @@ const MODEL = 'fal-ai/flux/dev';
 interface Picture { id: string; w: number; h: number; prompt: string; use: string }
 
 const NO_TEXT = 'No text, no letters, no logos, no watermark, no signature.';
-const POSTER = 'Painterly travel poster illustration with soft gouache texture, bold simple shapes, warm Mediterranean light, rich teal and gold palette.';
+const POSTER = 'Painterly travel poster illustration with soft gouache texture, bold simple shapes, warm low light, rich vermilion, teal and gold palette.';
 const PORTRAIT = 'Painted character portrait in a semi-realistic illustrated style, head and shoulders, three-quarter view, soft warm key light and cool rim light, plain softly graded background, friendly video game character art.';
-const BILLBOARD = 'Bold flat graphic illustration for a roadside billboard, vivid colours, clean shapes, lots of empty space at the top for a headline.';
 
 export const PICTURES: Picture[] = [
   {
     id: 'boot', w: 1536, h: 864, use: 'loading screen',
-    prompt: `A sleek original sports car with a slim fold-out wing gliding low over a golden limestone cliff road above a turquoise Mediterranean sea at sunset, sun low on the horizon, long shadows, sea spray, sense of speed. Cinematic key art. ${POSTER} The car has no badges. ${NO_TEXT}`,
+    prompt: `A sleek original sports car with a slim fold-out wing gliding low over a koi pond and a red arched bridge, past a run of vermilion shrine gates on a cedar hill, a great snow-capped volcano glowing in the golden evening light beyond a still lake, long shadows, sense of speed. Cinematic key art. ${POSTER} The car has no badges. ${NO_TEXT}`,
   },
   {
-    id: 'postcard_corniche', w: 1024, h: 640, use: 'event card for Corniche Alta',
-    prompt: `Corniche Alta, a narrow cliff road carved into golden limestone high above a turquoise sea, guardrails, terraced lemon groves and umbrella pines, golden hour. ${POSTER} ${NO_TEXT}`,
+    id: 'postcard_japan-gates', w: 1024, h: 640, use: 'event card for Thousand Gates (Lake Kagami)',
+    prompt: `A mountain road climbing through a long tunnel of vermilion shrine gates on a hill of tall cedars, stone lanterns along the verge, a snow-capped volcano rising beyond, golden evening light. ${POSTER} ${NO_TEXT}`,
   },
   {
-    id: 'postcard_gull', w: 1024, h: 640, use: 'event card for Gull Point',
-    prompt: `Gull Point, a winding headland road looping around a white lighthouse on a grassy cape, low stone walls, gulls over the waves, late afternoon light. ${POSTER} ${NO_TEXT}`,
-  },
-  {
-    id: 'postcard_greywater', w: 1024, h: 640, use: 'event card for Greywater Pines',
-    prompt: `Greywater Pines, a mountain road winding through tall pine forest in the hills above the sea, passing the head of a deep granite gorge with a dark green river far below, switchbacks climbing a ridge, low golden sun slanting through the trunks. ${POSTER} ${NO_TEXT}`,
-  },
-  {
-    id: 'postcard_halvard', w: 1024, h: 640, use: 'event card for Halvard Pass',
-    prompt: `Halvard Pass, a mountain road climbing in hairpins out of dark conifer woods, above a small dark tarn and past bare granite to a little granite chapel with a slate roof on a high col, beneath a snow-capped peak, first light coming over the ridge. ${POSTER} ${NO_TEXT}`,
-  },
-  {
-    id: 'postcard_porto', w: 1024, h: 640, use: 'event card for Porto Lume',
-    prompt: `Porto Lume, a pastel-coloured Mediterranean harbour town at dusk with a waterfront road along the quay, wooden fishing boats, warm string lights and lit windows. ${POSTER} ${NO_TEXT}`,
-  },
-  {
-    id: 'bb_citrus', w: 1024, h: 512, use: 'billboard: a citrus soda',
-    prompt: `A splash of sparkling lemonade with lemon and orange slices bursting out of a glass bottle with no label, sunshine yellow background. ${BILLBOARD} ${NO_TEXT}`,
-  },
-  {
-    id: 'bb_ferry', w: 1024, h: 512, use: 'billboard: an island ferry line',
-    prompt: `A white ferry crossing a sparkling blue sea toward green islands under a bright sky, gulls following. ${BILLBOARD} ${NO_TEXT}`,
-  },
-  {
-    id: 'bb_tyres', w: 1024, h: 512, use: 'billboard: a tyre maker',
-    prompt: `A dramatic close-up of a racing tyre tread kicking up a spray of water, dark charcoal background with a bright orange stripe. ${BILLBOARD} ${NO_TEXT}`,
-  },
-  {
-    id: 'bb_radio', w: 1024, h: 512, use: 'billboard: a coastal radio station',
-    prompt: `A retro transistor radio on a sunlit balcony wall with bougainvillea, sound waves drawn as playful curves, coral and teal palette. ${BILLBOARD} ${NO_TEXT}`,
-  },
-  {
-    id: 'bb_gelato', w: 1024, h: 512, use: 'billboard: a gelato shop',
-    prompt: `Three scoops of gelato, pistachio, lemon and strawberry, in a waffle cone against a pastel harbour background. ${BILLBOARD} ${NO_TEXT}`,
+    id: 'postcard_japan-lake', w: 1024, h: 640, use: 'event card for Mirror Lake (Lake Kagami)',
+    prompt: `A lakeside road curving along the shore of a mirror-still lake that reflects a perfect snow-capped volcano, a five-storey pagoda and cherry trees on the near shore, paper lanterns glowing along the water at dusk. ${POSTER} ${NO_TEXT}`,
   },
   {
     id: 'portrait_tess', w: 768, h: 768, use: 'radio and menus: Tess Marlow, crew chief',

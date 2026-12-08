@@ -137,8 +137,8 @@ describe('saving photos', () => {
   });
 
   it('names files by place and time', () => {
-    const name = photoFileName('Porto Lume', new Date(2026, 11, 4, 17, 6, 5));
-    expect(name).toBe('driftwing-gp_porto-lume_2026-12-04_17-06-05.png');
+    const name = photoFileName('Thousand Gates', new Date(2026, 11, 4, 17, 6, 5));
+    expect(name).toBe('driftwing-gp_thousand-gates_2026-12-04_17-06-05.png');
     expect(photoFileName('', new Date(2026, 0, 1))).toMatch(/^driftwing-gp_photo_/);
   });
 });

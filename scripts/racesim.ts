@@ -6,7 +6,7 @@ import { CARS, CAR_BY_ID } from '../src/car/carDefs';
 import { Race, type EventDef } from '../src/game/race';
 import { AIDriver, PILOT } from '../src/game/ai';
 
-const route = process.argv[2] ?? 'corniche';
+const route = process.argv[2] ?? 'japan-gates';
 const laps = Number(process.argv[3] ?? 1);
 const gates = (process.argv[4] ?? '1') === '1';
 const track = new Track(ROUTES[route]());
