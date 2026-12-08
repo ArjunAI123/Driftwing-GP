@@ -6,7 +6,8 @@ The game can draw its trees, shrubs and rocks two ways:
 - **batched**: a handful of "multi-draws" (about 8). Fewer draws for the browser, but inside the
   graphics driver each multi-draw may still become one small draw per tree (thousands).
 
-Which is faster depends on the computer, so please compare them on your M1. It takes 5 minutes.
+The game uses **cells** unless the address asks for `scenery=batched`. Which is faster depends on
+the computer, so please compare them on your M1. It takes 5 minutes.
 
 ## Steps
 

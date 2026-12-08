@@ -97,7 +97,7 @@ export class World {
   private makeScenery(p: QualityPreset) {
     this.sceneryDensity = p.scenery;
     this.sceneryItems = placeScenery(this.track, Math.min(1, p.scenery), this.props);
-    // a few batched draws instead of one per cell and kind, where the GPU can draw many in one call
+    // one instanced draw per cell and kind; ?scenery=batched draws a few multi-draw batches instead
     const batched = sceneryBatched(this.renderer.extensions.has('WEBGL_multi_draw'));
     const s = buildScenery(this.sceneryItems, this.sceneryMaterial, p.shadowMap > 0, this.track.def.city, { batched });
     this.scene.add(s.group);

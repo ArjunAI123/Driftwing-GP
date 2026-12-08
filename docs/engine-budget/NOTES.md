@@ -136,3 +136,8 @@ multi-draw issues one draw per visible tree (its merged, instanced form is WebGP
 runs multi-draw as a loop on most backends. So the 8 batched calls can be thousands of driver
 draws, against the cells' ~110 instanced ones. Software GL is not a real GPU: see AB-REAL-GPU.md
 for the owner's check on a real one.
+
+**Decision (lead): cells are the default.** Batched draws only with `?scenery=batched` in the
+address (and multi-draw). Note that `renderer.info` (and so `measure.mjs` and
+`frame-breakdown.mjs`) counts a whole multi-draw as one call, however many draws it makes inside:
+the batched path's low call count hides its real cost.
