@@ -10,3 +10,13 @@
 
 ## P1
 - Land check heights are pinned at ±0.35 m in `audit/p1.ts` (the prototype's spot heights round to the zone values; ±0.15 failed nowhere but leaves no slack for P5's paint).
+
+## M1 baseline (New York's art stubbed, the engine scenery fallback in; Medium, measure.mjs)
+| View | Draw calls | Triangles |
+|---|---|---|
+| grid (pack in view, ~9 s in) | 282 | 639 k |
+| Ferry Slip | 159 | 487 k |
+| bridge crown | 142 | 489 k |
+| the Leap | 224 | 525 k |
+The base alone tops 115 draws at the grid and the Leap (cars bunched): New York's share there must stay near its CITY.md line; totals are held to Japan's for the same view (lead, 8 Dec).
+M1 runs: Rainlight Run reached racing in 9.5 s, autopilot finished in 110.4 s; Lumen Nights finished 3 laps in 285.6 s; no page errors.
