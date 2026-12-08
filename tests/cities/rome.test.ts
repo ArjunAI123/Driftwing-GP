@@ -8,20 +8,14 @@ const paint = new Proxy({}, {
 });
 vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) });
 
-const PACKAGES = {
-  p1: () => import('../../src/cities/rome/verify/p1'),
-  p2: () => import('../../src/cities/rome/verify/p2'),
-  p3: () => import('../../src/cities/rome/verify/p3'),
-  p4: () => import('../../src/cities/rome/verify/p4'),
-  p5: () => import('../../src/cities/rome/verify/p5'),
-  p6: () => import('../../src/cities/rome/verify/p6'),
-  p7: () => import('../../src/cities/rome/verify/p7'),
-  p8: () => import('../../src/cities/rome/verify/p8'),
-};
+// every package's checks: src/cities/rome/verify/<package>.ts
+const PACKAGES: Record<string, () => Promise<unknown>> = Object.fromEntries(
+  Object.entries(import.meta.glob('../../src/cities/rome/verify/*.ts')).map(([p, load]) => [p.replace(/.*\/(\w+)\.ts$/, '$1'), load]),
+);
 
 for (const [name, load] of Object.entries(PACKAGES)) {
   describe(`Rome ${name}`, async () => {
-    const { CHECKS } = await load();
+    const { CHECKS } = (await load()) as { CHECKS: Record<string, () => string[] | Promise<string[]>> };
     const entries = Object.entries(CHECKS);
     if (!entries.length) it.todo(`${name} has no checks yet`);
     for (const [check, run] of entries) {
