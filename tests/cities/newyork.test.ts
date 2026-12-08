@@ -21,6 +21,18 @@ describe('newyork P3: civil structures', () => {
 });
 describe('newyork P4: heroes, Lumen Square, neon and screens', () => {
   it('audit', () => expect(p4()).toEqual([]));
+  it('Lumen Square: gate towers, lintel, screen blocks and the neon and screen budget', async () => {
+    const { audit } = await import('../../src/cities/newyork/audit/lumen');
+    expect(audit()).toEqual([]);
+  });
+  it('the neon and screen atlases are pictograms only', async () => {
+    const { NEON_PICTURES, neonQuads } = await import('../../src/cities/newyork/art/neon');
+    expect(NEON_PICTURES.length).toBeLessThanOrEqual(32);
+    // every sign becomes quads in the atlas; unknown pictures fall back to the disc
+    const q = neonQuads([{ x: 0, y: 0, z: 0, yaw: 0, w: 1, h: 4, colour: '#fff', picture: 'blade' }, { x: 0, y: 0, z: 0, yaw: 0, w: 1, h: 1, colour: '#fff', picture: 'no-such' }]);
+    expect(q.length).toBe(6);
+    expect(q[5].cell).toBe(1);
+  });
 });
 describe('newyork P5: ground, trees, boats and the skyline', () => {
   it('audit', () => expect(p5()).toEqual([]));
