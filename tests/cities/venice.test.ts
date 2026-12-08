@@ -531,15 +531,116 @@ describe('Venice P5: waterfront', () => {
 });
 
 describe('Venice P6: nature and street', () => {
+  let trees: typeof import('../../src/cities/venice/trees');
+  let furniture: typeof import('../../src/cities/venice/furniture');
+  let places: typeof import('../../src/cities/venice/places');
+  let checks: typeof import('../../src/cities/venice/checks');
+  let land: typeof import('../../src/cities/venice/land');
+  let lamps: typeof import('../../src/cities/venice/lamps');
+  let tracks: import('../../src/world/track').Track[];
   beforeAll(async () => {
-    await import('../../src/cities/venice/trees');
-    await import('../../src/cities/venice/furniture');
+    trees = await import('../../src/cities/venice/trees');
+    furniture = await import('../../src/cities/venice/furniture');
+    places = await import('../../src/cities/venice/places');
+    checks = await import('../../src/cities/venice/checks');
+    land = await import('../../src/cities/venice/land');
+    lamps = await import('../../src/cities/venice/lamps');
+    const { ROUTES } = await import('../../src/cities/venice/routes');
+    const { Track } = await import('../../src/world/track');
+    tracks = ['venice-laguna', 'venice-ponte'].map((id) => new Track(ROUTES[id]()));
   });
-  it.todo('pick returns null in fabric, quay and water');
-  it.todo('the cypresses: 24, 14, 10 and 6, on land, clear of both Volo lines');
-  it.todo('furnitureFixed passes CLEAR; no laundry line over a route or low in a flight zone');
-  it.todo('lamp types by zone');
-  it.todo('buildProps draws nothing for any kind in CHECK_KINDS');
+  const fail = (what: string, list: string[]) => { if (list.length) throw new Error(`${what}:\n${list.slice(0, 8).join('\n')}`); };
+
+  it('pick returns null in fabric, quay and water, and grows trees in the gardens, nothing in the squares\' middles', () => {
+    const bad: string[] = [];
+    let garden = 0;
+    for (let x = -2800; x <= 2600; x += 23) {
+      for (let z = -2000; z <= 2400; z += 29) {
+        const b = land.land.biome(x, z);
+        for (const r of [0, 0.05, 0.2, 0.5, 0.9]) {
+          const k = trees.SCENERY.pick(b, x, z, 2, 0, r);
+          if (['fabric', 'quay', 'canal', 'lagoon'].includes(b) && k !== null) bad.push(`${k} in ${b} at (${x}, ${z})`);
+          if (b === 'garden' && k === 'tree') garden++;
+        }
+      }
+    }
+    for (const b of ['fabric', 'quay', 'canal', 'lagoon']) for (const r of [0, 0.3, 0.99]) if (trees.SCENERY.pick(b, 0, 0, 2, 0, r) !== null) bad.push(`${b} at r ${r}`);
+    fail('trees where none may grow', bad);
+    if (garden < 50) throw new Error(`only ${garden} garden trees`);
+    if (trees.SCENERY.kinds.join() !== 'tree,shrub,rock') throw new Error('the kinds: tree, shrub, rock');
+    // nothing taller than a shrub in the open squares' middles
+    for (const o of places.OPEN_ZONES) {
+      const x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2;
+      if (Math.min(o.x1 - o.x0, o.z1 - o.z0) / 2 <= trees.CAMPO_EDGE) continue;
+      for (const r of [0, 0.3, 0.6, 0.9]) if (trees.SCENERY.pick('campo', x, z, 2, 0, r) !== null) bad.push(`${o.name}'s middle`);
+    }
+    fail('scatter in a square\'s middle', bad);
+  });
+
+  it('the cypresses: 24, 14, 10 and 6, on land, clear of both Volo lines', () => {
+    const counts = trees.CYPRESSES.map((g) => g.spots.length);
+    if (counts.join() !== '24,14,10,6') throw new Error(`counts ${counts.join()}`);
+    const bad: string[] = [];
+    for (const it of trees.cypressItems()) {
+      if (land.land.height(it.x, it.z) < 0.5) bad.push(`${it.name} on water`);
+      for (const l of places.VOLO_LINES) {
+        const off = places.voloDist(l, it.x, it.z) - it.r;
+        if (off < places.CLEAR.tall) bad.push(`${it.name} ${off.toFixed(1)} m from a Volo line`);
+      }
+    }
+    fail('cypresses', bad);
+    for (const t of tracks) fail(`${t.def.id} trees`, checks.clearFailures(t, trees.clearItems(t)));
+  });
+
+  it.todo('the barene are at least 150 m from both roads (Tier 2: not built)');
+
+  it('furnitureFixed passes CLEAR on both routes; no laundry line anywhere', () => {
+    for (const t of tracks) {
+      const fixed = furniture.furnitureFixed(t);
+      if (fixed.length < 150) throw new Error(`${t.def.id}: only ${fixed.length} props`);
+      fail(`${t.def.id} furniture`, checks.clearFailures(t, furniture.clearItems(t)));
+      const bad = fixed.filter((f) => !furniture.FURNITURE_SIZES[f.kind]).map((f) => f.kind);
+      fail('kinds without a size', bad);
+      fail('dry props on water', fixed.filter((f) => !f.water && land.land.height(f.x, f.z) < 0.5).map((f) => `${f.kind} at (${f.x}, ${f.z})`));
+      fail('laundry', fixed.filter((f) => f.kind.includes('laundry')).map((f) => f.kind));
+      if (furniture.furnitureWants(t).length) throw new Error('every prop stands at a fixed spot');
+    }
+  });
+
+  it('lamp types by zone, each drawn by its own piece', async () => {
+    const { lampPieces } = await import('../../src/cities/venice/art/nature/index');
+    const inPiazza = (x: number, z: number) => places.OPEN_ZONES.some((o) => (o.name === 'the Piazza' || o.name === 'the Piazzetta') && x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1);
+    for (const t of tracks) {
+      const posts = lamps.lampPosts(t);
+      const bad: string[] = [];
+      for (const l of posts) {
+        const want = t.def.id === 'venice-ponte' && l.s >= 200 && l.s <= 1060 ? 'lampione' : inPiazza(l.x, l.z) ? 'candelabro' : 'fanale';
+        if (l.kind !== want) bad.push(`${l.kind} at s ${l.s} (wants ${want})`);
+      }
+      fail(`${t.def.id} lamps`, bad);
+      const pieces = lampPieces(posts);
+      const total = pieces.reduce((n, p) => n + p.instances.length, 0);
+      if (total !== posts.length) throw new Error(`${total} lamps drawn of ${posts.length}`);
+      for (const p of pieces) if (p.kind !== 'dress' || p.lods.length !== 2) throw new Error(`${p.name}: a dress piece with two LODs`);
+    }
+  });
+
+  it('buildProps draws nothing for any kind in CHECK_KINDS', async () => {
+    const { buildProps } = await import('../../src/cities/venice/art/nature/props');
+    const item = (kind: string, x: number) => ({ kind, x, y: 2, z: 0, rot: 0, radius: 1, height: 1, variant: 0.3, water: false });
+    const none = buildProps(checks.CHECK_KINDS.map((k, i) => item(k, i * 7)), true);
+    if (none.group.children.length) throw new Error(`${none.group.children.length} meshes for check-only kinds`);
+    none.dispose();
+    const some = buildProps([...checks.CHECK_KINDS.map((k, i) => item(k, i * 7)), ...furniture.FURNITURE_KINDS.map((k, i) => item(k, i * 3))], true);
+    const meshes = some.group.children as import('three').Mesh[];
+    const main = meshes.filter((m) => m.layers.mask === 1), shadow = meshes.filter((m) => m.layers.mask === 1 << 7);
+    if (main.length !== 1 || shadow.length !== 1) throw new Error(`${main.length} meshes and ${shadow.length} shadow copies in one cell`);
+    if (main.some((m) => m.castShadow) || shadow.some((m) => !m.castShadow)) throw new Error('only the shadow copy casts');
+    // every furniture kind draws something
+    const one = (k: string) => { const b = buildProps([item(k, 0)], false); const n = b.group.children.length; b.dispose(); return n; };
+    fail('kinds that draw nothing', furniture.FURNITURE_KINDS.filter((k) => one(k) === 0) as string[]);
+    some.dispose();
+  });
 });
 
 describe('Venice P7: sky and atmosphere', () => {
