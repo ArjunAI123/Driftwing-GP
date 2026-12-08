@@ -21,6 +21,10 @@ describe('newyork P3: civil structures', () => {
 });
 describe('newyork P4: heroes, Lumen Square, neon and screens', () => {
   it('audit', () => expect(p4()).toEqual([]));
+  it('heroes: footprints and heights match the check props, the Terrace and the sheds clear the glides', async () => {
+    const { auditHeroes } = await import('../../src/cities/newyork/audit/p4');
+    expect(auditHeroes()).toEqual([]);
+  });
 });
 describe('newyork P5: ground, trees, boats and the skyline', () => {
   it('audit', () => expect(p5()).toEqual([]));
