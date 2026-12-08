@@ -62,7 +62,7 @@ describe.each(Object.keys(tracks))('route %s', (id) => {
   it('keeps every tree, bush and rock 4 m clear, the same way every time', () => {
     const a = placeScenery(t, 1);
     const b = placeScenery(t, 1);
-    expect(a.length).toBeGreaterThan(1000);
+    expect(a.length).toBeGreaterThan(cityOf(t.def.city).kit.scenery.minItems ?? 1000);
     expect(b).toEqual(a);
     const r = checkClearance(t, a);
     expect(r.violations).toEqual([]);

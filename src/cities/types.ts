@@ -115,6 +115,9 @@ export interface SceneryKit {
   /** draw the scenery tree by tree (src/world/sceneryTrees.ts): one detailed and one simple mesh per
    *  kind, refilled each frame with the trees in view, each at its own LOD (default: cells) */
   perTree?: boolean;
+  /** the fewest items a route of this city places at full density (default 1000; a town of stone
+   *  squares and canals plants fewer); tests/scenery.test.ts holds every route to it */
+  minItems?: number;
 }
 
 export type PropGround = 'land' | 'water' | 'shore';
