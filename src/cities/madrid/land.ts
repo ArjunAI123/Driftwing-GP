@@ -8,6 +8,7 @@ import { Simplex } from '../../core/rng';
 import { clamp, lerp, smoothstep } from '../../core/math';
 import type { GroundSample, Land, WaterBody } from '../types';
 import { MADRID, CUESTA_Z, CALDERA, UNDERPASS } from './places';
+import { pavingAt, type PavingSample } from './paving';
 
 const noise = new Simplex(19780604);
 const noise2 = new Simplex(1561);
@@ -204,6 +205,9 @@ export const GROUND = {
   granite: lin('#7a7670'), pinewood: lin('#33452a'), pinewoodAlt: lin('#3f5230'), alpine: lin('#7c8048'), snow: lin('#eef2f6'),
   geranium: lin('#c84a5a'), marigold: lin('#e8c040'), salvia: lin('#7a5cc8'), bed: lin('#3d3a30'), masonry: lin('#8e8a82'),
   pondBed: lin('#3d5248'), deep: lin('#1b3a40'),
+  asphalt: lin('#46443f'), asphaltAlt: lin('#524f4a'), asphaltPatch: lin('#3a3835'),
+  flags: lin('#97989a'), flagsAlt: lin('#86878a'), kerb: lin('#cfd0d0'), square: lin('#8a8c8f'), squareAlt: lin('#6f7175'),
+  patio: lin('#8e8a84'),
 };
 
 const set = (o: GroundSample, c: [number, number, number]) => { o.r = c[0]; o.g = c[1]; o.b = c[2]; };
@@ -226,6 +230,47 @@ function meseta(x: number, z: number, f: number, o: GroundSample) {
     if (fract(x / 8) < 0.3 && fract(z / 8) < 0.3) set(o, GROUND.oliveRow);
   }
   if (x > 1600) mixInto(o, GROUND.hillsEast, 0.5);
+}
+
+/**
+ * The paved city: asphalt streets between the blocks, granite pavements along the buildings and the
+ * road (a light kerb where the road's shoulder ends), granite squares where the blocks open out and
+ * along the boulevards, and paved patios with a little green in the blocks' courtyards.
+ */
+const pv: PavingSample = { d: 60, court: 0 };
+function city(x: number, z: number, roadDist: number, avenue: boolean, n: number, f: number, o: GroundSample) {
+  o.veg = 0;
+  // the street plan, read off the building layout (built on the first call)
+  const p = pavingAt(x, z, pv);
+  const d = p.d;
+  // granite flags: the base everywhere, a touch lighter in the open squares
+  set(o, GROUND.flags); mixInto(o, GROUND.flagsAlt, 0.5 * n);
+  const open = Math.max(smoothstep(24, 34, d), avenue ? 1 : 0);
+  if (open > 0) {
+    // the squares and boulevards: big granite panels, every other one a shade darker
+    mixInto(o, GROUND.square, open);
+    const panel = (Math.floor(x / 10) + Math.floor(z / 10)) & 1;
+    mixInto(o, GROUND.squareAlt, open * (0.2 * f + 0.45 * panel));
+  }
+  // asphalt: the streets between the blocks (pavements 4.5 m deep along the buildings, 7 m along the road)
+  if (!avenue) {
+    const k = smoothstep(4, 6, d) * (1 - open) * smoothstep(6, 8, roadDist);
+    if (k > 0) {
+      const a = GROUND.asphalt;
+      const r = a[0] + (GROUND.asphaltAlt[0] - a[0]) * n, g = a[1] + (GROUND.asphaltAlt[1] - a[1]) * n, b = a[2] + (GROUND.asphaltAlt[2] - a[2]) * n;
+      o.r += (r - o.r) * k; o.g += (g - o.g) * k; o.b += (b - o.b) * k;
+      // patched and resurfaced stretches
+      if (hash(Math.floor(x / 26), Math.floor(z / 26)) > 0.82) mixInto(o, GROUND.asphaltPatch, 0.6 * k);
+    }
+  }
+  // the courtyards: paved patios with gardens
+  if (p.court > 0) {
+    mixInto(o, GROUND.patio, p.court);
+    const green = smoothstep(0.45, 0.62, f) * p.court;
+    if (green > 0) { mixInto(o, GROUND.lawn, green * 0.8); o.veg = green * 0.6; }
+  }
+  // the kerb: the first metre past the road's shoulder
+  if (roadDist < 1.6) mixInto(o, GROUND.kerb, 1 - smoothstep(0.6, 1.6, roadDist));
 }
 
 export function ground(x: number, z: number, h: number, ny: number, roadDist: number, _theme: string, o: GroundSample) {
@@ -274,10 +319,8 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
       if (!bowl && Math.min(fract(x / 60), fract(z / 60)) < 0.05) { set(o, GROUND.albero); o.veg = 0; }
       break;
     case 'avenue':
-      set(o, GROUND.pavingLight); mixInto(o, GROUND.paving, 0.3 * n); o.veg = 0.3; rock = GROUND.granite; o.tone = 1;
-      break;
     case 'plaza':
-      set(o, GROUND.paving); mixInto(o, GROUND.pavingLight, 0.3 * n); o.veg = 0.3; rock = GROUND.granite; o.tone = 1;
+      city(x, z, roadDist, biome === 'avenue', n, f, o); rock = GROUND.granite; o.tone = 1;
       break;
     case 'sierra':
       set(o, GROUND.pinewood); mixInto(o, GROUND.pinewoodAlt, 0.4 * n); o.veg = 1; rock = GROUND.granite; o.tone = 1;
@@ -294,7 +337,7 @@ export function ground(x: number, z: number, h: number, ny: number, roadDist: nu
   const steep = biome === 'sierra' ? smoothstep(0.55, 0.75, slope) : smoothstep(0.6, 1.0, slope);
   if (steep > 0) { mixInto(o, rock, steep); o.rock = steep; o.veg *= 1 - steep; }
   // worn verges by the road
-  if (roadDist < 8 && biome !== 'canal') {
+  if (roadDist < 8 && biome !== 'canal' && biome !== 'plaza' && biome !== 'avenue') {
     mixInto(o, GROUND.arkose, (1 - roadDist / 8) * 0.35);
     o.veg *= 0.5 + 0.5 * roadDist / 8;
   }
