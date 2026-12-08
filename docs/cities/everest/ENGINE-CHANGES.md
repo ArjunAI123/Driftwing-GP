@@ -46,7 +46,20 @@ for every other city (BUILD-BRIEF section 3; CITY.md 2.3).
 
 ## P6
 
-(No engine changes yet.)
+### E16: `SceneryKit.pick`'s seventh argument, `roadDist`
+
+- **File:** `src/world/sceneryLayout.ts` (one argument added to the one `kit.pick(...)` call),
+  `src/cities/types.ts` (one optional parameter and two comment lines on `SceneryKit.pick`).
+- **What:** `placeScenery` already computes `rd`, the banding distance to the route's centre line on its 16 m field
+  (the far band is `rd >= 150`); it now passes it as `pick`'s seventh argument. The type gains `roadDist?: number`.
+- **Why:** ATMOSPHERE 3.2's far band: past 150 m Everest grows no small kinds, and boulders and snowrocks thin to
+  0.6, which keeps far cells to one or two kinds (about 10 fewer instanced draws at the windhorse grid, CITY.md 9.2).
+- **Inert by default:** the argument is extra; Japan's `pickKind` takes six parameters and never reads a seventh, and
+  nothing else about placement changes (same cells, same hashes, same order). The Everest test block checks it:
+  Japan's scatter on both its routes is item-for-item identical to a copy of the kit whose `pick` is called with
+  six arguments only.
+- **Fallback:** revert the one argument; Everest's `pick` then sees `roadDist` undefined and keeps the near weights
+  everywhere (CITY.md 2.3).
 
 ## P7
 

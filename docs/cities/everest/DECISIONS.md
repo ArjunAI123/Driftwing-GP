@@ -123,7 +123,50 @@ P5a (camp: `kits/camp.ts`, `art/camp.ts`).
 
 ## P6
 
-(No decisions recorded yet.)
+- **Kind names.** The kinds are `rock` (ATMOSPHERE's `boulder`), `shrub` (`juniper`), `rhodo`, `tussock`, `serac`,
+  `snowrock` (`KIND_SOURCE` in `scenery.ts` maps them back). The lead's shared tests now accept any names, but
+  `tests/scenery-float.test.ts` holds only kinds named `rock` and `shrub` to the drawn ground, and CITY.md 9.1 counts on
+  it for the boulders and the small kinds, so the two keep those names. (An earlier version built the boulder 1.4
+  times larger to pass the old first-kind radius rule; that is gone: radius 1.6, ATMOSPHERE's scales.)
+- **Counts and the cloud-deck rule.** ATMOSPHERE 3.3's table predates CITY.md 9.2's "nothing below y 62". With that
+  rule lifted, windhorse Medium places 6,470 items and every kind is within 12 % of the table (boulders 2,014 + 897,
+  seracs 408 + 129, snowrocks 365 + 967, tussock 1,227, juniper 356, rhodo 107); basecamp places 2,303 (table 2,516).
+  With it, windhorse Medium places 5,817: the rule drops about 650 items, 590 of them boulders (380 in the far band),
+  standing on slopes and basins under the deck, where no one sees them. The test compares the table with the rule lifted and checks the rule
+  separately.
+- **The juniper's second lobe** is an octahedron (8 triangles) instead of ATMOSPHERE's icosahedron (20): with the
+  real placement (props, carved ground) the windhorse grid's view held 76 k triangles by ATMOSPHERE's counter, over
+  9.3's 73 k; the change brings it to about 72.9 k at 63 instanced draws. The juniper is 88 / 20 triangles.
+- **Scale in the far band**, per ATMOSPHERE 3.1's table: boulders 1.2-2.6 (ATMOSPHERE units), snowrocks 1.2-3.0,
+  seracs 0.8-4.0 (blocks 2.4-12 m tall). The prototype used the near scales everywhere; only clearance reads scale.
+- **Paint order.** ATMOSPHERE's "the first rule that paints returns" was the old `GroundStyle.paint` contract; here the
+  rules are applied in turn over the base (CITY.md 4.2). The snow biomes skip the generic steep-rock blend and use
+  rule 7's 0.5-0.7 instead. The silt ring is limited to within 1.4 of the bowl ellipse's radius (the bay included),
+  so no other ground at 112.3-114.5 m turns to silt. The cave floor uses its own copy of the cave centreline (the
+  same plan points and reach as `routes.ts`'s `inTunnelFootprint`) with road s, so "the portal's first 10 m" is
+  s < 3264; `paint.ts` doesn't import `routes.ts` (which imports `land.ts`, which imports `paint.ts`).
+- **Paint noise.** `paint.ts` makes its own `Simplex(1953)`, the land's seed, so `noise(x, z, f)` there is the land's.
+  The scatter's patches use the prototype's hash value noise as written.
+- **Ice sheet.** 100 rows along the bowl (bunched toward its ends), four vertices a row: the west shore, the middle,
+  the rime's inner line and the open-water edge; 600 triangles. The rime is a vertex-colour multiplier over the crack
+  atlas (which carries the base colour), so the rim reads `#e8f1f5`. A polygon offset keeps it off the water 4 cm
+  below at range. Built for both routes (the tarn shows from the sprint's base camp straight). The crack atlas is
+  skipped in Node (tests build the extra without a document).
+- **The tarn's water is drawn by `art/water.ts`.** The engine draws no `land.waters` body (Japan's art draws its koi
+  pond with the shared `Water`), so `waterExtras` also builds the tarn: the shared `Water` (`#2fa3b0`, ripple 0.06)
+  on the union of the bowl and bay ellipses (a 128-point outline round (-120, -950), a point inside both, pushed
+  1.5 m out under the banks), at y 112. One draw. It is skipped in Node, where the shared water textures can't be
+  painted.
+- **Meltwater strip:** Tier 2 per CITY.md 15 P6; not built.
+- **Layout speed (for P1 and the lead).** `pick` costs about 3 µs a call (noises only for the biomes that read them,
+  `groundHeight` only inside the cave's box, no allocations): about 0.2 s of the windhorse's 1.6-1.9 s full-density
+  `placeScenery`. The rest is the land: `land.height` is called about 180 k times and `land.biome` 60 k times, and
+  `biome: (x, z) => biomeAt(x, z)` recomputes `groundHeight` for a point whose height the layout has just asked for.
+  A four-entry memo of `groundHeight` in `land.ts` (`height` and `biome` both reading it) halves the layout (1.89 s to
+  0.96 s measured, item-for-item identical), which would put `tests/scenery.test.ts`'s windhorse clearance test (two
+  layouts and a check: 2.4 s alone on a loaded machine) well under 2 s. `land.ts` is P1's, so it isn't changed here.
+- **Dev switch:** `scenery.ts` reads `(import.meta as any).env?.VITE_EVEREST_BARE === '1'` once at load; `pick` then
+  returns `null` (CITY.md 12.1).
 
 ## P7
 
