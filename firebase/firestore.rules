@@ -1,0 +1,74 @@
+rules_version = '2';
+// Driftwing GP: everyone can read the boards; each signed-in browser can only write its own records.
+// Nothing can be deleted, so leaderboard data never disappears as a side effect of an update.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Courses removed from the game: no times, splits, cars or ghosts for them are accepted.
+    function retired() {
+      return ['golden-hour', 'skyline', 'glacier', 'cloud-ridge', 'coral-coast',
+              'summit-express', 'orbit-yard', 'victory-bowl', 'obsidian-keep', 'mirage-speedway',
+              // first layouts of the redesigned courses (their old times stay readable, no new ones)
+              'red-rock', 'neon-helix', 'quarry-hollow', 'prism-ribbon', 'lava-gorge',
+              'meridian-boulevard', 'starfall-ridge', 'jade-ruins', 'cascade-caverns', 'midnight-matinee'];
+    }
+    function clean(field) {
+      return !(field in request.resource.data) || !request.resource.data[field].keys().hasAny(retired());
+    }
+    // Anonymous step counter (how far new players get): only whole-number counts that go up by exactly 1,
+    // one step per write, on a fixed list of step names. Nothing personal is stored.
+    function funnelKeys() {
+      return ['session', 'load', 'back', 'back7', 'tutStart', 'tutDone', 'tutSkip', 'race1', 'fin1', 'fin3', 'fin10',
+              'play5', 'play20', 'ko1', 'mp1'];
+    }
+    function oldCount(k) { return resource == null ? 0 : resource.data.get(k, 0); }
+    function step(k) { return request.resource.data.get(k, 0) == oldCount(k) || request.resource.data.get(k, 0) == oldCount(k) + 1; }
+    function funnelWrite() {
+      return request.resource.data.keys().hasOnly(funnelKeys())
+        && (resource == null ? request.resource.data.size() == 1 : request.resource.data.diff(resource.data).affectedKeys().size() == 1)
+        && step('session') && step('load') && step('back') && step('back7') && step('tutStart') && step('tutDone') && step('tutSkip') && step('race1') && step('fin1') && step('fin3') && step('fin10') && step('play5') && step('play20') && step('ko1') && step('mp1');
+    }
+    match /funnel/{day} {
+      allow read: if true;
+      allow create, update: if day.matches('^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$') && funnelWrite();
+    }
+    match /cg_funnel/{day} {
+      allow read: if true;
+      allow create, update: if day.matches('^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$') && funnelWrite();
+    }
+    match /players/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && clean('best') && clean('splits') && clean('cars');
+    }
+    match /ghosts/{uid}/t/{track} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid && !(track in retired());
+    }
+    // The CrazyGames build's own leaderboard (cg_ collections): same rules, kept apart from the website's boards.
+    match /cg_players/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && clean('best') && clean('splits') && clean('cars');
+    }
+    match /cg_ghosts/{uid}/t/{track} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid && !(track in retired());
+    }
+    match /cg_challenges/{code} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      match /a/{uid} {
+        allow read: if true;
+        allow create, update: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+    match /challenges/{code} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      match /a/{uid} {
+        allow read: if true;
+        allow create, update: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+}

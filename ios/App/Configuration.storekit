@@ -1,0 +1,34 @@
+{
+  "identifier": "A7E1B0C2",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "7.99",
+      "familyShareable": true,
+      "internalID": "6740000001",
+      "localizations": [
+        {
+          "description": "Every world in every course and 11 more race tracks, now and in future updates.",
+          "displayName": "Unlock all courses",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.formulalabs.stemracing.unlock.allworlds",
+      "referenceName": "Unlock all courses",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "6740000000",
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
