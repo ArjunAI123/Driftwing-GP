@@ -31,10 +31,10 @@ function shape(kind: string, lod: number): THREE.BufferGeometry {
     case 'shrub':
       top(new THREE.IcosahedronGeometry(1.1, lod ? 0 : 1).scale(1, 0.75, 1).translate(0, 0.7, 0), '#56683a');
       break;
-    default: // 'ruin' and anything unknown: a broken stub of wall
+    default: // 'rock' and anything unknown: a broken stub of wall
       parts.push({ geo: new THREE.BoxGeometry(3, 2.4, 0.9).translate(0, 1.2, 0), colour: C('#b5653a'), sway: 0 });
   }
-  return assemble(parts, kind === 'ruin' ? null : new THREE.Vector3(0, 6, 0));
+  return assemble(parts, kind === 'rock' ? null : new THREE.Vector3(0, 6, 0));
 }
 
 /** A kind's shape at scale 1 (lod 0 nearest), cached per kind and level. */
@@ -47,6 +47,6 @@ export function sceneryGeometry(kind: string, lod: number): THREE.BufferGeometry
 
 /** per-instance colour from a 0..1 tint */
 export function sceneryColour(kind: string, t: number, out: THREE.Color): void {
-  if (kind === 'ruin') out.setRGB(0.9 + t * 0.15, 0.9 + t * 0.12, 0.9 + t * 0.1);
+  if (kind === 'rock') out.setRGB(0.9 + t * 0.15, 0.9 + t * 0.12, 0.9 + t * 0.1);
   else out.setRGB(0.88 + t * 0.2, 0.9 + ((t * 7.3) % 1) * 0.16, 0.86 + ((t * 3.1) % 1) * 0.14);
 }

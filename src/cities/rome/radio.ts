@@ -5,7 +5,6 @@ import type { RadioLine } from '../types';
 
 const L = (id: string, who: string, text: string): RadioLine => ({ id, who, text });
 
-const gateAhead = [L('tess_rm_gate_ahead_1', 'tess', 'The gate\'s under the festival arch at the end of the avenue. Fast and straight.')];
 const gateRefused = [L('tess_rm_gate_refused_1', 'tess', 'The gate stayed shut. Take the avenue flat out and dead straight.')];
 const glideClean = [L('tess_rm_glide_clean_1', 'tess', 'Right along the arena wall, and not a stone touched.')];
 
@@ -15,8 +14,7 @@ export const RADIO: Record<string, RadioLine[]> = {
   'start_rome-trionfo': [L('tess_rm_trionfo_start_1', 'tess', 'The whole field flies the chariot straight in ten seconds. Pick your gap now.')],
   'start_rome-carosello': [L('tess_rm_giostra_start_1', 'tess', 'Rome by night. Three drift zones, two laps, all of it lit up.')],
   'start_rome-cupolone': [L('tess_rm_cupola_start_1', 'tess', 'Two laps before the sun sets behind the dome. Go.')],
-  'gateAhead_rome-anello': gateAhead,
-  'gateAhead_rome-trionfi': gateAhead.map((l) => ({ ...l, id: 'tess_rm_gate_ahead_2' })),
+  'driftZone_rome-anello': [L('tess_rm_zone_1', 'tess', 'The gate\'s under the festival arch at the end of the avenue. Fast and straight, then slide it round the arena.')],
   'gateRefused_rome-anello': gateRefused,
   'gateRefused_rome-trionfi': gateRefused.map((l) => ({ ...l, id: 'tess_rm_gate_refused_2' })),
   'glideClean_rome-anello': glideClean,

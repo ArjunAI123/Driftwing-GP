@@ -233,3 +233,13 @@ export const PHOTO_SPOTS = {
 
 /** Circuit s minus sprint s along the shared road. */
 export const SPRINT_SHIFT = 1603;
+
+/** The smallest gap (m) between two footprints, sampled (0 when they touch or overlap). */
+export function footprintGap(a: Landmark, b: Landmark): number {
+  const pa = outline(a, 1);
+  if (pa.some(([x, z]) => inside(b, x, z)) || outline(b, 1).some(([x, z]) => inside(a, x, z))) return 0;
+  let best = Infinity;
+  const pb = outline(b, 1);
+  for (const [x, z] of pa) for (const [u, v] of pb) best = Math.min(best, Math.hypot(x - u, z - v));
+  return best;
+}
