@@ -260,8 +260,10 @@ export const kit: CityKit = {
       const s = kind === 'shrub' ? 0.7 + v * 0.7 : kind === 'rock' ? 0.5 + v * 1.3 : kind === 'bamboo' ? 0.9 + v * 0.6 : 0.82 + v * 0.45;
       return far && kind === 'shrub' ? s * 1.3 : s;
     },
-    drop(kind, scale) {
-      return kind === 'rock' ? 0.3 * scale : kind === 'shrub' ? 0.2 : 0.25;
+    // on a slope a flat base set at its centre's height hangs off the downhill side, so rocks
+    // and shrubs settle into the face by its steepness (rocks gather on the steepest ground)
+    drop(kind, scale, slope) {
+      return kind === 'rock' ? (0.3 + 0.75 * slope) * scale : kind === 'shrub' ? 0.2 + 0.6 * slope * scale : 0.25;
     },
   },
   props: { sizes: PROP_SIZE, wants: () => [], fixed },

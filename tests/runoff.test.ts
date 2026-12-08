@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ROUTES } from '../src/world/routes';
 import { Track, type RouteDef, type RunoffDef } from '../src/world/track';
-import { naturalHeight } from '../src/cities/solmara/land';
 import { Vehicle, DT } from '../src/car/physics';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { AIDriver, PILOT } from '../src/game/ai';
@@ -18,7 +17,7 @@ const TEST_RUNOFF: RunoffDef = { stopAt: 150, legs: [{ len: 60, curv: 0.5, grade
 
 const ARRAYS = ['x', 'y', 'z', 'tx', 'tz', 'rx', 'rz', 'halfW', 'bank', 'curv', 'grade', 'bridge', 'lineOff', 'lineCurv', 'lineHeading', 'speed', 'zoneAt'] as const;
 
-for (const id of ['corniche', 'greywater', 'halvard']) {
+for (const id of ['japan-gates']) {
   const def = ROUTES[id]();
   const withDef: RouteDef = def.runoff ? def : { ...def, runoff: TEST_RUNOFF };
   const plain = new Track({ ...def, runoff: undefined });
@@ -82,7 +81,7 @@ for (const id of ['corniche', 'greywater', 'halvard']) {
       const e = t.n - 1;
       const at = (past: number, lat = 0) => {
         const x = t.x[e] + t.tx[e] * past + t.rx[e] * lat, z = t.z[e] + t.tz[e] * past + t.rz[e] * lat;
-        return { h: t.terrainHeight(x, z), nat: naturalHeight(x, z) };
+        return { h: t.terrainHeight(x, z), nat: t.def.land.height(x, z) };
       };
       for (const past of [1, 4, 6.5]) for (const lat of [-5, 0, 5]) expect(Math.abs(at(past, lat).h - (t.y[e] - 0.25)), `${past} m past, ${lat} across`).toBeLessThan(0.3);
       // and far enough on, it is the land again
@@ -101,15 +100,15 @@ for (const id of ['corniche', 'greywater', 'halvard']) {
 }
 
 describe('closed routes have no run-off', () => {
-  it('gull: raceEnd is the last sample', () => {
-    const g = new Track(ROUTES.gull());
+  it('japan-lake: raceEnd is the last sample', () => {
+    const g = new Track(ROUTES['japan-lake']());
     expect(g.raceEnd).toBe(g.n - 1);
     expect(g.raceIdx(g.n + 3)).toBe(g.idx(g.n + 3));
   });
 });
 
 describe('the sun setting just short of the line', () => {
-  for (const id of ['corniche', 'greywater', 'halvard']) {
+  for (const id of ['japan-gates']) {
     it(`${id}: even a car far faster than any today is given a spot no further than the run-off's last`, () => {
       const t = new Track(ROUTES[id]());
       const ev = EVENTS.find((e) => e.route === id)!;

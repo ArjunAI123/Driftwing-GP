@@ -93,15 +93,15 @@ describe('rivals race in your class', () => {
 });
 
 describe('rivals and wing gates', () => {
-  const track = new Track(ROUTES.corniche());
-  const gate = track.gates[1];
-  const def = EVENT_BY_ID['golden-corniche'];
+  const track = new Track(ROUTES['japan-gates']());
+  const gate = track.gates[0]; // the Koi Garden
+  const def = EVENT_BY_ID['japan-golden-gates'];
   const idle = { throttle: 0, brake: 0, steer: 0, handbrake: false, wing: false, analogSteer: false };
 
-  /** The road sample m metres past gate 1's lip (negative: before it). */
+  /** The road sample m metres past the gate's lip (negative: before it). */
   const fromLip = (m: number) => track.idx(gate.launch + Math.round(m / track.ds));
 
-  /** Two-car race: a rival `rivalBefore` m short of gate 1's lip, the player at road sample
+  /** Two-car race: a rival `rivalBefore` m short of the gate's lip, the player at road sample
    *  `playerAt`, already racing. */
   function setup(difficulty: Race['difficulty'], rivalBefore: number, playerAt: number) {
     const race = new Race({ ...def, rivals: ['mags'] }, track);
@@ -125,7 +125,7 @@ describe('rivals and wing gates', () => {
   it('on Normal a charged rival well behind the player glides, then lands and frees the gate', () => {
     const { race, rival } = setup('normal', 150, fromLip(400));
     race.step(idle);
-    expect(rival.gate).toBe(1);
+    expect(rival.gate).toBe(0);
     expect(rival.car.holoSolid).toBe(false);
     let glided = false, landed = 0;
     for (let n = 0; n < 15 / DT && !landed; n++) {
@@ -155,7 +155,7 @@ describe('rivals and wing gates', () => {
     expect(easy.rival.gate).toBe(-1);
     const hard = setup('hard', 150, fromLip(-1200));
     hard.race.step(idle);
-    expect(hard.rival.gate).toBe(1);
+    expect(hard.rival.gate).toBe(0);
   });
 
   it('never raises a ramp in front of a player who can\'t glide', () => {
@@ -166,13 +166,13 @@ describe('rivals and wing gates', () => {
     // a rival already lined up gives the gate back when the player closes in
     const { race, rival, player } = setup('hard', 150, fromLip(-1200));
     race.step(idle);
-    expect(rival.gate).toBe(1);
+    expect(rival.gate).toBe(0);
     player.car.placeOnRoad(fromLip(-120), 0, 30);
     player.lastIndex = player.car.index;
     for (let n = 0; n < 2 / DT; n++) race.step(idle);
     expect(rival.gate).toBe(-1);
     expect(rival.car.glideGate).toBe(null);
-    expect(track.kickRaise[1]).toBeLessThan(0.2);
+    expect(track.kickRaise[0]).toBeLessThan(0.2);
   });
 
   it('a rival charges its wing by drifting faster than by waiting', () => {

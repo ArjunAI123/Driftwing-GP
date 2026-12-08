@@ -1,5 +1,5 @@
 // Follow rivals' wings and wing gates through one event: who is given a gate, who glides and
-// how each glide ends. Usage: DIFF=hard npx tsx scripts/gate-trace.ts golden-corniche
+// how each glide ends. Usage: DIFF=hard npx tsx scripts/gate-trace.ts japan-golden-gates
 import { EVENT_BY_ID } from '../src/game/events';
 import { Race } from '../src/game/race';
 import { Track } from '../src/world/track';
@@ -10,7 +10,7 @@ import { defaultCarSetup } from '../src/core/save';
 import { AIDriver, PILOT } from '../src/game/ai';
 import { DT } from '../src/car/physics';
 
-const def = EVENT_BY_ID[process.argv[2] ?? 'golden-corniche'];
+const def = EVENT_BY_ID[process.argv[2] ?? 'japan-golden-gates'];
 const track = new Track(ROUTES[def.route]());
 console.log('gates', track.gates.map((g) => `launch ${g.launch} land ${g.land} side ${g.side} lat ${g.latIn.toFixed(1)}..${g.latOut.toFixed(1)}`).join(' | '), 'n', track.n, 'ds', track.ds);
 const race = new Race(def, track);

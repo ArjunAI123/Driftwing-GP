@@ -6,7 +6,7 @@ import { CAR_BY_ID } from '../src/car/carDefs';
 import { Vehicle, DT } from '../src/car/physics';
 import { AIDriver } from '../src/game/ai';
 
-const routeId = process.argv[2] ?? 'corniche';
+const routeId = process.argv[2] ?? 'japan-gates';
 const carId = process.argv[3] ?? 'albatross';
 const skill = Number(process.argv[4] ?? 1);
 const track = new Track(ROUTES[routeId]());

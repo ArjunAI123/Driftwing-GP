@@ -7,7 +7,7 @@ import { Track } from '../src/world/track';
 import { Race, type EventDef } from '../src/game/race';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { defaultCarSetup } from '../src/core/save';
-import { CITIES, cityOf } from '../src/cities';
+import { CITIES } from '../src/cities';
 
 /** The groups main.ts fires (driftZone once the drift zone is built), rivals by id. */
 const PLAIN = [
@@ -27,66 +27,73 @@ function radio(...scope: string[]) {
 const group = (key: string) => RADIO[key].map((l) => l.id);
 
 describe('team radio', () => {
-  it('tries the event\'s own lines, then the route\'s, then the plain group', () => {
-    const { r, ids } = radio('halvard-hillclimb', 'halvard');
+  it('tries the event\'s own lines, then the route\'s, then the city\'s, then the plain group', () => {
+    const { r, ids } = radio('japan-diamond', 'japan-lake', 'japan');
     expect(r.say('start', 0, { force: true })).toBe(true);
-    expect(group('start_halvard-hillclimb')).toContain(ids[0]);
+    expect(group('start_japan-diamond')).toContain(ids[0]);
     expect(r.say('wingFull', 20, { cooldown: 30 })).toBe(true);
-    expect(group('wingFull_halvard')).toContain(ids[1]);
-    expect(r.say('win', 40, { force: true })).toBe(true);
-    expect(group('win_halvard-hillclimb')).toContain(ids[2]);
+    expect(group('wingFull_japan-lake')).toContain(ids[1]);
+    expect(r.say('lead', 40, { force: true })).toBe(true);
+    expect(group('lead_japan')).toContain(ids[2]);
+    expect(r.say('finalLap', 60, { force: true })).toBe(true);
+    expect(group('finalLap')).toContain(ids[3]);
+    expect(r.say('win', 80, { force: true })).toBe(true);
+    expect(group('win_japan-diamond')).toContain(ids[4]);
   });
 
   it('says "P1 at sunset" only when main.ts adds the sunset scope', () => {
     for (let k = 0; k < 6; k++) {
-      const { r, ids } = radio('harbour-wall', 'porto');
+      const { r, ids } = radio('japan-golden-gates', 'japan-gates', 'japan');
       r.say('win', 0, { force: true });
       expect(ids[0]).not.toBe('tess_win_2');
     }
-    const { r, ids } = radio('golden-corniche', 'corniche', 'sunset');
+    const { r, ids } = radio('japan-golden-gates', 'japan-gates', 'japan', 'sunset');
     r.say('win', 0, { force: true });
     expect(ids[0]).toBe('tess_win_2');
   });
 
-  it('prefers the event\'s group to the route\'s when both have one', () => {
-    // no shipped key has both yet, so lend it two groups for the test
-    RADIO['finalLap_halvard-first-light'] = [{ id: 'test_event', who: 'tess', text: 'The event\'s line.' }];
-    RADIO.finalLap_halvard = [{ id: 'test_route', who: 'tess', text: 'The route\'s line.' }];
+  it('prefers the event\'s group to the route\'s, and the route\'s to the city\'s', () => {
+    // no shipped key has all three, so lend it three groups for the test
+    RADIO['finalLap_japan-lanterns'] = [{ id: 'test_event', who: 'tess', text: 'The event\'s line.' }];
+    RADIO['finalLap_japan-lake'] = [{ id: 'test_route', who: 'tess', text: 'The route\'s line.' }];
+    RADIO.finalLap_japan = [{ id: 'test_city', who: 'tess', text: 'The city\'s line.' }];
     try {
-      const race = radio('halvard-first-light', 'halvard');
-      race.r.say('finalLap', 0, { force: true });
-      expect(race.ids).toEqual(['test_event']);
-      const climb = radio('halvard-hillclimb', 'halvard');
-      climb.r.say('finalLap', 0, { force: true });
-      expect(climb.ids).toEqual(['test_route']);
+      const lanterns = radio('japan-lanterns', 'japan-lake', 'japan');
+      lanterns.r.say('finalLap', 0, { force: true });
+      expect(lanterns.ids).toEqual(['test_event']);
+      const dawn = radio('japan-mirror-dawn', 'japan-lake', 'japan');
+      dawn.r.say('finalLap', 0, { force: true });
+      expect(dawn.ids).toEqual(['test_route']);
+      const gates = radio('japan-golden-gates', 'japan-gates', 'japan');
+      gates.r.say('finalLap', 0, { force: true });
+      expect(gates.ids).toEqual(['test_city']);
     } finally {
-      delete RADIO['finalLap_halvard-first-light'];
-      delete RADIO.finalLap_halvard;
+      delete RADIO['finalLap_japan-lanterns'];
+      delete RADIO['finalLap_japan-lake'];
+      delete RADIO.finalLap_japan;
     }
   });
 
-  it('says "First to the col!" only for First Light: the solo events have their own finish lines', () => {
-    const fl = radio('halvard-first-light', 'halvard');
-    fl.r.say('win', 0, { force: true });
-    expect(fl.texts[0]).toMatch(/^First to the col!/);
-    fl.r.say('passed_nyx', 20, { cooldown: 30 });
-    expect(fl.ids[1]).toBe('nyx_halvard_pass_1');
-    const drift = radio('tarnside-drift', 'halvard');
-    drift.r.say('win', 0, { force: true });
-    expect(drift.ids).toEqual(group('win_tarnside-drift'));
+  it('says "Home before the sun touched the summit!" only for Diamond Takane', () => {
+    const diamond = radio('japan-diamond', 'japan-lake', 'japan', 'sunset');
+    diamond.r.say('win', 0, { force: true });
+    expect(diamond.texts[0]).toMatch(/^Home before the sun touched the summit!/);
+    diamond.r.say('passed_nyx', 20, { cooldown: 30 });
+    expect(diamond.ids[1]).toBe('nyx_jp_pass_1');
+    const dawn = radio('japan-mirror-dawn', 'japan-lake', 'japan');
+    dawn.r.say('win', 0, { force: true });
+    expect(group('win')).toContain(dawn.ids[0]);
   });
 
   it('speaks the plain line where no scoped group exists', () => {
-    const { r, ids } = radio('halvard-first-light', 'halvard');
+    const { r, ids } = radio('japan-golden-gates', 'japan-gates', 'japan');
     expect(r.say('finalLap', 0, { force: true })).toBe(true);
     expect(group('finalLap')).toContain(ids[0]);
     expect(r.say('passed_rook', 20)).toBe(false); // unvoiced, so no lines anywhere
   });
 
-  it('is all plain with no scope, and on the other four coast routes', () => {
-    const coast = EVENTS.filter((e) => e.route !== 'halvard' && cityOf(e.route).id === 'solmara');
-    const scopes = [[], ...coast.map((e) => [e.id, e.route, 'solmara'])];
-    for (const scope of scopes) {
+  it('is all plain with no scope, and for an event, route and city with no lines of their own', () => {
+    for (const scope of [[], ['test-event', 'test-route', 'test-city']]) {
       const { r, ids } = radio(...scope);
       PLAIN.forEach((key, k) => {
         expect(r.say(key, k * 20, { force: true }), `${key} [${scope}]`).toBe(true);
@@ -96,7 +103,7 @@ describe('team radio', () => {
   });
 
   it('keeps a second start inside the cooldown quiet, even forced', () => {
-    const { r } = radio('halvard-hillclimb', 'halvard');
+    const { r } = radio('japan-golden-gates', 'japan-gates', 'japan');
     expect(r.say('start', 0, { force: true })).toBe(true);
     expect(r.say('start', 5, { force: true })).toBe(false);
     expect(r.say('start', 13, { force: true })).toBe(true);
@@ -130,16 +137,16 @@ describe('the wing line', () => {
   }
 
   it('sends the player to a gate only while one is still ahead before the finish', () => {
-    // past Halvard's Gap and Greywater's gorge the sprints have no gate left to name
-    for (const route of ['halvard', 'greywater']) {
+    // past the Koi Garden the sprint has no gate left to name
+    for (const route of ['japan-gates']) {
       const { gate } = playerAt(route, 1, 0);
       expect(playerAt(route, 1, gate.launch - 30).race.gateAhead(), `${route}, before the lip`).toBe(true);
       expect(playerAt(route, 1, gate.launch + 30).race.gateAhead(), `${route}, past it`).toBe(false);
     }
     // a circuit's gate comes round again, until the last lap
-    const { gate } = playerAt('gull', 2, 0);
-    expect(playerAt('gull', 2, gate.launch + 30, 0).race.gateAhead(), 'lap 1, past the gate').toBe(true);
-    expect(playerAt('gull', 2, gate.launch - 30, 1).race.gateAhead(), 'last lap, before it').toBe(true);
-    expect(playerAt('gull', 2, gate.launch + 30, 1).race.gateAhead(), 'last lap, past it').toBe(false);
+    const { gate } = playerAt('japan-lake', 2, 0);
+    expect(playerAt('japan-lake', 2, gate.launch + 30, 0).race.gateAhead(), 'lap 1, past the gate').toBe(true);
+    expect(playerAt('japan-lake', 2, gate.launch - 30, 1).race.gateAhead(), 'last lap, before it').toBe(true);
+    expect(playerAt('japan-lake', 2, gate.launch + 30, 1).race.gateAhead(), 'last lap, past it').toBe(false);
   });
 });

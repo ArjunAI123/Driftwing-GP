@@ -1,4 +1,4 @@
-// Halvard Pass's drift zone, the Flats and the Rim (272–870 m): drift points scored there count
+// Thousand Gates' drift zone, the Bamboo Esses (450–960 m): drift points scored there count
 // exactly DRIFT_ZONE_MULT times over, in the same chunks as without the zone, with the same meter,
 // and the zone is announced once on the way in and once on the way out (DESIGN.md 1.5, 2.5 and 5.6).
 
@@ -7,7 +7,7 @@ import { Track } from '../src/world/track';
 import { ROUTES } from '../src/world/routes';
 import { CITY_BY_ID } from '../src/cities';
 import { EVENT_BY_ID } from '../src/game/events';
-import { Race, DRIFT_ZONE_MULT, type RaceEvent, type SkillKind } from '../src/game/race';
+import { Race, DRIFT_ZONE_MULT, type EventDef, type RaceEvent, type SkillKind } from '../src/game/race';
 import { CAR_BY_ID } from '../src/car/carDefs';
 import { DT } from '../src/car/physics';
 import { AIDriver, PILOT } from '../src/game/ai';
@@ -18,32 +18,48 @@ import { mulberry32 } from '../src/core/rng';
 type ZoneEvent = Extract<RaceEvent, { type: 'driftZone' }>;
 type AddSkill = { addSkill(kind: SkillKind, points: number, label: string): void };
 
-const TARNSIDE = EVENT_BY_ID['tarnside-drift'];
+/** A drift event on the sprint, as the Bamboo Esses are laid out for one. */
+const DRIFT: EventDef = {
+  id: 'bamboo-drift', name: 'Bamboo Drift', type: 'drift', route: 'japan-gates', laps: 1, classes: ['A', 'B', 'C', 'D'],
+  sweep: { from: 16.0, to: 16.8, weather: [{ t: 0, wet: 0, rain: 0, cloud: 0.35, fog: 0 }], sunYaw: 0.4, baseCloud: 0.35 },
+  rivals: [], targets: [4000, 8000, 13000, 21000], reward: 0, blurb: '',
+};
 const IDLE = { throttle: 0, brake: 0, steer: 0, handbrake: false, wing: false, analogSteer: false };
-const halvard = new Track(ROUTES.halvard());
-const noZones = new Track({ ...ROUTES.halvard(), driftZones: undefined });
-const FROM = 272, TO = 870;
+const gates = new Track(ROUTES['japan-gates']());
+const noZones = new Track({ ...ROUTES['japan-gates'](), driftZones: undefined });
+const FROM = 450, TO = 960;
 
 /** One step of a run: where the player was, whether the drift block gathered points, and the
- *  exact points of each drift chunk banked (the skill event's are rounded). */
-interface Step { s: number; gathering: boolean; inZone: boolean; banked: number[]; meter: number; events: RaceEvent[] }
+ *  exact points of each drift chunk banked (the skill event's are rounded), with the chain
+ *  multiplier each was banked at. */
+interface Step { s: number; gathering: boolean; inZone: boolean; banked: { points: number; mult: number }[]; meter: number; events: RaceEvent[] }
 
 /** Watches `race` step by step: call `step()` after each race step. */
 function recorder(race: Race) {
-  const addSkill = vi.spyOn(Race.prototype as unknown as AddSkill, 'addSkill');
+  const proto = Race.prototype as unknown as AddSkill;
+  const original = proto.addSkill;
+  const mults: number[] = [];
+  const addSkill = vi.spyOn(proto, 'addSkill').mockImplementation(function (this: Race, ...args) {
+    mults.push(this.mult);
+    return original.apply(this, args);
+  });
   const steps: Step[] = [];
   let seen = 0;
   return {
     steps,
     step() {
       const car = race.player.car;
-      const calls = addSkill.mock.calls.slice(seen);
+      const banked: Step['banked'] = [];
+      for (let n = seen; n < addSkill.mock.calls.length; n++) {
+        const [kind, points] = addSkill.mock.calls[n];
+        if (kind === 'drift') banked.push({ points, mult: mults[n] });
+      }
       seen = addSkill.mock.calls.length;
       steps.push({
         s: race.track.sAt(car.index),
         gathering: race.state === 'racing' && car.drifting && car.speed > 12,
-        inZone: halvard.zoneAt[car.index] >= 0, // the same yardstick for a run on noZones
-        banked: calls.filter((c) => c[0] === 'drift').map((c) => c[1]),
+        inZone: gates.zoneAt[car.index] >= 0, // the same yardstick for a run on noZones
+        banked,
         meter: race.meter,
         events: [...race.events],
       });
@@ -55,12 +71,12 @@ function recorder(race: Race) {
 /** The drift chunks of a run, each with where its points were gathered: all inside the zone,
  *  none inside, or some. */
 function chunks(steps: Step[]) {
-  const out: { s: number; points: number; inside: 'all' | 'none' | 'some' }[] = [];
+  const out: { s: number; points: number; mult: number; inside: 'all' | 'none' | 'some' }[] = [];
   let inside = 0, outside = 0;
   for (const st of steps) {
     if (st.gathering) { if (st.inZone) inside++; else outside++; }
-    for (const points of st.banked) {
-      out.push({ s: st.s, points, inside: !outside ? 'all' : !inside ? 'none' : 'some' });
+    for (const { points, mult } of st.banked) {
+      out.push({ s: st.s, points, mult, inside: !outside ? 'all' : !inside ? 'none' : 'some' });
       inside = outside = 0;
     }
     if (!st.gathering) inside = outside = 0; // a drift that ends drops what it gathered
@@ -74,7 +90,7 @@ const zoneEvents = (steps: Step[]) =>
 /** A scripted run: the player placed on the road every step from `from` to `to` m at `speed`,
  *  sliding at `angle(s)` radians (0: gripping), scored by the race's own skills step. */
 function scripted(track: Track, from: number, to: number, angle: (s: number) => number, speed = 22) {
-  const race = new Race(TARNSIDE, track);
+  const race = new Race(DRIFT, track);
   const car = race.addRacer('player', 'You', CAR_BY_ID.shearwater, defaultCarSetup(), '#fff', null, 0).car;
   race.state = 'racing';
   race.countdown = 0;
@@ -93,14 +109,15 @@ function scripted(track: Track, from: number, to: number, angle: (s: number) => 
   return { race, steps: rec.steps };
 }
 
-/** The drift-1 pilot in the shearwater from the grid to `until` m, with Math.random seeded so a
- *  run on either track drives exactly the same line. `then` may act on the race after any step
+/** The pilot in the shearwater from the grid to `until` m, keener to slide than any rival (the
+ *  esses are fast bends that the rivals take on grip), with Math.random seeded so a run on either
+ *  track drives exactly the same line. `then` may act on the race after any step
  *  (`k`: the step's index in the steps returned). */
 function pilot(track: Track, until: number, then?: (race: Race, s: number, k: number) => void) {
   const random = vi.spyOn(Math, 'random').mockImplementation(mulberry32(7));
-  const race = new Race(TARNSIDE, track);
+  const race = new Race(DRIFT, track);
   const player = race.addRacer('player', 'You', CAR_BY_ID.shearwater, defaultCarSetup(), '#fff', null, 0);
-  race.autopilot = new AIDriver(player.car, track, { ...PILOT, drift: 1 });
+  race.autopilot = new AIDriver(player.car, track, { ...PILOT, drift: 2 });
   const rec = recorder(race);
   try {
     for (let n = 0; n < 120 / DT && track.sAt(player.car.index) < until; n++) {
@@ -132,22 +149,21 @@ function expectZoneDoubles(zoned: Step[], plain: Step[]) {
 }
 
 describe('where the drift zone is', () => {
-  it('zoneAt is 0 on 272–870 m of Halvard Pass and -1 everywhere else', () => {
-    expect(halvard.zones).toEqual([{ from: FROM, to: TO, name: 'The Flats and the Rim' }]);
-    expect(halvard.zoneAt.length).toBe(halvard.n);
+  it('zoneAt is 0 on 450–960 m of Thousand Gates and -1 everywhere else', () => {
+    expect(gates.zones).toEqual([{ from: FROM, to: TO, name: 'Bamboo Esses' }]);
+    expect(gates.zoneAt.length).toBe(gates.n);
     const wrong: number[] = [];
-    for (let i = 0; i < halvard.n; i++) {
-      const s = halvard.sAt(i);
-      if (halvard.zoneAt[i] !== (s >= FROM && s <= TO ? 0 : -1)) wrong.push(s);
+    for (let i = 0; i < gates.n; i++) {
+      const s = gates.sAt(i);
+      if (gates.zoneAt[i] !== (s >= FROM && s <= TO ? 0 : -1)) wrong.push(s);
     }
     expect(wrong).toEqual([]);
   });
 
-  it('the routes without one have none (Halvard Pass and Thousand Gates have theirs)', () => {
-    // the lead's cities; a later city pins its own drift zones in tests/cities/<key>.test.ts
-    const lead = ['japan', 'solmara'].flatMap((id) => CITY_BY_ID[id].routeOrder);
-    const others = lead.filter((id) => id !== 'halvard' && id !== 'japan-gates');
-    expect(others.length).toBe(5);
+  it('the routes without one have none (Thousand Gates has its own)', () => {
+    // the lead's city; a later city pins its own drift zones in tests/cities/<key>.test.ts
+    const others = CITY_BY_ID.japan.routeOrder.filter((id) => id !== 'japan-gates');
+    expect(others.length).toBe(1);
     for (const id of others) {
       const t = new Track(ROUTES[id]());
       expect(t.zones, id).toEqual([]);
@@ -156,9 +172,9 @@ describe('where the drift zone is', () => {
     }
   });
 
-  it('10 s of racing on Greywater Pines announces no zone and throws nothing', () => {
-    const def = EVENT_BY_ID['golden-pines'];
-    const track = new Track(ROUTES.greywater());
+  it('10 s of racing on Mirror Lake announces no zone and throws nothing', () => {
+    const def = EVENT_BY_ID['japan-mirror-dawn'];
+    const track = new Track(ROUTES['japan-lake']());
     const race = new Race(def, track);
     def.rivals.forEach((id, k) => {
       const r = RIVAL_BY_ID[id];
@@ -185,8 +201,8 @@ describe('scripted drifts', () => {
     return t < len ? 0.25 + 0.15 * Math.sin(s / 7) : 0;
   };
 
-  it('before the zone (0–270 m) a drift scores the same as with no zones defined', () => {
-    const zoned = scripted(halvard, 0, 270, slides), plain = scripted(noZones, 0, 270, slides);
+  it('before the zone (0–440 m) a drift scores the same as with no zones defined', () => {
+    const zoned = scripted(gates, 0, 440, slides), plain = scripted(noZones, 0, 440, slides);
     const c = expectZoneDoubles(zoned.steps, plain.steps);
     expect(c.length).toBeGreaterThan(8);
     expect(c.every((k) => k.inside === 'none')).toBe(true);
@@ -196,7 +212,7 @@ describe('scripted drifts', () => {
 
   it('inside it the same drift banks the same chunks, each worth twice as much, and the meter gains the same', () => {
     expect(DRIFT_ZONE_MULT).toBe(2);
-    const zoned = scripted(halvard, 280, 860, slides), plain = scripted(noZones, 280, 860, slides);
+    const zoned = scripted(gates, 460, 950, slides), plain = scripted(noZones, 460, 950, slides);
     const c = expectZoneDoubles(zoned.steps, plain.steps);
     expect(c.length).toBeGreaterThan(20);
     expect(c.every((k) => k.inside === 'all')).toBe(true);
@@ -204,66 +220,70 @@ describe('scripted drifts', () => {
     expect(c.some((k) => k.points / DRIFT_ZONE_MULT > 120)).toBe(true);
     expect(c.some((k) => k.points / DRIFT_ZONE_MULT < 120)).toBe(true);
     expect(zoned.race.mult).toBe(plain.race.mult);
-    expect(zoned.steps.at(-1)!.meter).toBeGreaterThan(0.5);
+    expect(zoned.steps.at(-1)!.meter).toBeGreaterThan(0.3);
   });
 
   it('a slide across either end of the zone doubles only the points scored inside', () => {
     const always = (s: number) => 0.3 + 0.1 * Math.sin(s / 5);
-    const zoned = scripted(halvard, 250, 900, always), plain = scripted(noZones, 250, 900, always);
+    const zoned = scripted(gates, 430, 990, always), plain = scripted(noZones, 430, 990, always);
     const c = expectZoneDoubles(zoned.steps, plain.steps);
     for (const kind of ['none', 'all', 'some'] as const) expect(c.some((k) => k.inside === kind), kind).toBe(true);
     expect(c.filter((k) => k.inside === 'some').length).toBe(2); // one chunk at each end
   });
 
   it('is announced once on the way in and once on the way out', () => {
-    const run = scripted(halvard, 250, 900, () => 0);
+    const run = scripted(gates, 430, 990, () => 0);
     expect(zoneEvents(run.steps).map(({ on, name, s }) => ({ on, name, s }))).toEqual([
-      { on: true, name: 'The Flats and the Rim', s: FROM },
-      { on: false, name: 'The Flats and the Rim', s: TO + halvard.ds },
+      { on: true, name: 'Bamboo Esses', s: FROM },
+      { on: false, name: 'Bamboo Esses', s: TO + gates.ds },
     ]);
   });
 });
 
-describe('the pilot through the Flats', () => {
-  const zoned = pilot(halvard, 900), plain = pilot(noZones, 900);
+describe('the pilot through the Bamboo Esses', () => {
+  const zoned = pilot(gates, 1000), plain = pilot(noZones, 1000);
 
   it('slides there count exactly twice, in the same chunks', () => {
     const c = expectZoneDoubles(zoned.steps, plain.steps);
-    expect(c.filter((k) => k.inside === 'all').length).toBeGreaterThan(40);
-    // the banked score follows, give or take the rounding of each chunk
+    expect(c.filter((k) => k.inside === 'all').length).toBeGreaterThan(12);
+    // the banked score follows, chunk by chunk at the chain multiplier of the moment, give or
+    // take the rounding of each (the slide out of the last bend runs on past the zone)
     const z = zoned.race.score + zoned.race.chain, p = plain.race.score + plain.race.chain;
-    expect(Math.abs(z - 2 * p)).toBeLessThanOrEqual(c.length);
-    expect(p).toBeGreaterThan(5000);
+    const plainChunks = chunks(plain.steps);
+    const extra = c.reduce((sum, k, n) => sum + (k.points - plainChunks[n].points) * k.mult, 0);
+    expect(Math.abs(z - p - extra)).toBeLessThanOrEqual(c.length);
+    expect(extra).toBeGreaterThan(2000);
+    expect(p).toBeGreaterThan(3000);
   });
 
   it('hears of the zone once on the way in and once on the way out, and never without one', () => {
     expect(zoneEvents(zoned.steps).map(({ on, name }) => ({ on, name }))).toEqual([
-      { on: true, name: 'The Flats and the Rim' }, { on: false, name: 'The Flats and the Rim' },
+      { on: true, name: 'Bamboo Esses' }, { on: false, name: 'Bamboo Esses' },
     ]);
     expect(zoneEvents(plain.steps)).toEqual([]);
   });
 
   it('a restart (a new race on the same track) announces the zone again', () => {
-    const again = pilot(halvard, 300);
+    const again = pilot(gates, 480);
     expect(zoneEvents(again.steps).map((e) => e.on)).toEqual([true]);
   });
 
   it('a respawn inside the zone keeps it, and slides after it still count twice', () => {
     // R, as main.ts respawns: between two steps, back on the road a few metres behind (at the
-    // first bends, so the pilot has the Rim left to slide on)
+    // first bends, so the pilot has the rest of the esses left to slide on)
     let at = -1;
     const respawn = (race: Race, s: number) => {
-      if (at >= 0 || s < 380) return;
+      if (at >= 0 || s < 560) return;
       race.respawn(race.player);
       expect(race.events.map((e) => e.type)).toContain('respawn');
       at = race.track.sAt(race.player.car.index);
     };
-    const z = pilot(halvard, 900, respawn);
+    const z = pilot(gates, 1000, respawn);
     expect(at).toBeGreaterThan(FROM);
     at = -1;
-    const p = pilot(noZones, 900, respawn);
+    const p = pilot(noZones, 1000, respawn);
     const c = expectZoneDoubles(z.steps, p.steps);
-    expect(c.filter((k) => k.inside === 'all' && k.s > 400).length).toBeGreaterThan(10);
+    expect(c.filter((k) => k.inside === 'all' && k.s > 580).length).toBeGreaterThan(10);
     expect(zoneEvents(z.steps).map((e) => e.on)).toEqual([true, false]);
   });
 });
@@ -274,11 +294,11 @@ describe('rewinding through the zone', () => {
    *  rewind landed, and the zone events from then on. */
   function rewound(to: number, back: number, on: number) {
     let at = -1, landed = -1;
-    const run = pilot(halvard, on, (race, s, k) => {
+    const run = pilot(gates, on, (race, s, k) => {
       if (at >= 0 || s < to) return;
       for (let held = 0; held < back; held += 1 / 60) race.rewindStep(1 / 60);
       race.endRewind();
-      landed = halvard.sAt(race.player.car.index);
+      landed = gates.sAt(race.player.car.index);
       at = k;
     });
     expect(at).toBeGreaterThan(0);
@@ -286,20 +306,20 @@ describe('rewinding through the zone', () => {
   }
 
   it('rewinding inside the zone announces nothing new', () => {
-    const r = rewound(500, 2, 900);
+    const r = rewound(820, 2, 1000);
     expect(r.landed).toBeGreaterThan(FROM);
     expect(r.after).toEqual([false]); // only the way out
   });
 
   it('rewinding back into the zone after leaving it does not announce it again', () => {
-    const r = rewound(TO + 20, 3, 950);
+    const r = rewound(TO + 20, 3, 1050);
     expect(r.landed).toBeGreaterThanOrEqual(FROM);
     expect(r.landed).toBeLessThanOrEqual(TO);
     expect(r.after).toEqual([false]);
   });
 
   it('rewinding back out before the zone announces it once more on the way back in', () => {
-    const r = rewound(FROM + 15, 3, 400);
+    const r = rewound(FROM + 15, 3, 580);
     expect(r.landed).toBeLessThan(FROM);
     expect(r.after).toEqual([true]);
   });

@@ -226,7 +226,7 @@ describe('sky reflection bake', () => {
   it('follows the fastest race sweep with spread bakes only, at any frame rate', () => {
     for (const fps of [60, 2]) {
       const { frame, atm } = setup();
-      // Golden Hour Corniche's sweep past sunset at 1.5 times a race's fastest pace, as a storm rolls in
+      // a sunset race's sweep past sunset at 1.5 times a race's fastest pace, as a storm rolls in
       const sky = (t: number) => evaluate(atm, 17.6 + 0.08 * t, clear(Math.min(1, 0.08 * t)), -2.39, 0.3);
       sky(0);
       frame(0);

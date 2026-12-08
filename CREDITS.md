@@ -12,7 +12,7 @@ The same credits are in the game, under **Credits** on the title screen.
 ## Made in code (no outside assets)
 
 - Cars: procedural models built from cross-section stations, with liveries painted on a canvas at load time.
-- World: terrain, roads, barriers, wing gates, trees, shrubs and rocks, all generated from the route data.
+- World: terrain, roads, barriers, wing gates, trees, shrubs and rocks, all generated from the route data; Lake Kagami's shrine, torii gates, lanterns, pagoda, town and koi garden are built in code too.
 - Sky, clouds, sun, moon, stars, water and weather: shaders written for this game.
 - Engine, tyre, wind, impact and interface sounds: synthesised live with the Web Audio API.
 
@@ -20,9 +20,9 @@ The same credits are in the game, under **Credits** on the title screen.
 
 These tools made files that ship in the build. Nothing calls an AI service while you play. See [SPONSOR_USAGE.md](SPONSOR_USAGE.md) for exactly what each one made.
 
-- **ElevenLabs**: crew chief and rival voices, ambient sound beds
-- **fal.ai**: illustrations (loading screen, route postcards, trackside billboards)
-- **Meshy**: trackside 3D props
+- **ElevenLabs**: crew chief and rival voices, ambient sound beds and music
+- **fal.ai**: illustrations (loading screen, route postcards, portraits)
+- **Meshy**: the winner's trophy
 
 Until each tool's files are generated, the game uses its own code-made fallbacks.
 

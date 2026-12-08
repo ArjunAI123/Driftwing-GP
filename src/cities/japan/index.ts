@@ -44,8 +44,9 @@ export const japan: CityDef = {
   kit,
   audio: {
     // the shrine hill's cedars on the sprint, the lake's shore on the circuit
+    places: ['cedar', 'lake'],
     place: (r) => (r.theme === 'shrine' ? 'cedar' : 'lake'),
-    beds: (r) => (r.theme === 'shrine' ? { coast: 0.15, forest: 1 } : { coast: 0.25, forest: 0.45 }),
+    beds: (r) => (r.theme === 'shrine' ? { water: 0.15, trees: 1 } : { water: 0.25, trees: 0.45 }),
   },
   credits: [['Lake Kagami', 'Terrain, roads, shrine, garden and lake generated from the route data']],
 };

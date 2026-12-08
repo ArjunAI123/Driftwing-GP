@@ -1,13 +1,12 @@
-// Bakes trackside 3D props with Meshy, ahead of time, into public/models/<id>.glb (listed in
-// public/models/index.json for the game): the Gull Point lighthouse, harbour boats, market
-// stalls and the winner's trophy. The game scales each one to its real size, keeps it at
-// least 4 m from the road like all scenery, and draws its own simple shapes where a file is
-// missing.
+// Bakes 3D models with Meshy, ahead of time, into public/models/<id>.glb (listed in
+// public/models/index.json for the game): the winner's trophy. Every city's trackside props are
+// built in code (its art module), so a model only joins this list once a city's art swaps it in
+// for one of its own. Where a file is missing the game draws its own shapes.
 //
 //   npm run gen:models -- --dry-run           what would be made; needs no key
 //   MESHY_API_KEY=… npm run gen:models        make the missing or changed props
 //
-// Options: --only lighthouse,trophy  --force  --concurrency <n> (default 2)
+// Options: --only trophy  --force  --concurrency <n> (default 2)
 // Meshy deletes its result files a few days after a task, so each one is downloaded at once.
 
 import { download, parseArgs, report, request, requireKey, runJobs, sleep, updateIndex, type Job } from './sponsor/common';
@@ -16,16 +15,7 @@ const API = 'https://api.meshy.ai';
 
 interface Prop { id: string; polys: number; prompt: string; use: string }
 
-const STYLE = 'Stylized realistic game asset, clean readable shapes, warm Mediterranean colours, sits flat on the ground, no text or logos.';
-
 export const PROPS: Prop[] = [
-  { id: 'lighthouse', polys: 12000, use: 'Gull Point landmark', prompt: `A white Mediterranean lighthouse tower with a red lantern room, an iron balcony and a small stone keeper's house at its base. ${STYLE}` },
-  { id: 'fishing_boat', polys: 5000, use: 'Porto Lume harbour and coves', prompt: `A small wooden Mediterranean fishing boat painted blue and white with a tiny wheelhouse, coiled ropes and a lantern. ${STYLE}` },
-  { id: 'market_stall', polys: 4000, use: 'Porto Lume waterfront', prompt: `A seaside market stall with a striped yellow and white canvas awning and wooden crates full of lemons and oranges. ${STYLE}` },
-  { id: 'beach_umbrella', polys: 2500, use: 'beaches and terraces', prompt: `A teal and white striped beach umbrella with fringes, shading two wooden deck chairs. ${STYLE}` },
-  { id: 'chapel', polys: 10000, use: 'Corniche Alta hilltops', prompt: `A small whitewashed Mediterranean chapel with a blue dome, a little bell tower and a wooden door. ${STYLE}` },
-  { id: 'windmill', polys: 10000, use: 'Gull Point and the cliffs', prompt: `An old round stone windmill with a conical thatched roof and white triangular cloth sails. ${STYLE}` },
-  { id: 'cafe_table', polys: 2500, use: 'Porto Lume quayside', prompt: `A round bistro table with two wrought iron chairs and a small cream parasol. ${STYLE}` },
   { id: 'trophy', polys: 12000, use: "the winner's trophy on the results screen", prompt: 'A gleaming gold racing trophy shaped like a cup with two swept wings as handles, on a dark green marble base. Polished metal, game asset, no text or logos.' },
 ];
 
