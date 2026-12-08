@@ -110,7 +110,7 @@ function stalls(out: FixedProp[]) {
     stall(out, x, mk.z + mk.d / 2 + 3.6, 0);
   }
   for (let x = -160; x <= -80; x += 16) stall(out, x, 105.4, 0);
-  for (let x = 150; x <= 330; x += 18) stall(out, x, 104.6, 0);
+  for (let x = 168; x <= 330; x += 18) stall(out, x, 104.6, 0);
 }
 
 /** The Giardini del Molo's two rows of planes, the pavilion's front left open. */

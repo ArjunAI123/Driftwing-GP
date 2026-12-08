@@ -30,23 +30,18 @@ const box = (w: number, h: number, d: number, x: number, y: number, z: number) =
 const post = (r0: number, r1: number, y0: number, y1: number, sides: number, x = 0, z = 0, open = true) =>
   new THREE.CylinderGeometry(r1, r0, y1 - y0, sides, 1, open).translate(x, (y0 + y1) / 2, z);
 
-/** A round marble-topped table and four bistro chairs (about 70 triangles). */
+/** A round marble-topped table and two bistro chairs facing across it (about 80 triangles). */
 function cafeSet(variant: number): Part[] {
   const chair = CHAIR[Math.floor(variant * 4) % 4];
   const parts: Part[] = [
-    { geo: post(0.38, 0.38, 0.72, 0.76, 8, 0, 0, false), colour: MARBLE },
-    { geo: post(0.04, 0.04, 0, 0.72, 4), colour: IRON },
-    { geo: post(0.22, 0.22, 0, 0.03, 4, 0, 0, false), colour: IRON },
+    { geo: post(0.38, 0.38, 0.72, 0.76, 6, 0, 0, false), colour: MARBLE },
+    { geo: post(0.05, 0.05, 0, 0.72, 3), colour: IRON },
   ];
-  for (let k = 0; k < 4; k++) {
-    const a = k * (Math.PI / 2) + 0.3, d = 0.72;
-    const seat = box(0.42, 0.05, 0.42, 0, 0.45, 0), back = box(0.42, 0.42, 0.04, 0, 0.68, 0.2);
-    const legs = box(0.36, 0.43, 0.36, 0, 0.215, 0);
-    for (const g of [seat, back, legs]) {
-      g.rotateY(a).translate(Math.sin(a) * d, 0, Math.cos(a) * d);
-    }
-    // the legs as a dark block: from a car it reads as the frame
-    parts.push({ geo: seat, colour: chair }, { geo: back, colour: chair }, { geo: legs, colour: IRON });
+  for (const a of [0.3, 0.3 + Math.PI]) {
+    // the seat as one block down to the ground (its legs read as a dark frame from a car), the back
+    const seat = box(0.42, 0.47, 0.42, 0, 0.235, 0), back = box(0.42, 0.4, 0.04, 0, 0.67, 0.2);
+    for (const g of [seat, back]) g.rotateY(a).translate(Math.sin(a) * 0.72, 0, Math.cos(a) * 0.72);
+    parts.push({ geo: seat, colour: chair }, { geo: back, colour: chair });
   }
   return parts;
 }

@@ -1,7 +1,7 @@
 // Venice's scenery shape (CITY.md §10.1, ATMOSPHERE §3.1): one broadleaf tree. Plane, lime, fig and
 // poplar differ only by the placer's scale and by `sceneryColour`'s tint. The crown is four lumpy
 // blobs on a 7-sided trunk with three branches (392 triangles); the simple one is two blobs on a
-// 5-sided trunk (60). Also the cypress the nature module instances (ATMOSPHERE §3.3).
+// 5-sided trunk (60).
 
 import * as THREE from 'three';
 import { mulberry32 } from '../../../../core/rng';
@@ -58,23 +58,4 @@ export function sceneryColour(kind: string, t: number, out: THREE.Color): THREE.
   const c = t < 0.55 ? PLANE : t < 0.8 ? (j < 0.15 ? DRY : LIME) : t < 0.92 ? FIG : POPLAR;
   const k = 0.92 + j * 0.16;
   return out.setRGB(c[0] * k, c[1] * k, c[2] * k);
-}
-
-// ---- the cypress (ATMOSPHERE §3.3) ----
-
-/** A cypress 1 m tall (scale it by its height): a slim flame on a short trunk, as plain positions
- *  and normals. lod 0 is a 9 x 9 lathe (about 160 triangles with the trunk), lod 1 a 5 x 6 one. */
-export function cypressShape(lod: 0 | 1): { crown: THREE.BufferGeometry; trunk: THREE.BufferGeometry } {
-  const rows = lod ? 6 : 9, sides = lod ? 5 : 9;
-  const pts: THREE.Vector2[] = [];
-  for (let k = 0; k <= rows; k++) {
-    const t = k / rows;
-    // widest a third of the way up, tapering to a point
-    const w = 0.12 * Math.sin(Math.PI * Math.pow(t, 0.62)) * (1 - 0.15 * t) + (k === 0 ? 0.04 : 0);
-    pts.push(new THREE.Vector2(k === rows ? 0 : Math.max(0.004, w), 0.06 + t * 0.94));
-  }
-  const crown = new THREE.LatheGeometry(pts, sides);
-  crown.computeVertexNormals();
-  const trunkGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.1, 5, 1, true).translate(0, 0.05, 0);
-  return { crown, trunk: trunkGeo };
 }
