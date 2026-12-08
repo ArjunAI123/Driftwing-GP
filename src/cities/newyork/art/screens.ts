@@ -310,8 +310,11 @@ void main() {
   }
   // LED pixel grid (0.25 m pitch) and a little scanline
   vec2 led = fract(u * vSize / 0.25);
-  float dot = 0.78 + 0.22 * step(0.18, led.x) * step(0.18, led.y);
-  gl_FragColor = vec4(col * level * dot, 1.0);
+  // (faded out where a cell is under about two pixels, so distant screens don't moire)
+  vec2 cellPx = fwidth(u * vSize / 0.25);
+  float near = 1.0 - smoothstep(0.25, 0.5, max(cellPx.x, cellPx.y));
+  float ledDot = 1.0 - near * 0.22 * (1.0 - step(0.18, led.x) * step(0.18, led.y));
+  gl_FragColor = vec4(col * level * ledDot, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
