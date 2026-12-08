@@ -28,7 +28,8 @@ records where the build differs from it or settles something it left open.
    line, which the arch rule (posts 12 m out) can't hold; the tunnel is art in the cut (CITY.md
    4.4), and the cut stays empty of props, trees and crowds.
 5. **The radio's `gateAhead` lines are dropped.** The shared radio has no `gateAhead` key, so
-   `tests/radio.test.ts` refused it. The gate line moved into `driftZone_rome-anello`.
+   `tests/radio.test.ts` refused it. The circuit gets a plain drift-zone line instead (the zone
+   line fires on every zone, so it can't name the gate).
 6. **Far roofscape paint** uses the distance from the lap's middle, not from the road: the ground
    callback's road distance stops at 99 m.
 7. **Footprint gap test at 0.4 m.** The aqueduct/Palatine gap is 1.00 m by `city/gaps.py`; sampled at

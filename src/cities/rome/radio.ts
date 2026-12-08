@@ -14,7 +14,7 @@ export const RADIO: Record<string, RadioLine[]> = {
   'start_rome-trionfo': [L('tess_rm_trionfo_start_1', 'tess', 'The whole field flies the chariot straight in ten seconds. Pick your gap now.')],
   'start_rome-carosello': [L('tess_rm_giostra_start_1', 'tess', 'Rome by night. Three drift zones, two laps, all of it lit up.')],
   'start_rome-cupolone': [L('tess_rm_cupola_start_1', 'tess', 'Two laps before the sun sets behind the dome. Go.')],
-  'driftZone_rome-anello': [L('tess_rm_zone_1', 'tess', 'The gate\'s under the festival arch at the end of the avenue. Fast and straight, then slide it round the arena.')],
+  'driftZone_rome-anello': [L('tess_rm_zone_1', 'tess', 'Drift zone! Every slide counts double. Keep it sideways.')],
   'gateRefused_rome-anello': gateRefused,
   'gateRefused_rome-trionfi': gateRefused.map((l) => ({ ...l, id: 'tess_rm_gate_refused_2' })),
   'glideClean_rome-anello': glideClean,
