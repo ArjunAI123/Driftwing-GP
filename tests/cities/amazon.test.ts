@@ -1441,6 +1441,78 @@ describe('P6 nature', async () => {
     expect(checked).toBeGreaterThan(100);
     b.dispose();
   }, 60000);
+
+  it('E5: the cell walk draws every tree a full walk would, at the same LOD; every 2nd frame keeps them, a cut refills', () => {
+    const t = tracks['amazon-canopy'];
+    const items = placeScenery(t, 0.75, placeProps(t));
+    const lodAt = cityOf('amazon').kit.scenery.lodAt!;
+    const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 3600);
+    const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    const pos = new THREE.Vector3(), scl = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Sphere();
+    const place = (i: number, back = 7) => {
+      cam.position.set(t.x[i] - t.tx[i] * back, t.y[i] + 2.6, t.z[i] - t.tz[i] * back);
+      cam.lookAt(t.x[i] + t.tx[i] * 10, t.y[i] + 1.2, t.z[i] + t.tz[i] * 10);
+      cam.updateMatrixWorld();
+    };
+    /** what a scenery draws, by tree foot: the mesh drawing it */
+    const drawn = (b: ReturnType<typeof buildScenery>) => {
+      const got = new Map<string, string>();
+      for (const mesh of b.group.children as InstanceType<typeof THREE.InstancedMesh>[]) {
+        if (mesh.name.startsWith('shadow-') || !mesh.visible) continue;
+        const a = mesh.instanceMatrix.array;
+        for (let k = 0; k < mesh.count; k++) got.set(`${a[k * 16 + 12]},${a[k * 16 + 14]}`, mesh.name);
+      }
+      return got;
+    };
+    // a full walk's trees from a fresh start (none simple yet): in range, in view, each at its own LOD
+    const expected = () => {
+      frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      const want = new Map<string, string>();
+      for (const it of items) {
+        if (!T.KINDS.includes(it.kind)) continue;
+        q.setFromAxisAngle(up, it.rot);
+        m4.compose(pos.set(it.x, it.y, it.z), q, scl.set(it.scale, it.scale * it.stretch, it.scale));
+        s.copy(amazonTree(it.kind, 0).boundingSphere!).applyMatrix4(m4);
+        const dx = s.center.x - cam.position.x, dz = s.center.z - cam.position.z;
+        if (dx * dx + dz * dz > (650 + s.radius) ** 2 || !frustum.intersectsSphere(s)) continue;
+        const simple = it.far || cam.position.distanceTo(s.center) - s.radius > 650 * Math.min(0.6, lodAt[it.kind] / 650) + 6;
+        want.set(`${Math.fround(it.x)},${Math.fround(it.z)}`, `${it.kind}-${it.far ? 'far' : 'near'}${simple ? '~1' : ''}`);
+      }
+      return want;
+    };
+    let compared = 0;
+    for (const i of [120, 300, 900, 1800]) {
+      const fresh = buildScenery(items, createSceneryMaterial(), false, 'amazon');
+      place(i);
+      fresh.update(cam, 650);
+      const got = drawn(fresh), want = expected();
+      for (const [key, name] of want) expect(got.get(key), `tree at ${key}`).toBe(name);
+      // the widened view adds only a few trees at its edges
+      expect(got.size).toBeLessThan(want.size * 1.25 + 20);
+      compared += want.size;
+      fresh.dispose();
+    }
+    expect(compared).toBeGreaterThan(1000);
+
+    // frame 1 fills, frame 2 (the camera 1 m on) keeps its trees, frame 3 refills
+    const b = buildScenery(items, createSceneryMaterial(), false, 'amazon');
+    const meshes = b.group.children as InstanceType<typeof THREE.InstancedMesh>[];
+    place(400);
+    b.update(cam, 650);
+    const v1 = meshes.map((m) => m.instanceMatrix.version), first = drawn(b);
+    place(400, 6);
+    b.update(cam, 650);
+    expect(meshes.map((m) => m.instanceMatrix.version)).toEqual(v1);
+    for (const key of expected().keys()) expect(first.has(key), `kept tree at ${key}`).toBe(true);
+    b.update(cam, 650);
+    expect(meshes.map((m) => m.instanceMatrix.version)).not.toEqual(v1);
+    // a cut (a respawn 500 points on) refills that same frame, even right after a refill
+    place(900);
+    b.update(cam, 650);
+    const now = drawn(b);
+    for (const [key, name] of expected()) expect(now.get(key), `tree at ${key} after the cut`).toBe(name);
+    b.dispose();
+  }, 120000);
 });
 
 
