@@ -1,18 +1,24 @@
-// The sea: a large plane that follows the camera, with animated normals,
-// env-map reflections from the baked sky and sun glitter.
+// The sea or a lake: a large plane that follows the camera, with animated normals, env-map
+// reflections from the baked sky and sun glitter. A pond uses the same water on its own shape.
 
 import * as THREE from 'three';
 import { getTextures } from './textures';
 import { worldUniforms } from '../world/terrainMesh';
 
+/** The water's colour (sRGB hex) and the strength of its ripples (normal scale: 0 is a mirror). */
+export interface WaterLook { colour: string; ripple: number }
+
 export class Water {
   mesh: THREE.Mesh;
   material: THREE.MeshPhysicalMaterial;
-  constructor() {
+  /** `shape`: the water's outline in the xz plane at y 0 (default: a big plane that follows the
+   *  camera) */
+  constructor(look: WaterLook = { colour: '#0e4b5c', ripple: 0.35 }, shape?: THREE.BufferGeometry) {
     const tex = getTextures();
+    this.follow = !shape;
     this.material = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#0e4b5c'), roughness: 0.06, metalness: 0, transparent: true, opacity: 0.9,
-      normalMap: tex.waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.1,
+      color: new THREE.Color(look.colour), roughness: 0.06, metalness: 0, transparent: true, opacity: 0.9,
+      normalMap: tex.waterNormal, normalScale: new THREE.Vector2(look.ripple, look.ripple), envMapIntensity: 1.1,
       specularIntensity: 1, ior: 1.33,
     });
     this.material.onBeforeCompile = (sh) => {
@@ -35,16 +41,25 @@ export class Water {
   float wDist = length(vWPos.xz - cameraPosition.xz);
   diffuseColor.a = mix(0.72, 0.97, smoothstep(10.0, 220.0, wDist));`);
     };
-    const geo = new THREE.PlaneGeometry(9000, 9000, 1, 1);
-    geo.rotateX(-Math.PI / 2);
+    const geo = shape ?? new THREE.PlaneGeometry(9000, 9000, 1, 1).rotateX(-Math.PI / 2);
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.position.y = 0;
     this.mesh.renderOrder = 1;
     this.mesh.receiveShadow = false;
     this.mesh.name = 'water';
   }
+  private follow: boolean;
+  /** How rippled it is now (a breeze, or still at dawn). */
+  setRipple(v: number) {
+    this.material.normalScale.set(v, v);
+  }
   update(camera: THREE.Camera) {
+    if (!this.follow) return;
     this.mesh.position.x = Math.round(camera.position.x / 64) * 64;
     this.mesh.position.z = Math.round(camera.position.z / 64) * 64;
+  }
+  dispose() {
+    this.mesh.geometry.dispose();
+    this.material.dispose();
   }
 }

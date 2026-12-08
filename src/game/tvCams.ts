@@ -71,31 +71,32 @@ export class Blockers {
   }
 }
 
-// The scenery's shapes as bands (from world/scenery.ts): [radius, bottom, top] at scale 1.
-const BANDS: Record<string, [number, number, number][]> = {
-  pine: [[0.45, 0, 9.6], [4.3, 8.7, 11.7]],
-  cypress: [[0.95, 0, 11.1]],
-  olive: [[0.4, 0, 2.2], [2.5, 1.9, 4.9]],
-  conifer: [[0.35, 0, 2.4], [1.8, 2.2, 12.6]],
-  bush: [[1.1, 0, 1.4]],
-  rock: [[1.3, -0.3, 1.2]],
-};
-
 export interface SceneryLike { kind: string; x: number; y: number; z: number; scale: number; stretch: number; far: boolean }
-export interface PropLike { x: number; y: number; z: number; radius: number; height: number; water: boolean }
+export interface PropLike {
+  x: number; y: number; z: number; radius: number; height: number; water: boolean;
+  /** a prop that spans the road (a gate, a lantern string): only its two posts block a camera */
+  rot?: number; arch?: { half: number; post: number };
+}
 
 /** A shape given as it stands: a circle of radius r from height y0 to y1. */
 export interface BandLike { x: number; z: number; r: number; y0: number; y1: number }
 
 /** Everything near the road a camera could be blocked by: trees, rocks, landmarks, and extra
- * shapes such as the checkpoint flags. */
-export function buildBlockers(scenery: SceneryLike[], props: PropLike[], extra: BandLike[] = []) {
+ * shapes such as the checkpoint flags. `bands` gives each scenery kind's shape as rings
+ * [radius, bottom, top] at scale 1 (the city's kit). */
+export function buildBlockers(scenery: SceneryLike[], props: PropLike[], extra: BandLike[] = [], bands: Record<string, [number, number, number][]> = {}) {
   const b = new Blockers();
   for (const it of scenery) {
     if (it.far) continue;
-    for (const [r, y0, y1] of BANDS[it.kind] ?? []) b.add(it.x, it.z, r * it.scale, it.y + y0 * it.scale * it.stretch, it.y + y1 * it.scale * it.stretch);
+    for (const [r, y0, y1] of bands[it.kind] ?? []) b.add(it.x, it.z, r * it.scale, it.y + y0 * it.scale * it.stretch, it.y + y1 * it.scale * it.stretch);
   }
-  for (const p of props) if (!p.water) b.add(p.x, p.z, p.radius * 0.85, p.y - 0.5, p.y + p.height);
+  for (const p of props) {
+    if (p.arch) {
+      // the span's local +x runs along (cos rot, -sin rot): a post at each end, the road open between
+      const ux = Math.cos(p.rot ?? 0), uz = -Math.sin(p.rot ?? 0);
+      for (const side of [-1, 1]) b.add(p.x + ux * p.arch.half * side, p.z + uz * p.arch.half * side, p.arch.post, p.y - 0.5, p.y + p.height);
+    } else if (!p.water) b.add(p.x, p.z, p.radius * 0.85, p.y - 0.5, p.y + p.height);
+  }
   for (const e of extra) b.add(e.x, e.z, e.r, e.y0, e.y1);
   return b;
 }

@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as THREE from 'three';
 import { ROUTES } from '../src/world/routes';
 import { Track } from '../src/world/track';
 import { placeAt, partBand, twoSided, snowPoles, SNOW_POLE } from '../src/world/roadMesh';
+import { cityOf } from '../src/cities';
 
 /** Reference: a part as a mesh of its own in a checkpoint's holder, and the band makePlanner measured
  *  from it (its world box, 0.2 m bigger all round). */
@@ -75,26 +76,33 @@ describe('two-sided sheets (the checkpoint flags)', () => {
   });
 });
 
-describe('snow poles on the mountain walls', () => {
-  const t = new Track(ROUTES.halvard());
-  const poles = snowPoles(t).map((m) => {
-    const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-    m.decompose(p, q, s);
-    return { p, q, s };
+describe('snow poles on the stone walls, where a city asks for them', () => {
+  // lend Lake Kagami's kit the shrine road's stone walls for the test
+  const kit = cityOf('japan').kit;
+  const t = new Track(ROUTES['japan-gates']());
+  let poles: { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[] = [];
+  beforeAll(() => {
+    kit.snowPoles = ['shrine'];
+    poles = snowPoles(t).map((m) => {
+      const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+      m.decompose(p, q, s);
+      return { p, q, s };
+    });
   });
+  afterAll(() => { delete kit.snowPoles; });
   // the stone wall's top (buildRoad's stone profile): 0.98 m above the road at the wall's foot,
   // from the wall line to 0.55 m beyond it
   const TOP = 0.98, WIDTH = 0.55;
 
   it('stand upright on the middle of the wall top at every 16 m mark with a stone wall, on both sides', () => {
-    let marks = 0, runoff = 0;
+    let marks = 0;
     for (let i = 0; i < t.n; i += 16 / t.ds) {
       if (t.barrierAt(i) !== 'stone') continue;
       for (const side of [1, -1] as const) {
         const foot = t.pointAt(i, t.wallOffset(i) * side); // where the wall meets the shoulder
         const here = poles.filter(({ p }) => Math.hypot(p.x - foot.x, p.z - foot.z) < WIDTH + 0.5);
         if (t.inGap(i, side)) { expect(here, `gap at ${t.sAt(i)} m`).toEqual([]); continue; }
-        if (i <= t.raceEnd) marks++; else runoff++;
+        marks++;
         expect(here.length, `${t.sAt(i)} m, side ${side}`).toBe(1);
         const { p, q, s } = here[0];
         const { lat } = t.project(p.x, p.z, i);
@@ -107,16 +115,20 @@ describe('snow poles on the mountain walls', () => {
         expect(s.toArray()).toEqual([1, 1, 1]);
       }
     }
-    expect(poles.length).toBe(marks + runoff);
-    // the race road's poles, as before; the road past the finish carries a few more
-    expect(marks).toBeGreaterThan(240);
-    expect(marks).toBeLessThan(300);
-    expect(runoff).toBeGreaterThan(0);
-    expect(runoff).toBeLessThan(40);
+    expect(poles.length).toBe(marks);
+    // the great gate's walls and the causeway's: about 860 m of stone, both sides
+    expect(marks).toBeGreaterThan(80);
     expect(SNOW_POLE.height).toBe(1.6);
   });
 
-  it('stand on no other route, though Gull Point and Porto Lume have stone walls too', () => {
-    for (const id of Object.keys(ROUTES).filter((id) => id !== 'halvard')) expect(snowPoles(new Track(ROUTES[id]())), id).toEqual([]);
+  it('stand on no route of a city that asks for none', () => {
+    delete kit.snowPoles;
+    try {
+      for (const id of Object.keys(ROUTES)) {
+        const def = ROUTES[id]();
+        if (cityOf(def.city).kit.snowPoles?.length) continue; // that city asks for them (Everest)
+        expect(snowPoles(new Track(def)), id).toEqual([]);
+      }
+    } finally { kit.snowPoles = ['shrine']; }
   });
 });

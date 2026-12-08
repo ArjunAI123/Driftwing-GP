@@ -17,6 +17,7 @@ import type { CarDef } from '../car/carDefs';
 import type { RaceEvent } from '../game/race';
 import { clamp, smoothstep } from '../core/math';
 import { assetUrl, loadAssetIndexes } from '../core/assets';
+import { CITIES } from '../cities';
 
 export interface Volumes { master: number; music: number; sfx: number; voice: number }
 
@@ -25,7 +26,7 @@ export interface Scene {
   music: 'off' | 'title' | 'race' | 'results';
   /** sine of the sun's elevation: picks the day, dusk or night race track and the night bed */
   sun: number;
-  place: 'coast' | 'harbour' | 'forest';
+  place: string;
   rain: number;
   /** 0..1, near the start and finish */
   crowd: number;
@@ -34,11 +35,13 @@ export interface Scene {
 }
 
 // ElevenLabs files made ahead of time (scripts/gen-sfx.ts, gen-music.ts). Beds and music
-// stream through media elements, so long files never sit decoded in memory.
-const STREAMS = ['amb_coast', 'amb_harbour', 'amb_forest', 'amb_night', 'amb_rain', 'amb_crowd', 'amb_glide',
+// stream through media elements, so long files never sit decoded in memory. Each place a city
+// names has its own bed, amb_<place>.
+const PLACES = [...new Set(CITIES.flatMap((c) => c.audio.places))];
+const STREAMS = [...PLACES.map((p) => `amb_${p}`), 'amb_night', 'amb_rain', 'amb_crowd', 'amb_glide',
   'music_title', 'music_race_day', 'music_race_dusk', 'music_race_night', 'music_results'];
 const RACE_MUSIC = ['music_race_day', 'music_race_dusk', 'music_race_night'];
-const SHOTS = ['sfx_wing_deploy', 'sfx_glide_land', 'sfx_gate_ready', 'sfx_crowd_win', 'sfx_shutter'];
+const SHOTS = ['sfx_wing_deploy', 'sfx_glide_land', 'sfx_gate_ready', 'sfx_crowd_win', 'sfx_shutter', 'sfx_crowd_start', 'sfx_crowd_gate', 'sfx_crowd_flight'];
 
 interface Stream { el: HTMLAudioElement; gain: GainNode; target: number; playing: boolean; quietAt: number }
 
@@ -359,11 +362,27 @@ export class AudioEngine {
   private streams = new Map<string, Stream>();
   private shots = new Map<string, AudioBuffer>();
   private musicMode: Scene['music'] = 'off';
+  /** the place whose bed plays (Scene.place) */
+  private place = '';
   private suspended = false;
   private engineLevel = 0.5;
   private tmp = new THREE.Vector3();
   private right = new THREE.Vector3();
   muted = false;
+
+  /** For other sound makers (the crowd): the effects bus and the shared noise, once audio is on. */
+  get sfxBus(): GainNode | null {
+    return this.ctx ? this.sfxGain : null;
+  }
+
+  get noise(): AudioBuffer | null {
+    return this.ctx ? this.noiseBuf : null;
+  }
+
+  /** Whether a baked sound (a sponsor one-shot or ambient stream) is loaded. */
+  isBaked(id: string) {
+    return this.shots.has(id) || this.streams.has(id);
+  }
 
   /** Create the audio graph. Call from a click handler (browsers block autoplay). */
   unlock() {
@@ -467,7 +486,7 @@ export class AudioEngine {
 
   /** Per frame. listener: the camera. */
   /** opts.engine scales the followed car's engine and tyres (a replay camera far from the car). */
-  update(dt: number, car: AudibleCar, others: AudibleCar[], listener: THREE.Camera, opts: { paused: boolean; rain: number; racing: boolean; coast: number; forest?: number; engine?: number }) {
+  update(dt: number, car: AudibleCar, others: AudibleCar[], listener: THREE.Camera, opts: { paused: boolean; rain: number; racing: boolean; water: number; trees?: number; engine?: number }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const ctx = this.ctx;
     const paused = opts.paused;
@@ -498,12 +517,12 @@ export class AudioEngine {
     this.scrape.set(paused ? 0 : smoothstep(1, 8, car.events.scrape) * 0.2, 2200 + car.events.scrape * 60, 0.03);
     this.rain.set(paused ? 0 : opts.rain * (this.streams.has('amb_rain') ? 0.05 : 0.16));
     const swell = 0.5 + 0.5 * Math.sin(ctx.currentTime * 0.45) * Math.sin(ctx.currentTime * 0.17 + 1);
-    const bakedSea = this.streams.has('amb_coast') ? 0.25 : 1;
-    this.surf.set(paused ? 0 : opts.coast * bakedSea * (0.05 + swell * 0.07), 300 + swell * 300, 0.4);
+    // (quieter under the place's own baked bed, which has its water and wind in it)
+    const baked = this.streams.has(`amb_${this.place}`) ? 0.25 : 1;
+    this.surf.set(paused ? 0 : opts.water * baked * (0.05 + swell * 0.07), 300 + swell * 300, 0.4);
     // wind in the pines, in slow gusts
     const gust = 0.5 + 0.5 * Math.sin(ctx.currentTime * 0.31) * Math.sin(ctx.currentTime * 0.13 + 2);
-    const bakedPines = this.streams.has('amb_forest') ? 0.25 : 1;
-    this.pines.set(paused ? 0 : (opts.forest ?? 0) * bakedPines * (0.02 + gust * 0.05), 600 + gust * 500, 0.5);
+    this.pines.set(paused ? 0 : (opts.trees ?? 0) * baked * (0.02 + gust * 0.05), 600 + gust * 500, 0.5);
     // rivals: the two nearest, panned and Doppler-shifted
     listener.getWorldPosition(this.tmp);
     this.right.set(1, 0, 0).applyQuaternion(listener.quaternion);
@@ -721,6 +740,7 @@ export class AudioEngine {
 
   /** Steer the baked ambience beds and music. Cheap to call every frame. */
   setScene(s: Scene) {
+    this.place = s.place;
     if (!this.ctx || !this.streams.size) return;
     const day = smoothstep(0.1, 0.26, s.sun), night = 1 - smoothstep(-0.1, 0.03, s.sun);
     const dusk = clamp(1 - day - night, 0, 1);
@@ -741,9 +761,7 @@ export class AudioEngine {
     this.fade('music_race_night', race ? night * hush : 0, race);
     this.fade('music_results', s.music === 'results' ? 0.9 : 0);
     const amb = s.music === 'off' ? 0 : hush;
-    this.fade('amb_coast', s.place === 'coast' ? (1 - night * 0.75) * 0.5 * amb : 0);
-    this.fade('amb_harbour', s.place === 'harbour' ? (1 - night * 0.5) * 0.5 * amb : 0);
-    this.fade('amb_forest', s.place === 'forest' ? (1 - night * 0.6) * 0.5 * amb : 0);
+    for (const p of PLACES) this.fade(`amb_${p}`, s.place === p ? (1 - night * 0.6) * 0.5 * amb : 0);
     this.fade('amb_night', night * 0.45 * amb);
     this.fade('amb_rain', s.rain * 0.6 * amb);
     this.fade('amb_crowd', s.crowd * 0.4 * amb);

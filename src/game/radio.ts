@@ -3,13 +3,18 @@
 // this list ahead of time, and the game plays the file when it exists. Subtitles
 // always show, so the game reads the same with or without the voice files.
 
-export interface RadioLine { id: string; who: string; text: string }
+import type { RadioLine } from '../cities/types';
+import { CITY_RADIO } from '../cities';
+
+export type { RadioLine };
 
 const L = (id: string, who: string, text: string): RadioLine => ({ id, who, text });
 
-export const RADIO: Record<string, RadioLine[]> = {
+/** The shared lines. A city adds its own, scoped by event, route or city id (src/cities/<id>/radio.ts):
+ *  Radio tries `${group}_${event id}`, then `${group}_${route id}`, then `${group}_${city id}`. */
+const SHARED: Record<string, RadioLine[]> = {
   start: [
-    L('tess_start_1', 'tess', 'Sun is dropping fast. Drift to charge the wing, then cut the coves.'),
+    L('tess_start_1', 'tess', 'Sun is dropping fast. Drift to charge the wing, then take the shortcut.'),
     L('tess_start_2', 'tess', 'Clean start, no heroics in the first corner. The wing does the heavy lifting.'),
     L('tess_start_3', 'tess', 'Lights are out soon. Keep it tidy and chase that sun.'),
   ],
@@ -23,12 +28,13 @@ export const RADIO: Record<string, RadioLine[]> = {
   ],
   glideClean: [
     L('tess_glide_1', 'tess', 'Beautiful landing! That is time in the bank.'),
-    L('tess_glide_2', 'tess', 'Textbook. The cove never saw you.'),
+    L('tess_glide_2', 'tess', 'Textbook. Nobody even saw you go.'),
     L('tess_glide_3', 'tess', 'Clean! Use that burst.'),
   ],
   glideRough: [
     L('tess_rough_1', 'tess', 'Bit heavy on the landing. Nose straight next time.'),
   ],
+  driftZone: [L('tess_zone_1', 'tess', 'Drift zone. Every slide counts double in here.')],
   lead: [
     L('tess_lead_1', 'tess', 'You are leading! Eyes forward.'),
     L('tess_lead_2', 'tess', 'P1. Now make it stick.'),
@@ -47,7 +53,7 @@ export const RADIO: Record<string, RadioLine[]> = {
   ],
   // main.ts adds the 'sunset' scope when the sun is going down as the player wins
   win_sunset: [
-    L('tess_win_2', 'tess', 'P1 at sunset. The whole coast saw that.'),
+    L('tess_win_2', 'tess', 'P1 at sunset. The whole world saw that.'),
   ],
   podium: [
     L('tess_podium_1', 'tess', 'Podium. Good points, and the wing work is getting sharper.'),
@@ -64,47 +70,9 @@ export const RADIO: Record<string, RadioLine[]> = {
   bump_nyx: [L('nyx_bump_1', 'nyx', 'Oh, you want to play?')],
   bump_dario: [L('dario_bump_1', 'dario', 'Hey! Watch the bodywork!')],
   bump_celeste: [L('celeste_bump_1', 'celeste', 'Really? Was that necessary?')],
-
-  // ---------- Halvard Pass (Radio tries `${group}_${event id}`, then `${group}_${route id}`) ----------
-  'start_halvard-hillclimb': [
-    L('tess_halvard_climb_1', 'tess', 'Just you, the clock and a hundred and seventy metres of mountain. Fill the wing on the Flats and the Gap is yours.'),
-    L('tess_halvard_climb_2', 'tess', 'The cloud is lifting off the col. Brake late, the hill helps you stop.'),
-  ],
-  'start_tarnside-drift': [
-    L('tess_tarnside_start_1', 'tess', 'No clock today. Every slide on the Flats and the Rim counts double, so link all four bends and hold the long left above the tarn.'),
-  ],
-  'start_halvard-first-light': [
-    L('tess_halvard_dawn_1', 'tess', 'Lights on, it is still dark under the pines. Climb out of the mist and meet the sun at the col.'),
-    L('tess_halvard_dawn_2', 'tess', 'Halvard Pass, all uphill. Drift the Flats to charge the wing, then fly the Gap.'),
-  ],
-  wingFull_halvard: [L('tess_halvard_wing_1', 'tess', 'Wing is full. Save it for the Gap: straight up the cleft, foot flat.')],
-  // fires for "Too slow" and "Bad angle" alike, so it names neither
-  gateRefused_halvard: [L('tess_halvard_gate_1', 'tess', 'The gate is shut. Square up and carry more speed out of Knoll Bend.')],
-  glideClean_halvard: [L('tess_halvard_glide_1', 'tess', 'Over the loop! Three corners gone.')],
-  glideRough_halvard: [L('tess_halvard_rough_1', 'tess', 'Heavy landing, and the Kink is right there. Brake first, then turn.')],
-  driftZone: [L('tess_zone_1', 'tess', 'Drift zone. Every slide counts double in here.')],
-  driftZone_halvard: [
-    L('tess_halvard_zone_1', 'tess', 'Drift zone! Every slide from here to the end of the Rim counts double.'),
-    L('tess_halvard_zone_2', 'tess', 'Into the Flats. Hang the tail out, it all counts twice to the end of the Rim.'),
-  ],
-  lead_halvard: [L('tess_halvard_lead_1', 'tess', 'You are leading up the pass. The col hairpins are tight, brake early.')],
-  lostLead_halvard: [L('tess_halvard_lost_1', 'tess', 'They got you on the climb. Brake later and take it back.')],
-  respawn_halvard: [L('tess_halvard_reset_1', 'tess', 'Reset. The mountain is not going anywhere.')],
-  // a solo event always finishes first, so "First to the col!" belongs to the race alone
-  'win_halvard-first-light': [L('tess_halvard_win_1', 'tess', 'First to the col! That is how you climb a mountain.')],
-  'win_halvard-hillclimb': [L('tess_halvard_climb_done_1', 'tess', 'Top of the pass! Check the clock.')],
-  'win_tarnside-drift': [L('tess_tarnside_done_1', 'tess', 'Over the col. Let us see that score.')],
-  podium_halvard: [L('tess_halvard_podium_1', 'tess', 'Podium at the top of the pass. Now you know the way up.')],
-  finish_halvard: [L('tess_halvard_finish_1', 'tess', 'Over the col and home. The mountain will still be here tomorrow.')],
-  passed_mags_halvard: [L('mags_halvard_pass_1', 'mags', 'Hills do not forgive. Neither do I.')],
-  'passed_nyx_halvard-first-light': [L('nyx_halvard_pass_1', 'nyx', 'First light is my cue to leave you behind.')],
-  passed_dario_halvard: [L('dario_halvard_pass_1', 'dario', 'Did you see that slide? Magnifico!')],
-  passed_celeste_halvard: [L('celeste_halvard_pass_1', 'celeste', 'Thin air, same rules. Smooth is fast.')],
-  bump_mags_halvard: [L('mags_halvard_bump_1', 'mags', 'Not on my mountain.')],
-  bump_nyx_halvard: [L('nyx_halvard_bump_1', 'nyx', 'Careful. It is a long way down.')],
-  bump_dario_halvard: [L('dario_halvard_bump_1', 'dario', 'Hey! Mountain roads, mountain manners!')],
-  bump_celeste_halvard: [L('celeste_halvard_bump_1', 'celeste', 'Easy. There is a drop on that side.')],
 };
+
+export const RADIO: Record<string, RadioLine[]> = { ...SHARED, ...CITY_RADIO };
 
 export const SPEAKERS: Record<string, string> = {
   tess: 'Tess', mags: 'Mags', nyx: 'Nyx', dario: 'Dario', celeste: 'Celeste',

@@ -20,7 +20,7 @@ Math.random = () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const def = EVENT_BY_ID['golden-corniche'];
+const def = EVENT_BY_ID['japan-golden-gates'];
 const track = new Track(ROUTES[def.route]());
 const idle = { throttle: 0, brake: 0, steer: 0, handbrake: false, wing: false, analogSteer: false };
 

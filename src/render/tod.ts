@@ -33,7 +33,7 @@ export interface Atmosphere {
   glow: number; // sun glow strength
 }
 
-interface Key {
+export interface Key {
   h: number;
   zenith: string; horizon: string; away: string; ground: string; sun: string;
   sunI: number; env: number; fog: string; fogSun: string; fogD: number; exp: number;
@@ -98,8 +98,47 @@ export function createAtmosphere(): Atmosphere {
   };
 }
 
-/** Fill `out` with the atmosphere at a given hour plus weather. */
-export function evaluate(out: Atmosphere, hourIn: number, w: WeatherKey, sunYaw = 0, baseCloud = 0.3) {
+/** The shared keys with a city's tints: a tint at a key's hour replaces fields of that key; one at
+ *  a new hour adds a key there, copied from the key before it. */
+export function cityKeys(tints: { h: number; [field: string]: number | string }[]): Key[] {
+  const keys = KEYS.map((k) => ({ ...k }));
+  for (const t of tints) {
+    let k = keys.find((x) => Math.abs(x.h - t.h) < 1e-6);
+    if (!k) {
+      const before = [...keys].reverse().find((x) => x.h < t.h) ?? keys[0];
+      k = { ...before, h: t.h };
+      keys.push(k);
+      keys.sort((a, b) => a.h - b.h);
+    }
+    Object.assign(k, t);
+  }
+  return keys;
+}
+
+/** The sun's direction at an hour (sunYaw turns its path round the world). */
+export function sunDirection(hour: number, sunYaw = 0, out = new THREE.Vector3()) {
+  const dayT = (hour - 6.2) / 12.9;
+  const elev = Math.sin(dayT * Math.PI) * 0.95;
+  const az = dayT * Math.PI + sunYaw;
+  const ce = Math.cos(elev);
+  return out.set(Math.cos(az) * ce, Math.sin(elev), Math.sin(az) * ce).normalize();
+}
+
+/** The afternoon hour and the sun yaw that put the sun exactly in direction (x, y, z): for an
+ *  event whose sun sets onto a landmark. */
+export function sunToward(x: number, y: number, z: number) {
+  const elev = Math.atan2(y, Math.hypot(x, z));
+  // 0.95 sin(pi dayT) = elev, on the afternoon side (dayT > 0.5)
+  const dayT = 1 - Math.asin(clamp(elev / 0.95, -1, 1)) / Math.PI;
+  const hour = 6.2 + dayT * 12.9;
+  let yaw = Math.atan2(z, x) - dayT * Math.PI;
+  yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  return { hour, yaw };
+}
+
+/** Fill `out` with the atmosphere at a given hour plus weather (`keys`: a city's palette). */
+export function evaluate(out: Atmosphere, hourIn: number, w: WeatherKey, sunYaw = 0, baseCloud = 0.3, keys: Key[] = KEYS) {
+  const KEYS = keys;
   const hour = ((hourIn % 24) + 24) % 24;
   out.hour = hour;
   let i = 0;

@@ -8,6 +8,7 @@ import { SaveStore, defaultCarSetup, type CarSetup, type EventRecord, type Quali
 import { Input, PAD_LABELS, type Action, type DriveInput } from './core/input';
 import { Track } from './world/track';
 import { ROUTES } from './world/routes';
+import { cityOf } from './cities';
 import { World } from './game/world';
 import { PostFX } from './render/post';
 import { PRESETS, guessFromGpu, pickFromBenchmark, DynamicResolution, type QualityPreset } from './render/quality';
@@ -16,8 +17,10 @@ import { CarView } from './game/carView';
 import { GhostCar, packGhost, unpackGhost, type GhostData } from './game/ghost';
 import { Radio, RADIO } from './game/radio';
 import { AudioEngine } from './audio/audio';
+import { Crowd } from './audio/crowd';
 import { assetUrl, loadAssetIndexes } from './core/assets';
 import { buildCar } from './car/carModel';
+import { updateCarEnv } from './render/carEnv';
 import { CAR_BY_ID, type CarDef } from './car/carDefs';
 import { DT, type Vehicle } from './car/physics';
 import { Race, type RaceEvent } from './game/race';
@@ -152,6 +155,7 @@ class Game {
   private routeNames = new Map<string, { name: string; area: string; theme: string }>();
   readonly radio: Radio;
   readonly audio = new AudioEngine();
+  readonly crowd = new Crowd(this.audio);
   private others: Vehicle[] = [];
   race!: Race;
   eventId = FIRST_EVENT;
@@ -352,6 +356,7 @@ class Game {
     this.routeId = route;
     this.planner = null;
     this.track = new Track(ROUTES[route]());
+    this.crowd.setTrack(this.track);
     this.world = new World(this.renderer, this.track, this.preset);
     this.world.scene.add(this.tyreFx.group);
     this.post = new PostFX(this.renderer, this.world.scene, this.rig.camera, this.preset);
@@ -440,7 +445,7 @@ class Game {
     this.lastResult = null;
     this.halfTipShown = false;
     this.radio.reset();
-    this.radio.scope = [eventId, def.route];
+    this.radio.scope = [eventId, def.route, cityOf(def.route).id];
     this.hud.reset();
     this.world.setTime(this.hourOverride ?? race.hour, race.weather, def.sweep);
     if (this.showroom) for (const v of this.views) v.root.visible = v === this.playerView;
@@ -774,6 +779,7 @@ class Game {
     const race = this.race;
     this.hud.onEvent(e, race);
     this.audio.onEvent(e);
+    this.crowd.onEvent(e, race);
     const now = this.clock;
     switch (e.type) {
       case 'wingFull':
@@ -1035,7 +1041,8 @@ class Game {
         marks.push({ x: lo.x, z: lo.z, r: 1.4, y0: lo.y - 0.2, y1: hi.y + 0.3 });
       }
     }
-    const p = new TvPlanner(this.track, buildBlockers(this.world.sceneryItems, this.world.props, marks));
+    marks.push(...this.world.bands());
+    const p = new TvPlanner(this.track, buildBlockers(this.world.sceneryItems, this.world.props, marks, cityOf(this.track.def.city).kit.scenery.bands));
     p.prioritize(this.track.startIndex);
     return p;
   }
@@ -1442,7 +1449,7 @@ class Game {
     if (this.padNav.update(dt, scope ? this.input.gamepad() : null, scope, () => this.padBack())) this.input.usingPad = true;
     if (this.mode === 'title') this.title.setPad(this.input.usingPad);
     else if (this.mode === 'paused') this.pauseMenu.setPad(this.input.usingPad);
-    // a replay's world (waves, lighthouse, windmills) runs at the replay's speed, and stops with it
+    // a replay's world (water, waves and anything else that moves) runs at the replay's speed, and stops with it
     this.replayStep = this.mode === 'replay' ? this.advanceReplay(dt) : 0;
     if (this.mode === 'replay') this.worldClock += this.replayStep;
     else if (this.mode !== 'photo') this.worldClock += dt;
@@ -1507,6 +1514,7 @@ class Game {
     // the start lights follow the race clock (the tape's in a replay); dark on the title and in the garage
     this.world.road.startLights(replay ? this.replayT : this.mode === 'title' || this.showroom ? -10 : race.state === 'countdown' ? -race.countdown : race.time);
     this.world.update(this.worldClock, this.rig.camera, this.focus, this.forceBake);
+    for (const v of this.views) updateCarEnv(v.root, this.world.scene, this.showroom);
     this.forceBake = false;
     this.updateEffects();
     const live = this.mode === 'race' || this.mode === 'results';
@@ -1514,18 +1522,17 @@ class Game {
     if (this.mode === 'replay') this.replaySound(dt);
     else if (live || still) this.audio.update(dt, race.player.car, this.others, this.rig.camera, { paused: !live || race.rewinding, rain: this.world.atm.rain, racing: live, ...this.placeSound() });
     else this.audio.idle();
-    // mountain routes climb out of the forest: they keep its wind in the trees, not the surf
-    const inland = this.track.def.theme === 'forest' || this.track.def.theme === 'mountain';
     this.audio.setScene({
       music: this.mode === 'title' ? 'title' : this.mode === 'results' || (this.mode === 'photo' && this.photoFrom === 'results') ? 'results' : 'race',
       sun: this.world.atm.sunDir.y,
-      place: this.track.def.theme === 'harbour' ? 'harbour' : inland ? 'forest' : 'coast',
+      place: cityOf(this.track.def.city).audio.place(this.track.def),
       rain: this.world.atm.rain,
       crowd: this.crowdNear(),
       gliding: (this.mode === 'race' && !!race.player.car.glideGate)
         || (this.mode === 'replay' && this.replayPlaying && (this.replaySamples[this.replayCar].flags & FLAG.GLIDE) !== 0),
       paused: still,
     });
+    this.crowd.update(dt, this.focus.x, this.focus.z, live && !race.rewinding, race);
     this.post.update(this.world.atm);
     this.post.render(dt);
     if (this.mode === 'race' || this.mode === 'paused') {
@@ -1643,10 +1650,9 @@ class Game {
   }
 
   /** 1 near the start or finish line, fading to 0 by 160 m: the crowd's ambience. */
-  /** The synthesised beds for this route: distant surf on the coast, wind in the pines inland. */
+  /** The synthesised beds for this route (its city says): water lapping at the shore, wind in the trees. */
   private placeSound() {
-    const inland = this.track.def.theme === 'forest' || this.track.def.theme === 'mountain';
-    return { coast: inland ? 0 : 0.6, forest: inland ? 1 : 0 };
+    return cityOf(this.track.def.city).audio.beds(this.track.def);
   }
 
   private crowdNear() {

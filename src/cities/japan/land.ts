@@ -1,0 +1,237 @@
+// Lake Kagami: the land. The lake and the shared water plane sit at 0; +x is east, +z south, y up.
+// The Akari Shrine stands on a mesa south of the lake, its axis (x = -40) running due north over
+// the sunken Koi Garden and the Mirror Causeway, straight at Mount Takane 12.8 km away (the
+// volcano itself is a backdrop, not terrain). Hanamura village lines the lake's south-west shore.
+// Pure TS (no three.js).
+
+import { Simplex } from '../../core/rng';
+import { clamp, lerp, smoothstep } from '../../core/math';
+import type { GroundSample, Land, WaterBody } from '../types';
+
+const n1 = new Simplex(1868);
+const n2 = new Simplex(2026);
+const n3 = new Simplex(4111);
+
+export const LAKE = { x: -40, z: -545, rx: 470, rz: 300 };
+export const PRECINCT = { x0: -175, x1: 95, z0: 150, z1: 350, y: 28 };
+/** The shrine hill is a mesa: the precinct on top, a shelf round it (the sunken garden is cut into
+ *  the northern shelf), then the slope to the foot. Per direction: shelf reach S, shelf height Y at
+ *  its edge, and where the slope reaches the plain F (m from the precinct). */
+const HILL = {
+  n: { S: 205, Y: 15, F: 440 },
+  e: { S: 170, Y: 18, F: 420 },
+  s: { S: 40, Y: 25, F: 520 },
+  w: { S: 60, Y: 22, F: 420 },
+};
+export const AXIS_X = -40;
+export const BOWL = { x: -40, z: 72, rx: 82, rz: 64, floor: 8.8 };
+/** The koi pond: two lobes joined by a narrow waist (the red bridge crosses it, under the glide),
+ *  its water and its floor. */
+export const POND = {
+  lobes: [{ x: -68, z: 80, rx: 22, rz: 18 }, { x: -14, z: 64, rx: 20, rz: 16 }, { x: -41, z: 72, rx: 13, rz: 5.5 }],
+  water: 8.2, floor: 6.8,
+  /** the water reaches the banks: pondD below this (the cut eases out by 1.2) */
+  edge: 1.15,
+};
+export const VILLAGE = { x: -530, z: -140, rx: 150, rz: 240, y0: 4, y1: 16 };
+export const CAUSEWAY = { x: -40, z0: -150, z1: -905, half: 15, y: 1.6 };
+/** The boat channel through the causeway, under the hump bridge. */
+export const CHANNEL = { z0: -600, z1: -560, floor: -6 };
+export const INLET = { x: -545, z: -625, rx: 58, rz: 66 };
+export const SUMMIT = { x: -40, y: 2200, z: -12800 };
+/** Where the bamboo grows thickest: the shrine hill's west foot, along the esses. */
+const BAMBOO = { x: -470, z: 360, rx: 120, rz: 290 };
+
+const lakeD = (x: number, z: number) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
+const bowlD = (x: number, z: number) => Math.hypot((x - BOWL.x) / BOWL.rx, (z - BOWL.z) / BOWL.rz);
+const villageD = (x: number, z: number) => Math.hypot((x - VILLAGE.x) / VILLAGE.rx, (z - VILLAGE.z) / VILLAGE.rz);
+/** Distance (m) from the precinct's rectangle. */
+const precinctD = (x: number, z: number) =>
+  Math.hypot(Math.max(PRECINCT.x0 - x, 0, x - PRECINCT.x1), Math.max(PRECINCT.z0 - z, 0, z - PRECINCT.z1));
+
+/** The smallest normalized distance to a pond lobe (< 1 inside). */
+export function pondD(x: number, z: number) {
+  let d = Infinity;
+  for (const l of POND.lobes) d = Math.min(d, Math.hypot((x - l.x) / l.rx, (z - l.z) / l.rz));
+  return d;
+}
+
+export function naturalHeight(x: number, z: number): number {
+  const d = lakeD(x, z);
+  // land around the lake: low shore flats rising gently, small undulations
+  let h = 2.2 + 18 * smoothstep(1.05, 2.6, d) + n1.fbm(x * 0.004, z * 0.004, 3) * 5 * smoothstep(1.0, 1.4, d);
+  // hills all round: the front range in the north, wooded ridges east, west and south
+  const ridge = n2.ridge(x * 0.0007, z * 0.0007, 4);
+  h += smoothstep(-1300, -2900, z) * (70 + 90 * ridge);
+  h += smoothstep(800, 1700, Math.abs(x + 40)) * (60 + 70 * ridge) * smoothstep(-1500, -300, z);
+  h += smoothstep(700, 1500, z) * (70 + 80 * ridge);
+  // the shrine hill: the precinct on its level crest, a shelf round it, then the slope
+  {
+    const dp = precinctD(x, z);
+    const cx = (PRECINCT.x0 + PRECINCT.x1) / 2, cz = (PRECINCT.z0 + PRECINCT.z1) / 2;
+    const ax = x - cx, az = z - cz, al = Math.hypot(ax, az) || 1;
+    const w = [Math.max(0, -az / al) ** 2, Math.max(0, ax / al) ** 2, Math.max(0, az / al) ** 2, Math.max(0, -ax / al) ** 2];
+    const k = [HILL.n, HILL.e, HILL.s, HILL.w];
+    const ws = w[0] + w[1] + w[2] + w[3];
+    const S = k.reduce((a, q, i) => a + q.S * w[i], 0) / ws;
+    const Y = k.reduce((a, q, i) => a + q.Y * w[i], 0) / ws;
+    const F = k.reduce((a, q, i) => a + q.F * w[i], 0) / ws;
+    const shelf = lerp(PRECINCT.y, Y, smoothstep(0, S, dp));
+    // the shrine axis comes down the north face as one even slope: no bumps within 70 m of it
+    const calm = 1 - (1 - smoothstep(40, 110, Math.abs(x - AXIS_X))) * smoothstep(0, 1, w[0] / ws);
+    const hill = dp < S ? shelf : lerp(Y, 0, smoothstep(S, F, dp)) + n1.fbm(x * 0.012, z * 0.012, 2) * 2 * smoothstep(S, S + 40, dp) * calm;
+    h = Math.max(h, hill);
+  }
+  // the Koi Garden: a bowl in the hill's north face, its floor well below the glide
+  const bd = bowlD(x, z);
+  const bk = 1 - smoothstep(0.75, 1.2, bd);
+  h = lerp(h, BOWL.floor + 3 * smoothstep(0.2, 0.75, bd), bk);
+  // the koi pond in the bowl's floor: two lobes joined at a waist
+  const pd = pondD(x, z);
+  if (pd < 1.25) h = lerp(h, POND.floor, 1 - smoothstep(0.85, 1.2, pd));
+  // the village: level ground rising gently to the south
+  const vk = 1 - smoothstep(0.85, 1.25, villageD(x, z));
+  h = lerp(h, lerp(VILLAGE.y0, VILLAGE.y1, smoothstep(-330, 120, z)), vk);
+  // the lake: a shelving bowl
+  if (d < 1.06) {
+    const under = lerp(-12, -0.8, smoothstep(0.55, 1.0, d));
+    h = lerp(under, h, smoothstep(1.0, 1.06, d));
+  }
+  // Heron Inlet: a stream mouth cutting into the west shore
+  const id = Math.hypot((x - INLET.x) / INLET.rx, (z - INLET.z) / INLET.rz);
+  if (id < 1.3) h = lerp(h, -3, 1 - smoothstep(0.8, 1.2, id));
+  // the Mirror Causeway: a stone-faced embankment straight across the lake, cut by the boat
+  // channel under the hump bridge
+  if (z < CAUSEWAY.z0 && z > CAUSEWAY.z1) {
+    const ck = 1 - smoothstep(CAUSEWAY.half, CAUSEWAY.half + 6, Math.abs(x - CAUSEWAY.x));
+    const cut = smoothstep(CHANNEL.z0 - 4, CHANNEL.z0 + 6, z) * (1 - smoothstep(CHANNEL.z1 - 6, CHANNEL.z1 + 4, z));
+    h = Math.max(h, lerp(h, lerp(CAUSEWAY.y, CHANNEL.floor, cut), ck));
+  }
+  return clamp(h, -14, 400);
+}
+
+export type Biome = 'lake' | 'village' | 'precinct' | 'garden' | 'cedar' | 'bamboo' | 'shore' | 'fields' | 'forest';
+
+export function biomeAt(x: number, z: number): Biome {
+  if (lakeD(x, z) < 1.0) return 'lake';
+  if (precinctD(x, z) < 4) return 'precinct';
+  if (bowlD(x, z) < 1.12) return 'garden';
+  if (villageD(x, z) < 1.0) return 'village';
+  const b = Math.hypot((x - BAMBOO.x) / BAMBOO.rx, (z - BAMBOO.z) / BAMBOO.rz) + n3.noise(x * 0.01, z * 0.01) * 0.15;
+  if (b < 1) return 'bamboo';
+  // the shrine hill's slopes, wherever it stands above the plain
+  if (precinctD(x, z) < 430 && z > -200) return 'cedar';
+  if (lakeD(x, z) < 1.35) return 'shore';
+  if (z > 500 && Math.abs(x + 40) < 900) return 'fields';
+  return 'forest';
+}
+
+export function treeDensity(x: number, z: number) {
+  return clamp(0.55 + n2.fbm(x * 0.003 + 7, z * 0.003 - 3, 2) * 0.6, 0, 1);
+}
+
+export function regionNoise(x: number, z: number, f = 0.01) {
+  return n1.noise(x * f, z * f);
+}
+
+export const WATERS: WaterBody[] = [
+  { id: 'koi-pond', kind: 'pond', level: POND.water, ellipses: POND.lobes, edge: POND.edge, colour: '#2a4a3a', calm: 0.05 },
+];
+
+export function waterAt(x: number, z: number): number | null {
+  return pondD(x, z) < POND.edge ? POND.water : null;
+}
+
+// ---------- ground colours ----------
+
+/** sRGB hex to linear RGB (as three.js stores colours). */
+function lin(hex: string): [number, number, number] {
+  const v = parseInt(hex.slice(1), 16);
+  const f = (c: number) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return [f((v >> 16) & 255), f((v >> 8) & 255), f(v & 255)];
+}
+
+const G = {
+  village: [lin('#8c7a62'), lin('#9c8b70')], precinct: [lin('#d9d4c7'), lin('#c9c3b4')], garden: [lin('#4f6b2f'), lin('#6d8a3e')],
+  cedar: [lin('#4a4030'), lin('#3e4f28')], bamboo: [lin('#5f6a3a'), lin('#7a7440')], shore: [lin('#6b7d3f'), lin('#7d8a48')],
+  fields: [lin('#7fa04a'), lin('#93ad55')], forest: [lin('#3c4a2b'), lin('#4a4030')], lake: [lin('#6b7d3f'), lin('#7d8a48')],
+} as Record<Biome, [number, number, number][]>;
+const PEBBLES = lin('#8d8a80'), WET = lin('#5d5a50'), BED = lin('#3d5248'), DEEP = lin('#1b3a40');
+const GRANITE = lin('#76746f'), DIRT = lin('#7a6a54'), MOSS = lin('#3f5a2a'), STONE = lin('#9a978f');
+
+const mixInto = (o: GroundSample, c: [number, number, number], k: number) => {
+  o.r += (c[0] - o.r) * k; o.g += (c[1] - o.g) * k; o.b += (c[2] - o.b) * k;
+};
+
+export function ground(x: number, z: number, h: number, ny: number, roadDist: number, _theme: string, o: GroundSample) {
+  const biome = biomeAt(x, z);
+  const n = regionNoise(x, z, 0.012) * 0.5 + 0.5;
+  o.veg = 0; o.rock = 0; o.tone = 1;
+  // under water: the lake bed and the pond floor
+  const water = waterAt(x, z);
+  if (h < -0.3 || (water !== null && h < water - 0.25)) {
+    const depth = water !== null ? water - h : -h;
+    const c = BED;
+    o.r = c[0]; o.g = c[1]; o.b = c[2];
+    mixInto(o, DEEP, smoothstep(0.5, 10, depth));
+    return;
+  }
+  // the waterline: wet stones and pebbles
+  const above = water !== null ? h - water : h;
+  if (above < 1.2 && biome !== 'precinct' && biome !== 'village') {
+    o.r = PEBBLES[0]; o.g = PEBBLES[1]; o.b = PEBBLES[2];
+    mixInto(o, WET, 1 - smoothstep(0.05, 0.6, above));
+    o.rock = 0.4;
+    return;
+  }
+  const [a, b] = G[biome];
+  o.r = a[0]; o.g = a[1]; o.b = a[2];
+  mixInto(o, b, n * 0.8);
+  o.veg = biome === 'precinct' ? 0 : biome === 'village' ? 0.35 : 1;
+  if (biome === 'garden') {
+    // moss, with stepping-stone paths and raked gravel by the pond
+    const pd = pondD(x, z);
+    const gravel = 1 - smoothstep(1.25, 1.6, pd);
+    mixInto(o, G.precinct[1], gravel * 0.85);
+    o.veg *= 1 - gravel;
+  }
+  // rock on steep faces: the precinct's retaining wall and the hill's scarps
+  const rock = smoothstep(1 - ny, 0.25, 0.45);
+  if (rock > 0) {
+    const tone: [number, number, number] = biome === 'precinct' || biome === 'garden' ? STONE : GRANITE;
+    mixInto(o, tone, rock * (0.85 + n * 0.15));
+    o.rock = rock;
+    o.veg *= 1 - rock;
+  }
+  // moss in the shade of the cedars
+  if (biome === 'cedar') mixInto(o, MOSS, 0.25 * smoothstep(0.4, 0.8, n));
+  // worn verges near the road
+  if (roadDist < 10) {
+    mixInto(o, biome === 'precinct' ? G.precinct[1] : DIRT, (1 - roadDist / 10) * 0.5);
+    o.veg *= 0.4 + 0.6 * roadDist / 10;
+  }
+}
+
+export const land: Land = {
+  height: naturalHeight,
+  biome: biomeAt,
+  trees: treeDensity,
+  noise: regionNoise,
+  seaLevel: 0,
+  waters: WATERS,
+  waterAt,
+  fine: (x0, z0, x1, z1) => x1 > BOWL.x - BOWL.rx * 1.2 && x0 < BOWL.x + BOWL.rx * 1.2 && z1 > BOWL.z - BOWL.rz * 1.2 && z0 < BOWL.z + BOWL.rz * 1.2,
+  ground,
+};
+
+/** Where Mount Takane's summit is seen from (x, y, z) looking along (dx, dz): how far off the
+ *  heading (rad), how high above the horizon (rad), and how far away (m). */
+export function summitView(x: number, y: number, z: number, dx: number, dz: number) {
+  const sx = SUMMIT.x - x, sz = SUMMIT.z - z;
+  const dist = Math.hypot(sx, sz);
+  const a = Math.atan2(dx * sz - dz * sx, dx * sx + dz * sz);
+  return { off: Math.abs(a), elev: Math.atan2(SUMMIT.y - y, dist), dist };
+}

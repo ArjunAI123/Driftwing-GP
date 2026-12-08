@@ -1,11 +1,15 @@
 // Route building: spline road, banking, width, walls, ramp pads, checkpoints,
 // racing line and speed profile. Pure TS (no three.js) so it runs in Node tests.
 
-import { naturalHeight } from './region';
+import type { Land } from '../cities/types';
+import type { SkySweep } from '../render/tod';
 import { clamp, lerp, smoothstep } from '../core/math';
+import { rampAt, type CrowdSite, type RampHit, type RampSite, type RingSite } from './placements';
+import { humpParts, humpProfile, type HumpDef } from './humps';
 
 export type BarrierKind = 'guardrail' | 'stone' | 'concrete' | 'wood' | 'none';
-export type Theme = 'cliff' | 'harbour' | 'headland' | 'forest' | 'mountain' | 'city';
+/** A city's tag for the look of a route ('shrine', 'lake', 'cliff'...); the city's kit reads it. */
+export type Theme = string;
 
 export interface RoutePoint {
   x: number;
@@ -14,15 +18,51 @@ export interface RoutePoint {
   y?: number;
 }
 
+/** How rivals take a wing gate (WingGateDef.rivals). Absent, or any field left out: today's rules.
+ *  Read from Stage 1 (W8; clearLane: W7). */
+export interface GateRivals {
+  /** the closest a rival may be to the lip when it is handed the gate (m, default 80) */
+  nearest?: number;
+  /** least time between two rivals handed the gate (s, default RIVAL_GATE_GAP: 8) */
+  gap?: number;
+  /** several rivals may be lined up for the gate at once (default false: one at a time) */
+  stream?: boolean;
+  /** with `stream`: least spacing between lined-up rivals (m, default 15) */
+  queue?: number;
+  /** rivals not committed to the gate leave the kicker's lane this far before the kicker's foot
+   *  (kickFrom, GLIDE.kickLen before the lip; m, default 70, as gateWeight measures today) */
+  clearLane?: number;
+}
+
 export interface WingGateDef {
   /** approximate world position where the ramp leaves the road */
   launch: [number, number];
   /** approximate world position of the landing zone */
   land: [number, number];
+  /** the glide's target moved across the landing road (m, + = the road's right, Track.rx;
+   *  default 0). Read from Stage 1 (W11). */
+  landLat?: number;
+  /** how far the glide turns onto the landing road's heading over its last quarter (0..1,
+   *  default 0). Read from Stage 1 (W11). */
+  flare?: number;
+  /** how far before the lip the gate starts judging a car's line and speed ("Bad angle",
+   *  "Too slow"; m, default 70). Read from Stage 1 (W12), which replaces that window. */
+  judge?: number;
+  /** how rivals take this gate (default: today's rules). Read from Stage 1 (W7, W8). */
+  rivals?: GateRivals;
   /** m/s a car needs to open this gate (default GLIDE.minSpeed): a gate up a climb out of a
    *  slow corner can ask less */
   minSpeed?: number;
+  /** optional chase-camera hint while gliding through this gate: turn the view by `yaw` radians
+   *  (+ to the car's right) between glide fractions `from` and `to`, eased in and out */
+  look?: GateLook;
+  /** the glide's lowest apex above the straight lip-to-target line, in metres (default: only what
+   *  the ground under the line needs, at least 5); still capped at GLIDE.maxApex */
+  minApex?: number;
 }
+
+/** A gate's chase-camera hint (WingGateDef.look). */
+export interface GateLook { yaw: number; from: number; to: number }
 
 /** A stretch where drift points count double, in metres along the road (like barrierZones). */
 export interface DriftZoneDef {
@@ -31,10 +71,69 @@ export interface DriftZoneDef {
   name: string;
 }
 
+/** A stretch, in metres along the road, with its own barrier (RouteDef.barrierZones). */
+export interface BarrierZoneDef {
+  from: number;
+  to: number;
+  kind: BarrierKind;
+  /** one side only: +1 the road's right (Track.rx), -1 its left (default: both sides).
+   *  Read from Stage 1 (W3). */
+  side?: 1 | -1;
+  /** that side has no collision wall, so a car can leave the road there (default false). Never
+   *  inferred from kind 'none': 'none' without `open` is still walled. Read from Stage 1 (W3). */
+  open?: boolean;
+  /** seconds of fall camera before the fade, for a car that falls off this zone (default 1.0).
+   *  Read from Stage 1 (W4). */
+  fallCamera?: number;
+}
+
+/** When a car that left the road counts as fallen (RouteDef.fall). Read from Stage 1 (W4). */
+export interface FallRule {
+  /** metres below the road at its nearest sample (default 6) */
+  depth?: number;
+  /** seconds the car must stay that low (default 0.5) */
+  hold?: number;
+  /** the fade's colour before the respawn (sRGB hex, default '#000000') */
+  fade?: string;
+}
+
+/** Road lamps' pools of light on the asphalt after dark (RouteDef.lampZones).
+ *  Read from Stage 2 (W23). */
+export interface LampZone {
+  from: number;
+  to: number;
+  /** metres between lamps */
+  spacing: number;
+  /** +1 the road's right, -1 its left, 0 both sides */
+  side: 1 | -1 | 0;
+  /** the pools' colour (sRGB hex; default CitySky.lamp, else today's amber) */
+  colour?: string;
+  /** side 0 only: the far side's lamps sit half a spacing along (default false) */
+  stagger?: boolean;
+}
+
+/** A replay shot the director uses once, when the followed car passes `s` (RouteDef.setPieces).
+ *  Read from Stage 2 (W24). */
+export interface SetPiece {
+  /** metres along the road */
+  s: number;
+  kind: 'tunnel' | 'crane' | 'glide' | 'low';
+  /** the camera's side of the road: +1 right, -1 left (default: the director's choice) */
+  side?: 1 | -1;
+  /** a fixed camera position, world x, y, z (default: the kind's own placement) */
+  at?: [number, number, number];
+  /** where that camera looks, world x, y, z (default: the followed car) */
+  look?: [number, number, number];
+}
+
 export interface RouteDef {
   id: string;
   name: string;
   area: string;
+  /** the city the route belongs to (src/cities) */
+  city: string;
+  /** the city's land: the ground every builder stands things on */
+  land: Land;
   theme: Theme;
   closed: boolean;
   points: RoutePoint[];
@@ -42,11 +141,15 @@ export interface RouteDef {
   shoulder?: number;
   barrier: BarrierKind;
   wingGates?: WingGateDef[];
+  /** ramps, glowing rings and crowd spots (src/world/placements.ts) */
+  ramps?: RampSite[];
+  rings?: RingSite[];
+  crowds?: CrowdSite[];
   checkpointSpacing?: number;
   /** minimum road height above the sea */
   minY?: number;
   /** zones, in metres along the road, that use a different barrier */
-  barrierZones?: { from: number; to: number; kind: BarrierKind }[];
+  barrierZones?: BarrierZoneDef[];
   /** how high (m) the road may stand above the ground on an earth bank before it becomes a
    *  bridge (default 7) */
   bridgeAbove?: number;
@@ -55,8 +158,26 @@ export interface RouteDef {
   startWing?: number;
   /** stretches where drift points count double */
   driftZones?: DriftZoneDef[];
+  /** when a car that left the road counts as fallen (default: FallRule's defaults).
+   *  Read from Stage 1 (W4). */
+  fall?: FallRule;
+  /** road lamps after dark, at most 4 zones (default none). Read from Stage 2 (W23). */
+  lampZones?: LampZone[];
+  /** replay set pieces (default none). Read from Stage 2 (W24). */
+  setPieces?: SetPiece[];
+  /** the time trial's sky on this route (default: the route's first non-sunset event's sweep).
+   *  Read from Stage 1 (W15). */
+  ttSweep?: SkySweep;
   /** open routes: road that carries on past the old end, where finished cars stop (see RunoffDef) */
   runoff?: RunoffDef;
+  /** how the run-off's far end is closed (default: by the theme, else trestles and blocks) */
+  closure?: { style: 'trestle' | 'gate'; extras: ('blocks' | 'logs' | 'heap')[] };
+  /** humped bridges laid on the road after its heights are smoothed and grade-limited (src/world/
+   *  humps.ts; default none: the heights are unchanged) */
+  humps?: HumpDef[];
+  /** stretches (m along the road) whose bridge the city dresses itself (an arch, an arcade): the
+   *  road mesh draws no pillars inside them (default none) */
+  dressedSpans?: { from: number; to: number; dress: string }[];
 }
 
 /**
@@ -124,6 +245,8 @@ export interface WingGate {
   span: number; // glide line length (m)
   apex: number; // glide apex above the straight lip-to-target line
   minSpeed: number; // m/s a car needs to open it
+  /** the chase camera's hint while gliding (WingGateDef.look); absent = the default camera */
+  look?: GateLook;
   /** the wall gap that the holographic barrier fills (launch side) */
   holo: { from: number; to: number };
   /** gap ranges in walls (sample index ranges and side) */
@@ -159,6 +282,8 @@ function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
   const t2 = t * t, t3 = t2 * t;
   return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 }
+
+const RAMP_HIT: RampHit = { h: 0, slope: 0 };
 
 export class Track {
   def: RouteDef;
@@ -211,7 +336,7 @@ export class Track {
     const def = this.def;
     const pts = def.points;
     const m = pts.length;
-    const ctrlY = pts.map((p) => p.y ?? Math.max(naturalHeight(p.x, p.z), def.minY ?? 2.5));
+    const ctrlY = pts.map((p) => p.y ?? Math.max(def.land.height(p.x, p.z), def.minY ?? 2.5));
     // dense polyline through control points
     const dense: number[] = [];
     const segs = this.closed ? m : m - 1;
@@ -359,10 +484,19 @@ export class Track {
       for (let i = 1; i < n; i++) this.y[i] = clamp(this.y[i], this.y[i - 1] - maxStep, this.y[i - 1] + maxStep);
       for (let i = n - 2; i >= 0; i--) this.y[i] = clamp(this.y[i], this.y[i + 1] - maxStep, this.y[i + 1] + maxStep);
     }
+    for (const h of this.def.humps ?? []) {
+      const i0 = this.nearestGlobal(h.at[0], h.at[1]);
+      const w = Math.ceil(humpParts(h).half / this.ds);
+      for (let k = -w; k <= w; k++) {
+        const i = i0 + k;
+        if (!this.closed && (i < 0 || i >= n)) continue;
+        this.y[this.idx(i)] += humpProfile(Math.abs(k * this.ds), h);
+      }
+    }
     this.bridge = new Uint8Array(n);
     const bank = this.def.bridgeAbove ?? 7;
     for (let i = 0; i < n; i++) {
-      const nat = naturalHeight(this.x[i], this.z[i]);
+      const nat = this.def.land.height(this.x[i], this.z[i]);
       if (this.y[i] - nat > bank) this.bridge[i] = 1;
     }
     // close tiny bridge gaps so decks are continuous
@@ -443,7 +577,7 @@ export class Track {
         const need = ground + clearance - lerp(y0, ty, t);
         if (need > 0) apex = Math.max(apex, need / glideShape(t));
       }
-      apex = Math.min(apex, GLIDE.maxApex);
+      apex = Math.min(Math.max(apex, g.minApex ?? 0), GLIDE.maxApex);
       const extra = Math.ceil(8 / this.ds);
       const holo = { from: kickFrom, to: Math.max(exitIdx, iL) + extra };
       const gaps = [
@@ -454,6 +588,7 @@ export class Track {
         kickFrom, launch: iL, land: iT, side, inSide, latIn, latOut, kickH: GLIDE.kickH,
         start: [lip.x, y0, lip.z], target: [tx, ty, tz], bearing, span, apex, holo, gaps,
         minSpeed: g.minSpeed ?? GLIDE.minSpeed,
+        ...(g.look ? { look: { ...g.look } } : {}),
       });
     });
     this.kickRaise = new Float32Array(this.gates.length);
@@ -696,7 +831,7 @@ export class Track {
       const hm = h + (k * ds) / 2;
       px += Math.cos(hm) * ds; pz += Math.sin(hm) * ds;
       h += k * ds;
-      // the coast's floor (minY) is met on a sag curve (radius 1500 m), never as a kink
+      // the road's lowest height (minY) is met on a sag curve (radius 1500 m), never as a kink
       const g = Math.max(knot(sm, kg), -Math.sqrt((2 * Math.max(0, py - minY)) / 1500));
       py = Math.max(minY, py + g * ds);
       const i = K + j;
@@ -731,11 +866,10 @@ export class Track {
       const vc = Math.sqrt((1.05 * 9.81) / Math.max(Math.abs(this.curv[i]), 1e-4));
       this.speed[i] = Math.min(95, vc, Math.sqrt(2 * 6 * (N - 1 - i) * ds));
     }
-    // bridges, as computeHeights marks them. Greywater's and Halvard's run-offs need none; on the
-    // Corniche the shore dips under the road's lowest height (minY) 488-502 m past the line, round
-    // the first car's spot, and that stretch gets a short deck (8 samples)
+    // bridges, as computeHeights marks them: wherever the ground falls more than `bank` under the
+    // run-off's road (a dip under its lowest height, minY, gets a short deck)
     const bank = ro.bridgeAbove ?? this.def.bridgeAbove ?? 7;
-    for (let i = K + 1; i < N; i++) if (this.y[i] - naturalHeight(this.x[i], this.z[i]) > bank) this.bridge[i] = 1;
+    for (let i = K + 1; i < N; i++) if (this.y[i] - this.def.land.height(this.x[i], this.z[i]) > bank) this.bridge[i] = 1;
     for (const side of [1, -1] as const) for (let i = K; i < N - 1; i++) this.wallEdge(i, i + 1, side);
     this.hashWalls();
   }
@@ -825,7 +959,7 @@ export class Track {
 
   /** Terrain height including road carving (also used to build the terrain mesh). */
   terrainHeight(x: number, z: number, i?: number): number {
-    const nat = naturalHeight(x, z);
+    const nat = this.def.land.height(x, z);
     const idx = i ?? this.nearestGlobal(x, z);
     if (idx < 0) return nat;
     const p = this.project(x, z, idx);
@@ -895,6 +1029,12 @@ export class Track {
           kickSlope = ((h2 - h) * raise) / (0.25 * this.ds);
           out.surface = 'ramp';
         }
+      }
+      // a kicker from the route's placements
+      if (rampAt(this, p.a, p.f, p.lat, RAMP_HIT).h > 0) {
+        kick = RAMP_HIT.h;
+        kickSlope = RAMP_HIT.slope;
+        out.surface = 'ramp';
       }
       out.y += kick;
       // normal from grade and bank

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Atmosphere } from './tod';
 import { getTextures } from './textures';
 import { sunSideGLSL } from './shaderChunks';
+import { skyLight } from './carEnv';
 
 const skyVert = /* glsl */ `
 varying vec3 vDir;
@@ -140,8 +141,9 @@ interface GpuSide { __webglTexture?: WebGLTexture; __webglFramebuffer?: unknown 
 
 // A jump in the hour or the weather (a restart, a replay entered or seeked, the end of a rewind,
 // the leader landing a long glide) is told from a race's sweep by how far the sky moves for the
-// time its clock moved: the fastest sweep, Golden Hour Corniche's sunset, turns the sun about 1°
-// a second, and the fastest storm, Greywater's, changes the cloud cover by about 0.02 a second.
+// time its clock moved: the fastest sweep, Golden Gates' sunset, turns the sun about 0.4° a
+// second, and the fastest change in the weather, Plum Rain clearing, moves the cloud cover by
+// about 0.025 a second.
 const SUN_RATE = THREE.MathUtils.degToRad(3);
 const CLOUD_RATE = 0.1;
 /** the smallest jumps worth a bake at once rather than the next spread bake */
@@ -155,6 +157,7 @@ export class Sky {
   material: THREE.ShaderMaterial;
   sun: THREE.DirectionalLight;
   private envScene = new THREE.Scene();
+  private envRefresh: (() => void)[] = [];
   private envMesh: THREE.Mesh;
   private envMaterial: THREE.ShaderMaterial;
   private cubeRT: THREE.WebGLCubeRenderTarget;
@@ -227,6 +230,13 @@ export class Sky {
     scene.add(this.sun.target);
   }
 
+  /** Put a far landmark into the reflections too (it keeps its own place in the bake's scene).
+   *  `refresh` runs as each bake begins, so the landmark holds still through a spread bake. */
+  addToEnv(obj: THREE.Object3D, refresh?: () => void) {
+    this.envScene.add(obj);
+    if (refresh) this.envRefresh.push(refresh);
+  }
+
   setShadowExtent(ext: number, mapSize?: number) {
     this.shadowExtent = ext;
     const cam = this.sun.shadow.camera;
@@ -290,6 +300,8 @@ export class Sky {
     d.add(f);
     this.sun.target.updateMatrixWorld();
     (this.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = a.envIntensity;
+    // how bright the sky's light is, for the cars' night reflections (carEnv.ts)
+    this.scene.userData.skyLight = skyLight(a);
     const dt = time - this.seenTime, clock = Math.max(0, dt);
     this.sinceFull++;
     this.jumped += Math.max(0, a.sunDir.angleTo(this.seenSun) - SUN_RATE * clock) / SUN_JUMP
@@ -310,6 +322,7 @@ export class Sky {
     } else if (time - this.lastBake > this.bakeInterval) {
       // the periodic bake is spread over the next frames, all of it with the sky of this moment
       this.apply(this.envMaterial.uniforms, a, time, true);
+      for (const f of this.envRefresh) f();
       this.spreadAt = 0;
       this.jumped = 0;
       this.lastBake = time;
@@ -324,6 +337,7 @@ export class Sky {
     this.jumped = 0;
     this.sinceFull = 0;
     this.apply(this.envMaterial.uniforms, a, time, true);
+    for (const f of this.envRefresh) f();
     this.envRT = this.runBake(this.envRT, 0, Infinity);
     this.scene.environment = this.envRT.texture;
   }
