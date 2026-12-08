@@ -265,28 +265,37 @@ function levelError(ch: Chunk, spec: ChunkSpec, ground: number[], hidden: (x: nu
   const { segs, x0, z0, size } = spec;
   const V = segs + 1, step = size / segs;
   let err = 0;
-  for (let t = 0; t < ground.length; t += 3) {
-    const A = ground[t], B = ground[t + 1], C = ground[t + 2];
-    const ai = A % V, aj = (A - ai) / V, bi = B % V, bj = (B - bi) / V, ci = C % V, cj = (C - ci) / V;
-    const det = (bj - cj) * (ai - ci) + (ci - bi) * (aj - cj);
-    const ha = pos[A * 3 + 1], hb = pos[B * 3 + 1], hc = pos[C * 3 + 1];
-    for (let w2 = 2 * Math.min(aj, bj, cj); w2 <= 2 * Math.max(aj, bj, cj); w2++) {
-      for (let u2 = 2 * Math.min(ai, bi, ci); u2 <= 2 * Math.max(ai, bi, ci); u2++) {
-        const u = u2 / 2, w = w2 / 2;
-        const l1 = ((bj - cj) * (u - ci) + (ci - bi) * (w - cj)) / det;
-        const l2 = ((cj - aj) * (u - ci) + (ai - ci) * (w - cj)) / det;
-        const l3 = 1 - l1 - l2;
-        if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
-        const dh = l1 * ha + l2 * hb + l3 * hc - fineAt(pos, segs, u, w);
-        if (hidden(x0 + u * step, z0 + w * step)) {
-          if (dh > HIDDEN_RISE) return Infinity;
-          continue;
-        }
-        err = Math.max(err, Math.abs(dh));
-        if ((u2 & 1) || (w2 & 1)) continue;
-        const v = w * V + u;
-        for (const arr of [col, nor, knd]) for (let c = 0; c < 3; c++) {
-          if (Math.abs(l1 * arr[A * 3 + c] + l2 * arr[B * 3 + c] + l3 * arr[C * 3 + c] - arr[v * 3 + c]) >= SHADE_MAX) return Infinity;
+  // two passes: first the look at the vertices (where most levels that fail, fail, and cheaply),
+  // then the shape on the half-cell lattice
+  for (let pass = 0; pass < 2; pass++) {
+    const by = pass === 0 ? 2 : 1;
+    for (let t = 0; t < ground.length; t += 3) {
+      const A = ground[t], B = ground[t + 1], C = ground[t + 2];
+      const ai = A % V, aj = (A - ai) / V, bi = B % V, bj = (B - bi) / V, ci = C % V, cj = (C - ci) / V;
+      const det = (bj - cj) * (ai - ci) + (ci - bi) * (aj - cj);
+      const ha = pos[A * 3 + 1], hb = pos[B * 3 + 1], hc = pos[C * 3 + 1];
+      const a3 = A * 3, b3 = B * 3, c3 = C * 3;
+      for (let w2 = 2 * Math.min(aj, bj, cj); w2 <= 2 * Math.max(aj, bj, cj); w2 += by) {
+        for (let u2 = 2 * Math.min(ai, bi, ci); u2 <= 2 * Math.max(ai, bi, ci); u2 += by) {
+          const u = u2 / 2, w = w2 / 2;
+          const l1 = ((bj - cj) * (u - ci) + (ci - bi) * (w - cj)) / det;
+          const l2 = ((cj - aj) * (u - ci) + (ai - ci) * (w - cj)) / det;
+          const l3 = 1 - l1 - l2;
+          if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+          const shows = !hidden(x0 + u * step, z0 + w * step);
+          if (pass === 0) {
+            if (!shows) continue;
+            const v3 = (w * V + u) * 3;
+            for (let c = 0; c < 3; c++) {
+              if (Math.abs(l1 * col[a3 + c] + l2 * col[b3 + c] + l3 * col[c3 + c] - col[v3 + c]) >= SHADE_MAX
+                || Math.abs(l1 * nor[a3 + c] + l2 * nor[b3 + c] + l3 * nor[c3 + c] - nor[v3 + c]) >= SHADE_MAX
+                || Math.abs(l1 * knd[a3 + c] + l2 * knd[b3 + c] + l3 * knd[c3 + c] - knd[v3 + c]) >= SHADE_MAX) return Infinity;
+            }
+            continue;
+          }
+          const dh = l1 * ha + l2 * hb + l3 * hc - fineAt(pos, segs, u, w);
+          if (shows) err = Math.max(err, Math.abs(dh));
+          else if (dh > HIDDEN_RISE) return Infinity;
         }
       }
     }
@@ -296,7 +305,10 @@ function levelError(ch: Chunk, spec: ChunkSpec, ground: number[], hidden: (x: nu
 
 interface ChunkLod {
   /** index lists per level, offset into the group's vertex buffer; level 0 is buildChunk's own */
-  lists: Uint32Array[];
+  lists: (Uint32Array | Uint16Array)[];
+  /** where level 0 lies in the group's built index buffer */
+  start: number;
+  end: number;
   /** each level's error in metres (level 0: none) */
   err: Float32Array;
   /** the chunk's ground that shows, for its distance: min x, y, z, max x, y, z */
@@ -314,9 +326,9 @@ const CULLED = 255;
  * so does ground reaching into `shore` (heights where the water line, the surf and the rock line
  * fall): there the slightest change of height moves a line across the ground.
  */
-function chunkLod(spec: ChunkSpec, ch: Chunk, base: number, hidden: (x: number, z: number) => boolean, shore: [number, number]): ChunkLod {
+function chunkLod(spec: ChunkSpec, ch: Chunk, base: number, start: number, hidden: (x: number, z: number) => boolean, shore: [number, number]): ChunkLod {
   const off = (list: number[]) => Uint32Array.from(list, (v) => v + base);
-  const lists = [off(ch.idx)];
+  const lists = [new Uint32Array(0)]; // level 0: set once the group's index buffer is built
   const errs = [0];
   const { pos } = ch;
   const V = spec.segs + 1;
@@ -342,7 +354,7 @@ function chunkLod(spec: ChunkSpec, ch: Chunk, base: number, hidden: (x: number, 
       errs.push(err);
     }
   }
-  return { lists, err: Float32Array.from(errs), box, bounds };
+  return { lists, start, end: start + ch.idx.length, err: Float32Array.from(errs), box, bounds };
 }
 
 /**
@@ -440,12 +452,12 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     const key = s.far ? `f${Math.floor(s.x0 / 4096)},${Math.floor(s.z0 / 4096)}` : `n${Math.floor(s.x0 / 512)},${Math.floor(s.z0 / 512)}`;
     let g = groups.get(key);
     if (!g) groups.set(key, (g = { pos: [], nor: [], col: [], knd: [], idx: [], count: 0, lods: [] }));
-    const base = g.count;
+    const base = g.count, start = g.idx.length;
     for (let i = 0; i < ch.pos.length; i++) { g.pos.push(ch.pos[i]); g.nor.push(ch.nor[i]); g.col.push(ch.col[i]); }
     for (let i = 0; i < ch.knd.length; i++) g.knd.push(ch.knd[i]);
     for (const k of ch.idx) g.idx.push(k + base);
     g.count += ch.count;
-    g.lods.push(chunkLod(s, ch, base, s.far ? nearCovered : () => false, shore));
+    g.lods.push(chunkLod(s, ch, base, start, s.far ? nearCovered : () => false, shore));
   }
   const lodGroups: LodGroup[] = [];
   for (const [key, g] of groups) {
@@ -457,6 +469,8 @@ export function buildTerrain(track: Track, material: THREE.MeshStandardMaterial,
     const index = g.count > 65535 ? new THREE.Uint32BufferAttribute(g.idx, 1) : new THREE.Uint16BufferAttribute(g.idx, 1);
     index.setUsage(THREE.DynamicDrawUsage);
     geo.setIndex(index);
+    const built = index.array.slice() as Uint16Array | Uint32Array;
+    for (const c of g.lods) c.lists[0] = built.subarray(c.start, c.end);
     geo.computeBoundingSphere();
     geo.computeBoundingBox();
     const mesh = new THREE.Mesh(geo, material);
