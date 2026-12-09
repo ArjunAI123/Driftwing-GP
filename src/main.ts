@@ -1633,6 +1633,8 @@ class Game {
     c.scrapeSide = v.lat < 0 ? -1 : 1;
     c.drifting = v.drifting;
     c.boosting = v.nitroActive || v.boost > 0;
+    c.wetness = v.wetness;
+    c.wake = true;
     return c;
   }
 
@@ -1656,6 +1658,10 @@ class Game {
     c.halfWidth = d.width / 2; c.halfLength = d.length / 2; c.tyreWidth = d.tyreW;
     c.scrape = Math.abs(s.scrape);
     c.scrapeSide = s.scrape < 0 ? -1 : 1;
+    c.drifting = false;
+    c.boosting = false;
+    c.wetness = this.world.atm.wetness;
+    c.wake = true;
     return c;
   }
 

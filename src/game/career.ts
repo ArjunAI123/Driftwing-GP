@@ -134,9 +134,9 @@ export function carStats(def: CarDef, setup?: CarSetup): CarStats {
   const grip = p.grip * (1 + 0.03 * up.tyres);
   const unit = (v: number, lo: number, hi: number) => Math.min(1, Math.max(0.04, (v - lo) / (hi - lo)));
   return {
-    speed: unit(powerKW / massKg, 0.1, 0.55),
-    grip: unit(grip + 0.02 * up.suspension, 0.9, 1.3),
-    braking: unit(p.brake, 9, 14),
+    speed: unit(powerKW / massKg, 0.12, 1.05),
+    grip: unit(grip + 0.02 * up.suspension, 1.05, 1.65),
+    braking: unit(p.brake, 10, 16.5),
     drift: unit(p.driftiness, 0.3, 1),
     powerKW,
     massKg,

@@ -139,22 +139,36 @@ function puffSprite() {
   c.width = c.height = n;
   const g = c.getContext('2d')!;
   const r = mulberry32(17);
-  for (let k = 0; k < 16; k++) {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * n * 0.2;
-    const x = n / 2 + Math.cos(a) * d, y = n / 2 + Math.sin(a) * d, rad = n * (0.15 + r() * 0.16);
-    const v = Math.round(222 + r() * 33);
-    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
-    grd.addColorStop(0, `rgba(${v},${v},${v},0.45)`);
-    grd.addColorStop(0.6, `rgba(${v},${v},${v},0.2)`);
-    grd.addColorStop(1, `rgba(${v},${v},${v},0)`);
-    g.fillStyle = grd;
-    g.fillRect(0, 0, n, n);
+  // multi-octave turbulent cloud: large core billows, mid curls, and fine outer wisps
+  // with subtle directional top-left sunlit shading vs. cooler underside for volumetric depth
+  const layers: [number, number, number, number][] = [
+    [10, 0.14, 0.22, 0.34],
+    [16, 0.24, 0.13, 0.28],
+    [14, 0.32, 0.08, 0.2],
+  ];
+  for (const [count, spread, baseRad, alpha] of layers) {
+    for (let k = 0; k < count; k++) {
+      const a = r() * Math.PI * 2;
+      const d = Math.sqrt(r()) * n * spread;
+      const x = n / 2 + Math.cos(a) * d;
+      const y = n / 2 + Math.sin(a) * d;
+      const rad = n * (baseRad + r() * baseRad * 0.85);
+      const lit = 1 - ((x - n * 0.35) * 0.18 + (y - n * 0.32) * 0.32) / n;
+      const v = Math.round(Math.min(255, Math.max(178, (216 + r() * 26) * lit)));
+      const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+      grd.addColorStop(0, `rgba(${v},${v},${v},${alpha})`);
+      grd.addColorStop(0.5, `rgba(${v},${v},${v},${(alpha * 0.48).toFixed(3)})`);
+      grd.addColorStop(1, `rgba(${v},${v},${v},0)`);
+      g.fillStyle = grd;
+      g.fillRect(0, 0, n, n);
+    }
   }
-  // keep it inside a circle that fades out, so no edge ever shows
+  // keep it inside a circle that fades out organically, so no square edge ever shows
   g.globalCompositeOperation = 'destination-in';
   const edge = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
   edge.addColorStop(0, 'rgba(255,255,255,1)');
-  edge.addColorStop(0.55, 'rgba(255,255,255,0.85)');
+  edge.addColorStop(0.45, 'rgba(255,255,255,0.88)');
+  edge.addColorStop(0.76, 'rgba(255,255,255,0.35)');
   edge.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = edge;
   g.fillRect(0, 0, n, n);

@@ -195,4 +195,21 @@ describe('tyre smoke, dust and sparks', () => {
     expect(fx.sparkCount).toBe(0);
     expect(fx.puffs).toBe(0);
   });
+
+  it('a fast car on asphalt emits rear-diffuser road dust wake and wet roostertail spray', () => {
+    const fx = new TyreFx(1, sprites);
+    const dry = car(0);
+    dry.wake = true;
+    dry.wetness = 0;
+    for (let k = 0; k < 60; k++) fx.emit(0, dry, 1 / 60);
+    expect(fx.wakeCount).toBeGreaterThan(5);
+    fx.clearAir();
+    expect(fx.wakeCount).toBe(0);
+
+    const wet = car(0);
+    wet.wake = true;
+    wet.wetness = 0.8;
+    for (let k = 0; k < 60; k++) fx.emit(0, wet, 1 / 60);
+    expect(fx.wakeCount).toBeGreaterThan(15);
+  });
 });
