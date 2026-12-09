@@ -35,7 +35,7 @@ export function keyName(code: string) {
   return code.replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
-const ORDER: Action[] = ['throttle', 'brake', 'left', 'right', 'handbrake', 'wing', 'rewind', 'respawn', 'restart', 'camera', 'pause', 'photo', 'hud'];
+const ORDER: Action[] = ['throttle', 'brake', 'left', 'right', 'handbrake', 'nitro', 'wing', 'rewind', 'respawn', 'restart', 'camera', 'pause', 'photo', 'hud'];
 
 export class SettingsPage {
   readonly page: Page;
@@ -139,7 +139,7 @@ export class SettingsPage {
       table.append(row);
     }
     const pad = el('div', 'pad-help');
-    pad.innerHTML = '<b>Controller</b> Right trigger: accelerate · Left trigger: brake · Left stick: steer · A: drift · B or RB: Driftwing · X (hold): rewind · Y: camera · D-pad up: respawn · Start: pause · Back: restart<br><b>Menus</b> D-pad or left stick: move · A: choose · B: back · LB/RB: change tab · Right stick: scroll';
+    pad.innerHTML = '<b>Controller</b> Right trigger: accelerate · Left trigger: brake · Left stick: steer · A: drift · LB: nitro · B or RB: Driftwing · X (hold): rewind · Y: camera · D-pad up: respawn · Start: pause · Back: restart<br><b>Menus</b> D-pad or left stick: move · A: choose · B: back · LB/RB: change tab · Right stick: scroll';
     const reset = button('Reset to defaults', 'btn btn-small', () => {
       s.keys = structuredClone(DEFAULT_KEYS);
       this.ctx.changed('keys');

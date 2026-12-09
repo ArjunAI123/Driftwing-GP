@@ -57,6 +57,10 @@ export class Input {
   menuPad = false;
   /** on-screen touch button state for nitro boost */
   touchNitro = false;
+  /** on-screen touch driving controls (phones and tablets) */
+  touch = { left: false, right: false, gas: false, brake: false, drift: false, wing: false };
+  /** the last input came from the touch controls: tips name the on-screen buttons */
+  usingTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   /** pad buttons held when the race took over (the A that pressed Drive): ignored until let go */
   private padIgnore = new Set<number>();
   /** Called with the raw code of the next key, for remapping. */
@@ -65,7 +69,7 @@ export class Input {
   constructor(target: Window = window) {
     target.addEventListener('keydown', (e) => this.onKey(e, true));
     target.addEventListener('keyup', (e) => this.onKey(e, false));
-    target.addEventListener('blur', () => this.down.clear());
+    target.addEventListener('blur', () => { this.down.clear(); this.releaseTouch(); });
   }
 
   private onKey(e: KeyboardEvent, isDown: boolean) {
@@ -86,6 +90,7 @@ export class Input {
       if (!this.down.has(code) && action) this.pressedQueue.push(action);
       this.down.add(code);
       this.usingPad = false;
+      this.usingTouch = false;
     } else {
       this.down.delete(code);
     }
@@ -99,6 +104,19 @@ export class Input {
   /** A raw key, whatever it is bound to (photo mode's camera keys). */
   isDown(code: string) {
     return this.down.has(code);
+  }
+
+  /** An edge-triggered action from an on-screen button (pause, respawn, camera). */
+  press(a: Action) {
+    this.pressedQueue.push(a);
+    this.usingTouch = true;
+  }
+
+  /** Lets go of every touch control (leaving the race, or the page losing focus). */
+  releaseTouch() {
+    const t = this.touch;
+    t.left = t.right = t.gas = t.brake = t.drift = t.wing = false;
+    this.touchNitro = false;
   }
 
   held(a: Action) {
@@ -171,6 +189,12 @@ export class Input {
     out.handbrake = this.held('handbrake');
     out.wing = this.held('wing');
     out.nitro = this.held('nitro') || this.touchNitro;
+    const t = this.touch;
+    if (t.gas) out.throttle = 1;
+    if (t.brake) out.brake = 1;
+    if (t.left || t.right) out.steer = (t.right ? 1 : 0) - (t.left ? 1 : 0);
+    out.handbrake ||= t.drift;
+    out.wing ||= t.wing;
     const p = this.pad();
     if (p) {
       const ax = p.axes[0] ?? 0;

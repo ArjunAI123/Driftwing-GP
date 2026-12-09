@@ -448,3 +448,53 @@ body.photo-mode.dragging #app > canvas { cursor: grabbing; }
 .replay.clean .replay-bar, .replay.clean .replay-third, .replay.clean .replay-shot, .replay.clean .replay-event { display: none; }
 .replay.clean .replay-live { font-size: calc(18 * var(--u)); opacity: .8; }
 @keyframes blink { 50% { opacity: 0; } }
+
+/* ---------- touch controls (phones and tablets) ---------- */
+.touch-ui { display: none; position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (pointer: coarse) {
+  .touch-ui { display: block; }
+  .hud-nitro-btn { display: none !important; }
+  /* make room for thumbs: meters go up beside the timing panel, Tess's lines go to the top */
+  .hud-nitro { left: auto; right: calc(250 * var(--u)); top: calc(24 * var(--u)); bottom: auto; width: calc(200 * var(--u)); }
+  .hud-wing { left: auto; right: calc(250 * var(--u)); top: calc(96 * var(--u)); bottom: auto; width: calc(200 * var(--u)); }
+  .hud-radio { top: calc(150 * var(--u)); bottom: auto; max-width: 46vw; font-size: calc(15 * var(--u)); }
+  .hud-tip { top: calc(150 * var(--u)) !important; }
+  .hud-speedo { right: 50%; transform: translateX(50%) scale(.8); transform-origin: bottom center; bottom: calc(6 * var(--u)); }
+  .hud-chain { bottom: calc(170 * var(--u)); }
+  .hud-toasts { bottom: auto; top: calc(270 * var(--u)); }
+}
+.touch-pad { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 12px; pointer-events: none; }
+.touch-left { left: max(14px, env(safe-area-inset-left)); }
+.touch-right { right: max(14px, env(safe-area-inset-right)); flex-direction: column; align-items: flex-end; gap: 10px; }
+.touch-row { display: flex; gap: 10px; align-items: flex-end; }
+.touch-btn { pointer-events: auto; touch-action: none; font-family: var(--cond); font-weight: 800; font-style: italic; letter-spacing: .06em; color: var(--paper); background: rgba(14,17,22,.48); border: 1.5px solid rgba(244,241,234,.28); border-radius: 18px; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); transition: background .08s, transform .08s, box-shadow .15s; }
+.touch-btn.down { background: rgba(244,241,234,.32); transform: scale(.94); }
+.touch-steer { width: 88px; height: 88px; font-size: 34px; font-style: normal; border-radius: 50%; }
+.touch-gas { width: 92px; height: 104px; font-size: 22px; color: #062012; background: rgba(61,220,132,.72); border-color: rgba(61,220,132,.9); }
+.touch-gas.down { background: rgba(61,220,132,.95); }
+.touch-drift { width: 86px; height: 86px; font-size: 20px; color: var(--amber); border-color: rgba(255,176,32,.6); }
+.touch-drift.down { background: rgba(255,176,32,.35); }
+.touch-small { width: 76px; height: 46px; font-size: 16px; border-radius: 12px; }
+.touch-brake { color: #ffb4ad; border-color: rgba(255,75,62,.55); }
+.touch-brake.down { background: rgba(255,75,62,.4); }
+.touch-nitro.ready, .touch-wing.ready { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 14px rgba(51,225,255,.45); }
+.touch-nitro.firing { background: var(--cyan); color: var(--ink); }
+.touch-corner { position: absolute; top: calc(250 * var(--u)); left: max(14px, env(safe-area-inset-left)); display: flex; gap: 8px; pointer-events: none; }
+.touch-tap { width: 42px; height: 42px; font-size: 17px; font-style: normal; border-radius: 50%; padding: 0; }
+@media (pointer: coarse) and (max-height: 430px) {
+  .touch-steer { width: 74px; height: 74px; }
+  .touch-gas { width: 80px; height: 88px; }
+  .touch-drift { width: 72px; height: 72px; }
+  .touch-small { width: 64px; height: 38px; font-size: 14px; }
+  .touch-corner { top: calc(130 * var(--u)); }
+}
+
+/* ---------- turn your phone sideways ---------- */
+.rotate-hint { display: none; }
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 900px) {
+  .rotate-hint { display: flex; position: fixed; inset: 0; z-index: 9999; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(circle at 50% 40%, #1b2230, #0e1116 70%); color: var(--paper); font-family: var(--cond); text-align: center; padding: 32px; }
+  .rotate-hint .phone { width: 64px; height: 108px; border: 4px solid var(--amber); border-radius: 14px; animation: rotate-phone 2.2s ease-in-out infinite; }
+  .rotate-hint b { font-size: 34px; font-style: italic; font-weight: 800; letter-spacing: .04em; }
+  .rotate-hint span { font-family: var(--body); font-size: 16px; color: var(--paper-dim); max-width: 280px; }
+}
+@keyframes rotate-phone { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }

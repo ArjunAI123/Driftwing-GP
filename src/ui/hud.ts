@@ -20,6 +20,9 @@ function arcPath(cx: number, cy: number, r: number, a0: number, a1: number) {
   return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
 }
 
+/** What broke a chain, in a few words. */
+const CHAIN_LOSS_TEXT: Record<string, string> = { wall: 'hit the wall', contact: 'car contact', respawn: 'respawned', other: 'reset' };
+
 export class Hud {
   root: HTMLDivElement;
   private pos: HTMLDivElement;
@@ -48,6 +51,8 @@ export class Hud {
   private wing: HTMLDivElement;
   /** Touch/pointer callback for firing nitro from the on-screen button. */
   onNitroTouch: ((down: boolean) => void) | null = null;
+  /** the on-screen touch controls, lit from the meters each frame */
+  touch: { update(nitroReady: boolean, nitroFiring: boolean, wingReady: boolean): void } | null = null;
   private wingFill: HTMLElement;
   private wingState: HTMLDivElement;
   private chain: HTMLDivElement;
@@ -281,7 +286,7 @@ export class Hud {
         if (e.points >= 200) this.toast('Chain banked', e.points);
         break;
       case 'chainLost':
-        if (e.points >= 200) this.toast('Chain lost', undefined, '');
+        if (e.points >= 200) this.toast(`Chain lost · ${CHAIN_LOSS_TEXT[e.reason] ?? 'try again'}`, undefined, '');
         break;
       case 'wrongWay':
         this.showBanner('Wrong way', 'red', 'Press R to respawn', 1.5);
@@ -356,6 +361,7 @@ export class Hud {
     const m = Math.min(1, race.meter);
     this.wingFill.style.width = `${(m * 100).toFixed(1)}%`;
     this.wing.classList.toggle('full', m >= 1);
+    this.touch?.update(n >= 0.08, car.nitroActive, m >= 0.5);
     setText(this.wingState, car.glideGate ? 'Gliding' : car.boost > 0 ? 'Boost' : m >= 1 ? 'Ready' : m >= 0.5 ? 'Boost ready' : 'Drift to charge');
     // chain
     const showChain = race.chain > 0;

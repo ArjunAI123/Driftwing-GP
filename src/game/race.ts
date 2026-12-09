@@ -60,6 +60,9 @@ export interface Racer {
   tune: RivalTune;
 }
 
+/** Why a skill chain was lost, for the HUD to say. */
+export type ChainLossReason = 'wall' | 'contact' | 'respawn' | 'timeout' | 'other';
+
 export type RaceEvent =
   | { type: 'checkpoint'; delta: number | null; ms: number }
   | { type: 'lap'; lap: number; ms: number; best: boolean }
@@ -67,7 +70,7 @@ export type RaceEvent =
   | { type: 'position'; from: number; to: number }
   | { type: 'skill'; kind: SkillKind; points: number; label: string }
   | { type: 'chainBanked'; points: number }
-  | { type: 'chainLost'; points: number }
+  | { type: 'chainLost'; points: number; reason: ChainLossReason }
   | { type: 'gate'; open: boolean; reason?: string }
   | { type: 'glideStart' }
   | { type: 'glideEnd'; clean: boolean; rescued: boolean }
@@ -164,6 +167,8 @@ export class Race {
   private slipTime = 0;
   private nearMissCd = new Map<string, number>();
   private driftAccum = 0;
+  /** seconds left of the no-drift-points window after touching a wall */
+  private wallTime = 0;
   /** the drift zone the player is in, -1 for none (a Race is built per race) */
   private zone = -1;
   /** the zone's extra points in the drift chunk being gathered: banked with it, so a zone
@@ -583,7 +588,7 @@ export class Race {
     if (r.ai) this.dropGate(r);
     if (r === this.player) {
       this.events.push({ type: 'respawn' });
-      this.loseChain();
+      this.loseChain('respawn');
     }
   }
 
@@ -629,7 +634,7 @@ export class Race {
             const who = A === this.player ? B.id : B === this.player ? A.id : '';
             if (who) {
               this.events.push({ type: 'impact', speed: s, racer: who });
-              if (s > 4) this.loseChain();
+              if (s > 4) this.loseChain('contact');
               this.cleanSince = this.time;
             }
           }
@@ -656,8 +661,8 @@ export class Race {
     this.mult = 1;
   }
 
-  private loseChain() {
-    if (this.chain > 0) this.events.push({ type: 'chainLost', points: this.chain });
+  private loseChain(reason: ChainLossReason = 'other') {
+    if (this.chain > 0) this.events.push({ type: 'chainLost', points: this.chain, reason });
     this.chain = 0;
     this.mult = 1;
     this.chainTimer = 0;
@@ -671,7 +676,7 @@ export class Race {
     // wall hits break the chain
     if (ev.impact > 4) {
       this.events.push({ type: 'impact', speed: ev.impact, racer: 'wall' });
-      this.loseChain();
+      this.loseChain('wall');
       this.cleanSince = this.time;
     } else if (ev.impact > 1.5) this.cleanSince = this.time;
     // drift zones: announced on the way in and out
@@ -681,7 +686,11 @@ export class Race {
       this.zone = zone;
     }
     // drift: the same chunks with or without a zone, each with its zone share added once more
-    if (car.drifting && speed > 10) {
+    // grinding along a wall isn't a drift: no points, and the drift in progress is dropped
+    const onWall = ev.scrape > 3 || ev.impact > 1.5;
+    if (onWall) { this.wallTime = 0.4; this.driftAccum = 0; this.zoneBonus = 0; }
+    else this.wallTime = Math.max(0, this.wallTime - dt);
+    if (car.drifting && speed > 10 && this.wallTime <= 0) {
       if (speed > 12) {
         const pts = car.driftAngle * 57.3 * speed * dt * 0.9;
         this.driftAccum += pts;

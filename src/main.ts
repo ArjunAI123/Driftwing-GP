@@ -36,6 +36,12 @@ import { ResultsScreen, PauseMenu, type ResultData, type ResultRow } from './ui/
 import { CareerPage } from './ui/career';
 import { GaragePage } from './ui/garage';
 import { SettingsPage, keyName } from './ui/settings';
+import { TouchControls } from './ui/touch';
+
+/** The on-screen button for an action, for tips on a touch screen. */
+const TOUCH_LABELS: Partial<Record<Action, string>> = {
+  throttle: 'GAS', brake: 'BRAKE', handbrake: 'DRIFT', wing: 'WING', nitro: 'NITRO', respawn: '↺', camera: '◉', pause: 'II',
+};
 import { PhotoPanel, defaultPhotoSettings, composePhoto, canvasBlob, downloadBlob, type PhotoSettings } from './ui/photo';
 import { CreditsPage } from './ui/credits';
 import { ReplayBar, type ReplayInfo, type ReplayState } from './ui/replay';
@@ -93,6 +99,7 @@ class Game {
   readonly rig: CameraRig;
   readonly ui: HTMLDivElement;
   readonly hud: Hud;
+  readonly touchUi: TouchControls;
   readonly title: TitleScreen;
   readonly results: ResultsScreen;
   readonly pauseMenu: PauseMenu;
@@ -218,6 +225,8 @@ class Game {
     this.ui = el('div');
     this.ui.id = 'ui';
     document.body.append(this.ui);
+    const rotate = el('div', 'rotate-hint', '<div class="phone"></div><b>Turn your phone sideways</b><span>Driftwing GP is raced in landscape, with steering on the left and pedals on the right.</span>');
+    document.body.append(rotate);
     this.fpsBox = el('div', 'fps-box hidden');
     this.fpsBox.setAttribute('aria-hidden', 'true');
     document.body.append(this.fpsBox);
@@ -225,6 +234,8 @@ class Game {
     this.hud = new Hud(this.ui);
     this.hud.units = s.units;
     this.hud.onNitroTouch = (down) => { this.input.touchNitro = down; };
+    this.touchUi = new TouchControls(this.hud.root, this.input);
+    this.hud.touch = this.touchUi;
     this.audio.setVolumes(s);
     this.radio = new Radio(
       (who, text, secs, speaker) => { if (this.save.data.settings.subtitles) this.hud.say(who, text, secs, assetUrl('art', `portrait_${speaker}`)); },
@@ -477,7 +488,7 @@ class Game {
     // the results' framing beside the sheet goes with them (the garage sets its own)
     if (m !== 'results' && this.rig.shift < 0) { this.rig.shift = 0; this.rig.applyShift(); }
     this.input.blocked = m !== 'race';
-    if (m !== 'race') this.input.touchNitro = false;
+    if (m !== 'race') this.touchUi.release();
     this.input.consume(); // drop keys pressed on the way in (Enter on a button)
     document.body.classList.toggle('racing', m === 'race');
     document.body.classList.toggle('photo-mode', m === 'photo');
@@ -675,7 +686,7 @@ class Game {
   /** The key for an action in a tip: its first binding, or the controller's button once a
    *  controller is in use. */
   private hint(a: Action) {
-    const name = this.input.usingPad ? PAD_LABELS[a] : keyName(this.save.data.settings.keys[a][0] ?? '');
+    const name = this.input.usingPad ? PAD_LABELS[a] : this.input.usingTouch && TOUCH_LABELS[a] ? TOUCH_LABELS[a]! : keyName(this.save.data.settings.keys[a][0] ?? '');
     return `<kbd>${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</kbd>`;
   }
 
