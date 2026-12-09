@@ -18,12 +18,10 @@ export class TouchControls {
     left.append(this.hold('left', '◀', 'touch-steer'), this.hold('right', '▶', 'touch-steer'));
     const right = el('div', 'touch-pad touch-right');
     const top = el('div', 'touch-row');
-    top.append(this.hold('wing', 'WING', 'touch-small touch-wing'), this.hold('nitro', 'NITRO', 'touch-small touch-nitro'));
-    const mid = el('div', 'touch-row');
-    mid.append(this.hold('drift', 'DRIFT', 'touch-drift'), this.hold('gas', 'GAS', 'touch-gas'));
+    top.append(this.hold('wing', 'WING', 'touch-small touch-wing'), this.hold('nitro', 'NITRO', 'touch-small touch-nitro'), this.hold('drift', 'DRIFT', 'touch-drift'));
     const low = el('div', 'touch-row');
-    low.append(this.hold('brake', 'BRAKE', 'touch-small touch-brake'));
-    right.append(top, mid, low);
+    low.append(this.hold('brake', 'BRAKE', 'touch-small touch-brake'), this.hold('gas', 'GAS', 'touch-gas'));
+    right.append(top, low);
     const corner = el('div', 'touch-corner');
     corner.append(this.tap('respawn', '↺', 'Respawn'), this.tap('camera', '◉', 'Camera'), this.tap('pause', 'II', 'Pause'));
     root.append(left, right, corner);
@@ -43,7 +41,12 @@ export class TouchControls {
     b.type = 'button';
     const ids = new Set<number>();
     const sync = () => { const d = ids.size > 0; b.classList.toggle('down', d); this.set(k, d); };
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); ids.add(e.pointerId); sync(); });
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      ids.add(e.pointerId);
+      sync();
+      try { b.setPointerCapture(e.pointerId); } catch { /* the pointer already ended: nothing to capture */ }
+    });
     const up = (e: PointerEvent) => { ids.delete(e.pointerId); sync(); };
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);

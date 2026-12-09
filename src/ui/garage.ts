@@ -207,9 +207,29 @@ export class GaragePage {
       btn.disabled = lvl >= MAX_UPGRADE || p.credits < price;
       btn.title = lvl >= MAX_UPGRADE ? '' : `Level ${lvl + 1}`;
       row.append(text, lv, btn);
+      // hovering or focusing a level previews it on the stat bars before buying
+      if (lvl < MAX_UPGRADE) {
+        const preview = () => {
+          const next = structuredClone(s);
+          next.upgrades[u.id]++;
+          const a = carStats(d, s), b = carStats(d, next);
+          const box = el('div', 'stats-box preview');
+          const cap = el('div', 'stats-preview', `Preview: ${u.name} level ${lvl + 1}`);
+          box.append(cap, statBar('Speed', b.speed, a.speed), statBar('Grip', b.grip, a.grip),
+            statBar('Braking', b.braking, a.braking), statBar('Drift', b.drift, a.drift));
+          statsBox.replaceWith(box);
+          statsBox = box;
+        };
+        const restore = () => { const box = this.stats(true); statsBox.replaceWith(box); statsBox = box; };
+        row.addEventListener('pointerenter', preview);
+        row.addEventListener('pointerleave', restore);
+        btn.addEventListener('focus', preview);
+        btn.addEventListener('blur', restore);
+      }
       this.panel.append(row);
     }
-    this.panel.append(this.stats(true));
+    let statsBox = this.stats(true);
+    this.panel.append(statsBox);
   }
 
   private tuningTab() {
