@@ -46,7 +46,8 @@ describe('drift-charged nitro boost', () => {
         race.step(flick);
         if (race.player.car.drifting) driftedSteps++;
       }
-      const slide: DriveInput = { throttle: 1, brake: 0, steer: 0.45, handbrake: false, wing: false, nitro: false, analogSteer: false };
+      // the drift lasts only while the button is held
+      const slide: DriveInput = { throttle: 1, brake: 0, steer: 0.45, handbrake: true, wing: false, nitro: false, analogSteer: false };
       for (let i = 0; i < 120; i++) {
         race.step(slide);
         if (race.player.car.drifting) driftedSteps++;

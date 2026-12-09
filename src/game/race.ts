@@ -239,7 +239,7 @@ export class Race {
     const ai = style ? new AIDriver(car, this.track, style) : null;
     const r: Racer = { id, name, car, ai, colour, progress: 0, lap: 0, nextCp: 0, finished: false, finishMs: 0, position: grid + 1, lastIndex: 0, ghostTimer: 0, wing: ai ? Math.min(1, 0.15 + Math.random() * 0.3 + (this.track.def.startWing ?? 0)) : 0, gate: -1, tune: { ...DEFAULT_TUNE } };
     this.racers.push(r);
-    if (!ai) this.player = r;
+    if (!ai) { this.player = r; car.holdToDrift = true; }
     this.placeOnGrid(r, grid);
     return r;
   }

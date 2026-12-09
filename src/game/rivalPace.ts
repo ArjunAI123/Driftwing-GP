@@ -20,9 +20,12 @@ export function tuneRival(race: Race, r: Racer, dt: number) {
     return;
   }
   const gap = race.player.progress - r.progress; // positive: the rival is behind the player
-  const band = race.difficulty === 'easy' ? 0.06 : race.difficulty === 'hard' ? 0.025 : 0.04;
-  const diff = (race.def.pace ?? 1) * (race.difficulty === 'easy' ? 0.94 : race.difficulty === 'hard' ? 1.03 : 1);
-  ai.pace = diff * (1 + clamp(gap / 400, -1, 1) * band);
+  const band = race.difficulty === 'easy' ? 0.06 : race.difficulty === 'hard' ? 0.03 : 0.04;
+  const diff = (race.def.pace ?? 1) * (race.difficulty === 'easy' ? 0.94 : race.difficulty === 'hard' ? 1.04 : 1.02);
+  // rivals push harder when behind but, off Easy, barely lift when ahead: a lead has to be earned
+  const ease = race.difficulty === 'easy' ? 1 : 0.15;
+  const pull = clamp(gap / 400, -1, 1);
+  ai.pace = diff * (1 + (pull > 0 ? pull : pull * ease) * band);
   // a glide saves a rival several seconds: never on Easy, anyone on Hard, and on Normal only a
   // rival well behind the player (which pulls it back into the race)
   tune.airWill = race.difficulty === 'easy' ? 0 : race.difficulty === 'hard' ? 1 : gap > RIVAL_CATCHUP ? 1 : 0;

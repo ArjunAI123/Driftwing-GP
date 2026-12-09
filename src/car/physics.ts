@@ -122,6 +122,12 @@ export class Vehicle {
   driftEnabled = true; // false for AI cars
   driftMode = false;
   driftDir = 1;
+  /** player car: a drift lasts only while the handbrake/drift button is held */
+  holdToDrift = false;
+  /** seconds left during which a fresh wall hit blocks a new drift from starting */
+  private wallLock = 0;
+  /** wall hit while the drift button was held: no new drift until it is let go */
+  private wallHeld = false;
   private driftBlend = 0;
   private driftCalm = 0;
   dbg = { aF: 0, aR: 0, FyF: 0, FyR: 0, Nf: 0, Nr: 0, FxR: 0, sR: 1 };
@@ -435,7 +441,9 @@ export class Vehicle {
     } else if (brakeF > 0 && !reversing) {
       u *= 0.8; // hold still
     }
-    if (input.handbrake && Math.abs(u) > 0.5) brakeRear += -dirU * m * 2.6;
+    // holding the drift button through a slide keeps it going without dragging the rear brakes
+    const sliding = this.holdToDrift && this.driftMode;
+    if (input.handbrake && !sliding && Math.abs(u) > 0.5) brakeRear += -dirU * m * 2.6;
     // rolling resistance and off-road drag
     const roll = -dirU * (m * 0.12 + m * surfaceDrag * 1.2) * contactFrac * Math.min(1, Math.abs(u) / 2);
 
@@ -446,7 +454,7 @@ export class Vehicle {
     const alphaR = Math.atan2(w - this.b * this.yawRate, vden);
     // rear grip: planted when gripping, smoothly loose once intentionally drifting
     let rearMu = mu;
-    if (input.handbrake) rearMu *= this.driftEnabled ? 0.3 : 0.45;
+    if (input.handbrake && !sliding) rearMu *= this.driftEnabled ? 0.3 : 0.45;
     if (this.driftBlend > 0) rearMu *= lerp(1, 0.8, this.driftBlend);
     const powerOver = p.drive !== 'FWD' ? p.driftiness * this.diff * input.throttle * clamp(Math.abs(this.steerInput) + Math.abs(this.slip) * 2, 0, 1) : 0;
     rearMu *= 1 - 0.14 * powerOver;
@@ -483,9 +491,12 @@ export class Vehicle {
     this.slip = speed > 3 ? Math.atan2(w, Math.abs(u)) : 0;
     const slipRate = (this.slip - prevSlip) / DT;
     const slipAbs = Math.abs(this.slip);
+    this.wallLock = Math.max(0, this.wallLock - DT);
+    if (!input.handbrake) this.wallHeld = false;
     if (!this.driftMode) {
       const enterSlip = input.handbrake ? 0.08 : 0.14;
-      if (this.driftEnabled && !this.airborne && speed > 10 && slipAbs > enterSlip && (input.handbrake || input.throttle > 0.35)) {
+      const asked = this.holdToDrift ? input.handbrake : input.handbrake || input.throttle > 0.35;
+      if (this.driftEnabled && !this.airborne && this.wallLock <= 0 && !this.wallHeld && speed > 10 && slipAbs > enterSlip && asked) {
         this.driftMode = true;
         this.driftDir = Math.sign(this.slip) || 1;
         this.driftCalm = 0;
@@ -494,6 +505,7 @@ export class Vehicle {
       const calm = slipAbs < 0.085 || Math.sign(this.slip) !== this.driftDir;
       this.driftCalm = calm ? this.driftCalm + DT : 0;
       if (this.driftCalm > 0.24 || speed < 8 || (this.airborne && this.airTime > 0.6)) this.driftMode = false;
+      if (this.holdToDrift && !input.handbrake) this.driftMode = false; // let go = drift over
     }
     this.drifting = this.driftMode && !this.airborne;
     this.driftBlend = clamp(this.driftBlend + (this.drifting ? 10 : -8) * DT, 0, 1);
@@ -572,7 +584,7 @@ export class Vehicle {
     this.roll += (tgtRoll - this.roll) * Math.min(1, DT * (this.airborne ? 2 : 9));
 
     // ---------- wheels (visual spin, compression, skids) ----------
-    const lockR = input.handbrake && !this.airborne;
+    const lockR = input.handbrake && !this.airborne && !(this.holdToDrift && this.driftMode);
     for (let k = 0; k < 4; k++) {
       const wh = this.wheels[k];
       const front = k < 2;
@@ -723,6 +735,13 @@ export class Vehicle {
           this.vz -= tz * Math.sign(vt) * loss;
           ev.impact = Math.max(ev.impact, -vn);
           ev.scrape = Math.max(ev.scrape, Math.abs(vt));
+          if (this.holdToDrift && (-vn > 1.5 || Math.abs(vt) > 3)) {
+            // a wall hit kills the drift; a new one needs a fresh press once the car is clear
+            this.wallLock = 0.6;
+            this.wallHeld = true;
+            this.driftMode = false;
+            this.drifting = false;
+          }
           // align the car with the wall instead of spinning it
           const wallHeading = Math.atan2(tx * Math.sign(vt || 1), tz * Math.sign(vt || 1));
           const diff = wrapAngle(wallHeading - this.heading);

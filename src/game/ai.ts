@@ -67,6 +67,7 @@ export class AIDriver {
     this.track = track;
     this.style = style;
     car.driftEnabled = style.drift > 0;
+    car.holdToDrift = false; // AI drivers flick the handbrake and let go
     car.holoSolid = true;
   }
 
