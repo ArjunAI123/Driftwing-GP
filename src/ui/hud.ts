@@ -205,6 +205,21 @@ export class Hud {
     this.bannerTimer = seconds;
   }
 
+  /** A chequered flag sweeps across the screen at the line; a win adds a burst of confetti. */
+  private finishSweep(win: boolean) {
+    const f = el('div', 'finish-sweep');
+    if (win) for (let i = 0; i < 46; i++) {
+      const c = el('i');
+      c.style.left = `${Math.random() * 100}%`;
+      c.style.background = ['#ffb020', '#33e1ff', '#f4f1ea', '#ff5e7a', '#3ddc84'][i % 5];
+      c.style.animationDelay = `${(Math.random() * 0.6).toFixed(2)}s`;
+      c.style.setProperty('--drift', `${(Math.random() * 160 - 80).toFixed(0)}px`);
+      f.append(c);
+    }
+    this.root.append(f);
+    setTimeout(() => f.remove(), 3200);
+  }
+
   toast(label: string, points?: number, cls = '') {
     const t = el('div', `toast ${cls}`);
     t.textContent = label;
@@ -299,6 +314,7 @@ export class Hud {
         break;
       case 'finish':
         this.showBanner(e.position === 1 ? 'Victory' : `Finished P${e.position}`, e.position === 1 ? 'amber' : '', fmtTime(e.ms), 4);
+        this.finishSweep(e.position === 1);
         break;
       default:
         break;

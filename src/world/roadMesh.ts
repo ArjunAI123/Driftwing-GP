@@ -545,7 +545,8 @@ export function buildRoad(track: Track): RoadBuild {
           float edge = smoothstep(0.82, 1.0, abs(vUv.y - 0.5) * 2.0);
           float scan = smoothstep(0.96, 1.0, fract(vUv.y * 1.0 - uTime * 0.35));
           float a = (0.12 + bars * 0.16) * (1.0 - vUv.y * 0.55) + edge * 0.5 + scan * 0.25;
-          gl_FragColor = vec4(c * a * (1.0 - uOpen * 0.6), 1.0);
+          // closed reads as a solid wall (brighter); open fades to an inviting green shimmer
+          gl_FragColor = vec4(c * a * (1.0 + (1.0 - uOpen) * 0.7) * (1.0 - uOpen * 0.6), 1.0);
         }`,
     });
     materials.push(bmat);

@@ -32,8 +32,8 @@ import { localBox, cropRect, photoPixelRatio, photoFileName, type CarBox } from 
 import { RIVAL_BY_ID, rivalCar, playerCar } from './game/roster';
 import { TitleScreen } from './ui/title';
 import { Hud } from './ui/hud';
-import { ResultsScreen, PauseMenu, type ResultData, type ResultRow } from './ui/results';
-import { CareerPage } from './ui/career';
+import { ResultsScreen, PauseMenu, MEDAL_NAMES, type ResultData, type ResultRow } from './ui/results';
+import { CareerPage, targetLines } from './ui/career';
 import { GaragePage } from './ui/garage';
 import { SettingsPage, keyName } from './ui/settings';
 import { TouchControls } from './ui/touch';
@@ -772,7 +772,13 @@ class Game {
       me: x === p,
     }));
     const next = nextOpenEvent(this.eventId, this.save.data.progress, this.save.data.settings.unlockAll);
+    const coach: string[] = [];
+    const winner = race.racers.find((x) => x.position === 1 && x.finished);
+    if (winner && winner !== p && p.finished) coach.push(`${((p.finishMs - winner.finishMs) / 1000).toFixed(2)} s behind the winner`);
+    if (r.medal < 4) coach.push(`Next: ${MEDAL_NAMES[r.medal + 1]} · ${targetLines(race.def)[r.medal]}`);
+    else coach.push('Zenith earned: the best there is');
     return {
+      coach: coach.join('   ·   '),
       title: race.sunsetHit ? 'The sun has set' : p.position === 1 ? 'Victory' : `P${p.position}`,
       event: `${race.def.name} · ${this.track.def.name}`,
       note: r.title ? `${r.title} champion · ${money(r.bonus)} bonus` : undefined,

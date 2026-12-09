@@ -50,7 +50,7 @@ export function skyGradient(def: EventDef, dir = '90deg') {
   return `linear-gradient(${dir}, ${stops.join(', ')})`;
 }
 
-function targetLines(def: EventDef): string[] {
+export function targetLines(def: EventDef): string[] {
   const tg = def.targets;
   if (isRace(def.type)) return ['3rd place', '2nd place', 'Win', `Win in under ${fmtTime(tg[3])}`];
   if (def.type === 'drift') return tg.map((t) => `${fmtPoints(t)} points`);

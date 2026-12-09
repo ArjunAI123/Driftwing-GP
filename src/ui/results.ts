@@ -29,6 +29,8 @@ export interface ResultData {
   credits: number;
   rows: ResultRow[];
   nextLabel: string;
+  /** a coaching line: the gap to the winner and what the next medal needs */
+  coach?: string;
 }
 
 export interface ResultActions {
@@ -90,6 +92,9 @@ export class ResultsScreen {
     stat('Skill', fmtPoints(d.score));
     stat('Medal', MEDAL_NAMES[d.medal]);
     if (d.credits > 0) stat('Credits', `+${fmtPoints(d.credits)}`);
+    const coach = el('div', 'results-coach');
+    coach.textContent = d.coach ?? '';
+    coach.classList.toggle('hidden', !d.coach);
     const table = el('table', 'table');
     this.table = table;
     this.updateRows(d.rows);
@@ -103,7 +108,7 @@ export class ResultsScreen {
       button('Photo', 'btn', this.actions.photo),
       button('Title', 'btn', this.actions.menu),
     );
-    s.append(h1, h2, note, medals, stats, table, acts);
+    s.append(h1, h2, note, medals, stats, coach, table, acts);
     this.root.classList.remove('hidden');
     next.focus({ preventScroll: true });
     // gold or better: the winner's trophy stands in the top corner of the sheet
