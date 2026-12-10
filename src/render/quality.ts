@@ -22,28 +22,29 @@ export interface QualityPreset {
   envInterval: number; // seconds between reflection bakes
   particles: number; // particle budget multiplier
   far: number; // camera far plane
+  carDetail: number; // metres within which cars wear the full high-poly model
 }
 
 export const PRESETS: Record<QualityName, QualityPreset> = {
   low: {
     name: 'low', maxPixelRatio: 1, renderScale: 0.8, minScale: 0.55, shadowMap: 1024, shadowExtent: 45,
     ssao: false, aa: 'fxaa', bloom: true, speedFx: false, terrainDetail: 0.5, scenery: 0.45, sceneryDistance: 380,
-    envSize: 64, envInterval: 3, particles: 0.4, far: 2600,
+    envSize: 64, envInterval: 3, particles: 0.4, far: 2600, carDetail: 12,
   },
   medium: {
     name: 'medium', maxPixelRatio: 1.25, renderScale: 1, minScale: 0.65, shadowMap: 2048, shadowExtent: 60,
     ssao: false, aa: 'smaa', bloom: true, speedFx: true, terrainDetail: 0.75, scenery: 0.75, sceneryDistance: 650,
-    envSize: 128, envInterval: 1.5, particles: 0.7, far: 3600,
+    envSize: 128, envInterval: 1.5, particles: 0.7, far: 3600, carDetail: 14,
   },
   high: {
     name: 'high', maxPixelRatio: 1.5, renderScale: 1, minScale: 0.7, shadowMap: 2048, shadowExtent: 75,
     ssao: true, aa: 'smaa', bloom: true, speedFx: true, terrainDetail: 1, scenery: 1, sceneryDistance: 850,
-    envSize: 128, envInterval: 1, particles: 1, far: 4200,
+    envSize: 128, envInterval: 1, particles: 1, far: 4200, carDetail: 20,
   },
   ultra: {
     name: 'ultra', maxPixelRatio: 2, renderScale: 1, minScale: 0.75, shadowMap: 4096, shadowExtent: 90,
     ssao: true, aa: 'smaa', bloom: true, speedFx: true, terrainDetail: 1.25, scenery: 1.25, sceneryDistance: 1100,
-    envSize: 256, envInterval: 0.75, particles: 1.3, far: 5200,
+    envSize: 256, envInterval: 0.75, particles: 1.3, far: 5200, carDetail: 30,
   },
 };
 

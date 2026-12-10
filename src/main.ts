@@ -19,7 +19,7 @@ import { Radio, RADIO } from './game/radio';
 import { AudioEngine } from './audio/audio';
 import { Crowd } from './audio/crowd';
 import { assetUrl, loadAssetIndexes } from './core/assets';
-import { buildCar } from './car/carModel';
+import { buildCar, loadF1Model, setCarDetail } from './car/carModel';
 import { updateCarEnv } from './render/carEnv';
 import { CAR_BY_ID, type CarDef } from './car/carDefs';
 import { DT, type Vehicle } from './car/physics';
@@ -215,6 +215,7 @@ class Game {
     const forced = params.get('quality') as QualityName | null;
     const name: QualityName = forced && PRESETS[forced] ? forced : s.quality === 'auto' ? s.autoPreset ?? this.gpuGuess : s.quality;
     this.preset = PRESETS[name];
+    setCarDetail(this.preset.carDetail);
     this.tyreFx = new TyreFx(this.preset.particles);
     this.dyn = new DynamicResolution(this.preset);
     this.dyn.enabled = s.dynamicResolution && !forced;
@@ -1720,6 +1721,7 @@ class Game {
 
   applyPreset(p: QualityPreset) {
     this.preset = p;
+    setCarDetail(p.carDetail);
     this.world.applyPreset(p);
     this.tyreFx.setDensity(p.particles);
     this.planner = null; // the trees may stand elsewhere now
@@ -1779,7 +1781,7 @@ class Game {
   }
 }
 
-function boot() {
+async function boot() {
   const app = document.getElementById('app')!;
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1;
@@ -1790,9 +1792,12 @@ function boot() {
     return;
   }
   app.append(canvas);
+  // the high-poly formula car, if it arrives in time; otherwise the drawn cars are used
+  await loadAssetIndexes();
+  await Promise.race([loadF1Model(), new Promise((r) => setTimeout(r, 12000))]);
   const game = new Game(canvas, gl);
   game.start();
   if (TEST) (window as unknown as { __dw: unknown }).__dw = game;
 }
 
-boot();
+void boot();

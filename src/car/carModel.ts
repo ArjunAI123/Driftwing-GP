@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { CarDef, Station } from './carDefs';
 import type { CarSetup } from '../core/save';
 import { canvasTexture, getTextures } from '../render/textures';
+import { assetUrl } from '../core/assets';
 
 export interface WheelVisual {
   pivot: THREE.Group; // steers
@@ -544,6 +545,145 @@ function wheelGeometries(def: CarDef, style: number) {
   const wheel = merge([plainPart(tyre, 'rubber'), plainPart(rim, 'rim'), plainPart(disc, 'disc')]);
   return { wheel, wheelCasts, caliper };
 }
+
+// ---------- the high-poly formula car (public/models/f1car.glb, tools/f1-model/build-f1.mjs) ----------
+
+interface F1Part { geo: THREE.BufferGeometry; mat: string; map: THREE.Texture | null }
+interface F1Model { body: Record<'hi' | 'lo', F1Part[]>; wheels: { c: THREE.Vector3; r: number; hi: F1Part[]; lo: F1Part[] }[]; mats: Map<string, THREE.Material>; mask: THREE.Texture | null }
+let F1: F1Model | null = null;
+/** Distance (m) where a car swaps to its light model. */
+let F1_LOD = 14;
+const liveLods = new Set<THREE.LOD>();
+/** Metres within which cars wear the full high-poly model (from the quality preset). */
+export function setCarDetail(m: number) {
+  F1_LOD = m;
+  for (const l of liveLods) l.levels[1].distance = m;
+}
+/** Draws nothing on screen; only the shadow pass sees it (shadows come from the light model). */
+const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
+/** Float copy of a (possibly quantized) attribute. */
+function floatAttr(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) {
+  const n = a.count, k = a.itemSize, out = new Float32Array(n * k);
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) out[i * k + j] = a.getComponent(i, j);
+  return new THREE.BufferAttribute(out, k);
+}
+
+/** Load the high-poly formula car. Until (or unless) it arrives, cars use the drawn bodies. */
+export async function loadF1Model(): Promise<void> {
+  const url = assetUrl('models', 'f1car');
+  if (!url || F1) return;
+  try {
+    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+      import('three/examples/jsm/loaders/GLTFLoader.js'),
+      import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+    ]);
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const scene = (await loader.loadAsync(url)).scene;
+    scene.updateMatrixWorld(true);
+    const model: F1Model = { body: { hi: [], lo: [] }, wheels: [], mats: new Map(), mask: null };
+    const partsOf = (node: THREE.Object3D, centre: THREE.Vector3 | null) => {
+      const out: F1Part[] = [];
+      node.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const src = m.geometry;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', floatAttr(src.getAttribute('position')));
+        if (src.getAttribute('normal')) g.setAttribute('normal', floatAttr(src.getAttribute('normal')));
+        if (src.getAttribute('uv')) g.setAttribute('uv', floatAttr(src.getAttribute('uv')));
+        g.setIndex(src.getIndex());
+        g.applyMatrix4(m.matrixWorld);
+        if (centre) g.translate(-centre.x, -centre.y, -centre.z);
+        if (!g.getAttribute('normal')) g.computeVertexNormals();
+        g.computeBoundingSphere();
+        g.userData.shared = true; // every car wears these: a car's dispose() leaves them
+        const mat = m.material as THREE.MeshStandardMaterial;
+        out.push({ geo: g, mat: mat.name.replace(/\.\d+$/, ''), map: mat.map ?? null });
+      });
+      return out;
+    };
+    for (const lvl of ['hi', 'lo'] as const) {
+      const node = scene.getObjectByName('body-' + lvl);
+      if (!node) throw new Error('no body-' + lvl);
+      model.body[lvl] = partsOf(node, null);
+    }
+    for (let w = 0; w < 4; w++) {
+      const hiNode = scene.getObjectByName(`wheel${w}-hi`), loNode = scene.getObjectByName(`wheel${w}-lo`);
+      if (!hiNode || !loNode) throw new Error('no wheel ' + w);
+      const ex = hiNode.userData as { radius: number; centre: number[] };
+      const c = new THREE.Vector3().fromArray(ex.centre);
+      model.wheels.push({ c, r: ex.radius, hi: partsOf(hiNode, c), lo: partsOf(loNode, c) });
+    }
+    model.mask = model.body.hi.find((p) => p.mat === 'redbull_paint')?.map ?? null;
+    F1 = model;
+  } catch (err) {
+    console.warn("Driftwing GP: the high-poly formula car didn't load, so the drawn cars are used.", err);
+  }
+}
+
+/** Shared materials of the high-poly car (everything but the paint, which is each car's own). */
+function f1Material(key: string, map: THREE.Texture | null): THREE.Material {
+  const cache = F1!.mats;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const T: Record<string, THREE.MeshPhysicalMaterialParameters & { single?: boolean; decal?: boolean }> = {
+    redbull_carbon1: { color: 0x15171c, roughness: 0.42, metalness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.2 },
+    redbull_carbon2: { color: 0x1a1c21, roughness: 0.38, metalness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.2 },
+    redbull_carbon3: { color: 0x111317, roughness: 0.35, metalness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.2 },
+    redbull_detail: { roughness: 0.4, metalness: 0.3 }, generics2: { roughness: 0.55, metalness: 0.2, single: true },
+    rear_light_2: { roughness: 0.3, emissive: 0x550404 }, glass: { roughness: 0.08, metalness: 0.4 },
+    discs: { roughness: 0.6 }, redbull_wheel_hub: { roughness: 0.35, metalness: 0.5 }, sidewall: { roughness: 0.9 },
+    chrome: { color: 0xd4d8de, roughness: 0.22, metalness: 1 }, gp21_cinture: { color: 0x1b1d1b, roughness: 0.9 },
+    redbull_color: { color: 0xffcf1a, roughness: 0.4 }, black_s: { color: 0x101010, roughness: 0.7 },
+    kers_blue: { color: 0x2f6cff, roughness: 0.5 }, clearled: { color: 0xe8eef2, roughness: 0.6 },
+    redbull_steeringwheel: { roughness: 0.6 }, redbull_mirror_right: { color: 0xdfe3e8, roughness: 0.05, metalness: 1 },
+    redbull_decals: { decal: true, single: true, roughness: 0.35 },
+  };
+  const { single, decal, ...o } = T[key] ?? { color: 0x222222, roughness: 0.5 };
+  const m = new THREE.MeshPhysicalMaterial({ ...o, side: single ? THREE.FrontSide : THREE.DoubleSide });
+  if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.wrapS = map.wrapT = THREE.RepeatWrapping; m.map = map; m.color.set(0xffffff); }
+  if (decal) { m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; }
+  m.name = key;
+  cache.set(key, m);
+  return m;
+}
+
+/** A level-of-detail object: the hi parts near, the lo parts far. */
+function f1Lod(hi: F1Part[], lo: F1Part[], mat: (p: F1Part) => THREE.Material, scale: number) {
+  const lod = new THREE.LOD();
+  for (const [parts, dist] of [[hi, 0], [lo, F1_LOD]] as const) {
+    const g = new THREE.Group();
+    for (const p of parts) {
+      const mesh = new THREE.Mesh(p.geo, mat(p));
+      mesh.receiveShadow = p.mat !== 'redbull_decals';
+      g.add(mesh);
+    }
+    g.scale.setScalar(scale);
+    lod.addLevel(g, dist);
+  }
+  liveLods.add(lod);
+  // one shadow caster at any distance: the light model, merged, invisible on screen
+  const casters = lo.filter((p) => p.mat !== 'redbull_decals' && p.mat !== 'glass').map((p) => p.geo);
+  if (casters.length) {
+    const key = casters.map((g) => g.id).join(',');
+    let geo = shadowGeo.get(key);
+    if (!geo) {
+      geo = mergeGeometries(casters.map((g) => { const c = new THREE.BufferGeometry(); c.setAttribute('position', g.getAttribute('position')); c.setIndex(g.getIndex()); return c; }))!;
+      geo.userData.shared = true;
+      shadowGeo.set(key, geo);
+    }
+    const proxy = new THREE.Mesh(geo, shadowOnly);
+    proxy.name = 'f1-shadow';
+    proxy.castShadow = true;
+    proxy.scale.setScalar(scale);
+    proxy.renderOrder = -1;
+    lod.add(proxy);
+  }
+  return lod;
+}
+const shadowGeo = new Map<string, THREE.BufferGeometry>();
 
 export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   const tex = getTextures();
@@ -1228,6 +1368,55 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
   const intakeU = def.intakes ? def.axleR - 0.12 : null;
 
   void rings; void us;
+
+  // The high-poly formula car replaces the drawn body and wheels (the Driftwing, nitro flames,
+  // lights and contact shadow stay). It is scaled so its wheelbase matches this car's.
+  let f1Paint: THREE.MeshPhysicalMaterial | null = null;
+  const accentU = { value: new THREE.Color(setup.accent) };
+  if (def.f1 && F1) {
+    const model = F1;
+    const zF = zOf(def.axleF), zR = zOf(def.axleR), zMid = (zF + zR) / 2;
+    const mWb = model.wheels[2].c.z - model.wheels[0].c.z;
+    const sc = Math.abs(zF - zR) / Math.abs(mWb);
+    const mR = model.wheels[0].r;
+    // the body's own parts go (the wings and flames stay)
+    for (const o of [...body.children]) {
+      if (o === wl.pivot || o === wr.pivot || o === boostFlame) continue;
+      body.remove(o);
+      o.traverse((c) => { const m = c as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
+    }
+    f1Paint = new THREE.MeshPhysicalMaterial({
+      color: setup.paint, map: model.mask, metalness: 0.5, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05,
+      envMapIntensity: 1.35, side: THREE.DoubleSide,
+    });
+    // the paint texture is a mask: red = paint, green = accent, black = bare carbon
+    f1Paint.onBeforeCompile = (sh) => {
+      sh.uniforms.uAccent = accentU;
+      sh.fragmentShader = 'uniform vec3 uAccent;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        `vec4 mk = texture2D( map, vMapUv );
+        diffuseColor.rgb = diffuse * mk.r + uAccent * mk.g * (1.0 - mk.r) + vec3(0.016, 0.017, 0.02) * clamp(1.0 - mk.r - mk.g, 0.0, 1.0);`);
+    };
+    f1Paint.customProgramCacheKey = () => 'dw-f1-livery';
+    materials.push(f1Paint);
+    const matOf = (p: F1Part) => (p.mat === 'redbull_paint' ? f1Paint! : f1Material(p.mat, p.map));
+    const bodyLod = f1Lod(model.body.hi, model.body.lo, matOf, sc);
+    bodyLod.name = 'f1-body';
+    bodyLod.position.set(0, (mR - model.wheels[0].c.y) * sc, -zMid * sc + zMid);
+    body.add(bodyLod);
+    for (const wv of wheels) {
+      const mw = model.wheels.find((w) => Math.sign(w.c.x) === (wv.left ? 1 : -1) && Math.sign(w.c.z) === (wv.front ? 1 : -1)) ?? model.wheels[0];
+      const mirror = wv.pivot.children[0];
+      for (const c of [...mirror.children]) if (c !== wv.spin) mirror.remove(c);
+      for (const c of [...wv.spin.children]) { wv.spin.remove(c); }
+      mirror.scale.x = 1;
+      const lod = f1Lod(mw.hi, mw.lo, matOf, sc);
+      lod.name = 'f1-wheel';
+      wv.spin.add(lod);
+      wv.radius = mw.r * sc;
+      wv.pivot.position.set(mw.c.x * sc, wv.radius, zMid + mw.c.z * sc);
+    }
+  }
+
   const headLightPos = new THREE.Vector3(0, hlY, noseZ + 0.1);
   const tailLightPos = new THREE.Vector3(0, tlY, tailZ - 0.1);
 
@@ -1246,6 +1435,15 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
       paint.iridescence = fin === 'pearl' ? 0.7 : 0;
       paint.iridescenceIOR = 1.6;
       caliperMat.color.set(s.accent === '#15171b' ? '#d9342b' : s.accent);
+      if (f1Paint) {
+        f1Paint.color.set(s.paint);
+        accentU.value.set(s.accent === '#15171b' ? '#ffcf1a' : s.accent);
+        f1Paint.metalness = paint.metalness;
+        f1Paint.roughness = paint.roughness;
+        f1Paint.clearcoat = paint.clearcoat;
+        f1Paint.iridescence = paint.iridescence;
+        f1Paint.iridescenceIOR = 1.6;
+      }
     },
     setDeploy(t: number) {
       const k = THREE.MathUtils.smoothstep(t, 0, 1);
@@ -1269,7 +1467,7 @@ export function buildCar(def: CarDef, setup: CarSetup, number = 7): CarVisual {
       }
     },
     dispose() {
-      root.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
+      root.traverse((o) => { if ((o as THREE.LOD).isLOD) liveLods.delete(o as THREE.LOD); const m = o as THREE.Mesh; if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose(); });
       materials.forEach((m) => m.dispose());
       plain.textures.forEach((t) => t.dispose());
       livery.dispose();

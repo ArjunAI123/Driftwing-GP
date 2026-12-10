@@ -17,7 +17,7 @@ const SECTIONS: Section[] = [
   {
     title: 'Made in code',
     lines: [
-      ['Cars', 'Built from cross-sections, with liveries painted at load time'],
+      ['Cars', 'Driftwings, lights and liveries made in code; the body is the formula car model below'],
       ...CITIES.flatMap((c) => c.credits),
       ['Sky, sea and weather', 'Shaders written for this game'],
       ['Engines, tyres, wind and interface sounds', 'Synthesised live with Web Audio'],
@@ -35,6 +35,7 @@ const SECTIONS: Section[] = [
   {
     title: 'Libraries and fonts',
     lines: [
+      ['Formula car model: "2026 Redbull RB22" by Dave Love (sketchfab.com/Tyler_Dave)', 'CC BY 4.0; simplified, all team and sponsor marks removed, re-liveried'],
       ['three.js', 'MIT License'],
       ['postprocessing by Raoul van Rüschen', 'Zlib License'],
       ['Barlow and Barlow Condensed by Jeremy Tribby', 'SIL Open Font License 1.1'],

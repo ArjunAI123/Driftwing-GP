@@ -31,6 +31,7 @@ Until each tool's files are generated, the game uses its own code-made fallbacks
 | What | Version | License |
 |---|---|---|
 | [three.js](https://threejs.org) | 0.187 | MIT |
+| Formula car model: "2026 Redbull RB22" by Dave Love ([sketchfab.com/Tyler_Dave](https://sketchfab.com/Tyler_Dave)) — `public/models/f1car.glb`, built by `tools/f1-model/build-f1.mjs`: simplified to two detail levels, every team, sponsor and driver mark removed, re-liveried | — | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [postprocessing](https://github.com/pmndrs/postprocessing) by Raoul van Rüschen | 6.39 | Zlib |
 | [Barlow and Barlow Condensed](https://github.com/jpt/barlow) by Jeremy Tribby, via [Fontsource](https://fontsource.org) | 5.3 | SIL Open Font License 1.1 |
 
